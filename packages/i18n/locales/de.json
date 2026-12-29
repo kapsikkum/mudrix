@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Kosmetik",
-      "note": "Alles, was du abonniert hast: Avatar-Dekorationen, Profileffekte, Namensschilder und Profilrahmen aus deinen Räumen und Spaces.",
+      "note": "Deine eigenen Uploads und die Pakete, die du aus deinen Räumen und Spaces ausgewählt hast. Andere Mudrix-Nutzer sehen, was du trägst.",
       "hint": "Pakete, die du hier auswählst, stehen für dein Profil zur Verfügung.",
       "empty": "Noch nichts abonniert",
       "showPacks": "Cosmetic-Packs anzeigen",
@@ -3140,7 +3140,18 @@
         "effect": "Profileffekte",
         "nameplate": "Namensschilder",
         "profile_frame": "Profilrahmen"
-      }
+      },
+      "packs": "Aus Räumen und Spaces",
+      "noUploads": "Noch nichts hochgeladen. Verwende PNG, APNG, GIF oder WebP bis {{mb}} MB.",
+      "wear": "{{name}} anlegen",
+      "takeOff": "{{name}} ablegen",
+      "wearing": "Angelegt",
+      "rename": "Umbenennen",
+      "renameTitle": "Upload umbenennen",
+      "deleteTitle": "„{{name}}“ löschen?",
+      "deleteBody": "Es wird aus deinen Uploads entfernt. Wenn du es gerade trägst, verschwindet es auch aus deinem Profil.",
+      "uploadsDone": "Deine Uploads sind bereit",
+      "unreadable": "Deine Uploads konnten nicht vom Server gelesen werden, daher wurde nichts geändert. Versuche es erneut."
     },
     "userSettings": "Benutzereinstellungen",
     "personas": {

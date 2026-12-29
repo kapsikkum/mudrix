@@ -204,7 +204,7 @@ export function activityEmoji(activity: ProfileActivity): string {
 /**
  * Write or delete one logical field under all of its key names (stable + unstable) so other
  * clients that only know one of them interoperate. Succeeds when at least one write lands.
- * Deleting a key that was never set may fail; that is not an error.
+ * Deleting a key that was never set may fail; that is not an error, but one that is still there is.
  */
 async function writeField(
   client: MatrixClient,
@@ -218,10 +218,17 @@ async function writeField(
         : client.setProfileField(key, value as Parameters<MatrixClient['setProfileField']>[1])
     )
   );
-  if (value === null) return;
   const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
-  if (failures.length === 0 || failures.length < results.length) return;
-  throw failures[0].reason;
+  if (failures.length === 0) return;
+  if (value !== null) {
+    if (failures.length < results.length) return;
+    throw failures[0].reason;
+  }
+  const userId = client.userId();
+  const left = userId ? await client.profileFields(userId).catch(() => null) : null;
+  if (!left || keys.some((key, i) => results[i].status === 'rejected' && key in left)) {
+    throw failures[0].reason;
+  }
 }
 
 export interface ExtendedProfileUpdate {

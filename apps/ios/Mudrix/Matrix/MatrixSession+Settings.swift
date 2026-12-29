@@ -228,4 +228,61 @@ extension MatrixSession {
     func setAccountDataJSON(_ eventType: String, _ content: [String: Any]) async throws {
         try await requireClient.setAccountData(eventType: eventType, content: JSONValue(any: content))
     }
+
+    /// An event that is about to be changed and written back: nil when the account has none, and a failed read
+    /// throws, so it is never taken for an empty event
+    func readAccountData(_ eventType: String) async throws -> [String: Any]? {
+        let value: JSONValue?
+        do {
+            value = try await requireClient.accountData(eventType: eventType)
+        } catch {
+            throw AccountDataUnreadable(underlying: error)
+        }
+        guard let value else { return nil }
+        guard let content = value.any as? [String: Any] else { throw AccountDataUnreadable() }
+        return content
+    }
+
+    /// Reads the event, lets `change` return the content to write (nil writes nothing) and writes it. Changes run
+    /// one after another, and nothing is written when the read fails. Returns what was written.
+    @discardableResult
+    func changeAccountData(_ eventType: String,
+                           _ change: @escaping @MainActor ([String: Any]?) throws -> [String: Any]?) async throws -> [String: Any]? {
+        try await AccountDataQueue.shared.run { [self] () async throws -> [String: Any]? in
+            guard let content = try change(try await readAccountData(eventType)) else { return nil }
+            try await setAccountDataJSON(eventType, content)
+            return content
+        }
+    }
+
+    /// `changeAccountData` for the personal pack, which holds your own emoji, stickers and cosmetics
+    @discardableResult
+    func changePersonalPack(_ change: @escaping @MainActor ([String: Any]?) throws -> [String: Any]?) async throws -> [String: Any]? {
+        try await changeAccountData(CosmeticPacks.userPackType, change)
+    }
+}
+
+/// The account data could not be read as it is, so a change would have replaced something it cannot see
+struct AccountDataUnreadable: LocalizedError {
+    var underlying: Error?
+
+    var errorDescription: String? { underlying?.localizedDescription ?? String(localized: "settings.cosmetics.unreadable") }
+}
+
+/// Runs account data changes one at a time, so two quick changes cannot overwrite each other
+@MainActor
+final class AccountDataQueue {
+    static let shared = AccountDataQueue()
+
+    private var tail: Task<Void, Never>?
+
+    func run<T>(_ work: @escaping @MainActor () async throws -> T) async throws -> T {
+        let previous = tail
+        let task = Task { () -> Result<T, Error> in
+            await previous?.value
+            do { return .success(try await work()) } catch { return .failure(error) }
+        }
+        tail = Task { _ = await task.value }
+        return try await task.value.get()
+    }
 }

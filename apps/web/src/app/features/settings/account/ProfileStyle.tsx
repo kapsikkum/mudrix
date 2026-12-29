@@ -35,14 +35,6 @@ import {
   useFavoritePacks,
   saveFavoritePacks,
   lookupPackImage,
-  uploadUserDecoration,
-  deleteUserDecoration,
-  uploadUserEffect,
-  deleteUserEffect,
-  uploadUserNameplate,
-  deleteUserNameplate,
-  uploadUserProfileFrame,
-  deleteUserProfileFrame,
   type DecorationPackImage,
   type EffectPackImage,
   type NameplatePackImage,
@@ -129,7 +121,7 @@ interface DecorationOptionProps {
   hint?: string;
   client: MatrixClient | null;
   onSelect: () => void;
-  onDelete?: (e: React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 function DecorationOptionItem({
@@ -205,7 +197,7 @@ interface EffectOptionProps {
   hint?: string;
   client: MatrixClient | null;
   onSelect: () => void;
-  onDelete?: (e: React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 function EffectOptionItem({
@@ -306,7 +298,7 @@ interface NameplateOptionProps {
   isCustomUpload?: boolean;
   client: MatrixClient | null;
   onSelect: () => void;
-  onDelete?: (e: React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 function NameplateOptionItem({
@@ -431,7 +423,7 @@ interface FrameOptionProps {
   isCustomUpload?: boolean;
   client: MatrixClient | null;
   onSelect: () => void;
-  onDelete?: (e: React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 function FrameOptionItem({
@@ -619,54 +611,21 @@ export function ProfileStyle() {
   const nameplatePacks = useNameplatePacks(client);
   const framePacks = useProfileFramePacks(client);
   const favoritePacks = useFavoritePacks(client);
-  const decoActions = useCosmeticActions({
-    client,
-    uploadFn: uploadUserDecoration,
-    deleteFn: deleteUserDecoration,
-    current: decoration,
-    onSelect: setDecoration,
-    maxSizeMb: 10,
-    uploadedToast: (name) => t('profile.cosmetics.uploadedDecoration', { name }),
-    deletedToast: t('profile.cosmetics.decorationDeleted'),
+  const decoActions = useCosmeticActions(client, 'decoration', decoration, setDecoration, {
+    value: fields?.avatarDecoration,
+    clear: () => saveFields({ avatarDecoration: null }),
   });
-
-  const effectActions = useCosmeticActions({
-    client,
-    uploadFn: uploadUserEffect,
-    deleteFn: deleteUserEffect,
-    current: effect,
-    onSelect: setEffect,
-    maxSizeMb: 15,
-    uploadedToast: (name) => t('profile.cosmetics.uploadedEffect', { name }),
-    deletedToast: t('profile.cosmetics.effectDeleted'),
+  const effectActions = useCosmeticActions(client, 'effect', effect, setEffect, {
+    value: fields?.profileEffect,
+    clear: () => saveFields({ profileEffect: null }),
   });
-
-  const nameplateActions = useCosmeticActions({
-    client,
-    uploadFn: uploadUserNameplate,
-    deleteFn: deleteUserNameplate,
-    current: nameplate,
-    onSelect: setNameplate,
-    maxSizeMb: 10,
-    uploadedToast: (name) =>
-      t('profile.cosmetics.uploadedNameplate', {
-        defaultValue: 'Uploaded nameplate {{name}}',
-        name,
-      }),
+  const nameplateActions = useCosmeticActions(client, 'nameplate', nameplate, setNameplate, {
+    value: fields?.nameplate,
+    clear: () => saveFields({ nameplate: null }),
   });
-
-  const frameActions = useCosmeticActions({
-    client,
-    uploadFn: uploadUserProfileFrame,
-    deleteFn: deleteUserProfileFrame,
-    current: profileFrame,
-    onSelect: setProfileFrame,
-    maxSizeMb: 15,
-    uploadedToast: (name) =>
-      t('profile.cosmetics.uploadedFrame', {
-        defaultValue: 'Uploaded profile frame {{name}}',
-        name,
-      }),
+  const frameActions = useCosmeticActions(client, 'profile_frame', profileFrame, setProfileFrame, {
+    value: fields?.profileFrame,
+    clear: () => saveFields({ profileFrame: null }),
   });
 
   const customDecorationsMap = useMemo(() => {
@@ -1479,7 +1438,9 @@ export function ProfileStyle() {
               }
               client={client}
               onSelect={() => setDecoration(id)}
-              onDelete={isCustomUpload && id ? (e) => decoActions.handleDelete(id, e) : undefined}
+              onDelete={
+                isCustomUpload && id ? () => void decoActions.handleDelete(id, label) : undefined
+              }
             />
           );
         })}
@@ -1515,7 +1476,7 @@ export function ProfileStyle() {
           const customMeta = id ? customEffectsMap.get(id) : null;
           const isCustomUpload = customMeta?.isCustom;
           const category =
-            customMeta?.category ??
+            (isCustomUpload ? myUploadsLabel : customMeta?.category) ??
             (id ? t('profile.cosmetics.builtinParticle') : t('profile.effect.none'));
 
           return (
@@ -1535,7 +1496,9 @@ export function ProfileStyle() {
               }
               client={client}
               onSelect={() => setEffect(id)}
-              onDelete={isCustomUpload && id ? (e) => effectActions.handleDelete(id, e) : undefined}
+              onDelete={
+                isCustomUpload && id ? () => void effectActions.handleDelete(id, label) : undefined
+              }
             />
           );
         })}
@@ -1578,7 +1541,7 @@ export function ProfileStyle() {
           const isCustomUpload = customMeta?.isCustom;
           const builtinPlate = getBuiltinNameplate(id);
           const category =
-            customMeta?.category ??
+            (isCustomUpload ? myUploadsLabel : customMeta?.category) ??
             (builtinPlate
               ? t('profile.cosmetics.builtin')
               : id
@@ -1600,7 +1563,9 @@ export function ProfileStyle() {
                 setNameplate(id ? (palette && !builtinPlate ? { url: id, palette } : id) : null)
               }
               onDelete={
-                isCustomUpload && id ? (e) => nameplateActions.handleDelete(id, e) : undefined
+                isCustomUpload && id
+                  ? () => void nameplateActions.handleDelete(id, label)
+                  : undefined
               }
             />
           );
@@ -1644,7 +1609,7 @@ export function ProfileStyle() {
           const customMeta = id ? customFramesMap.get(id) : null;
           const isCustomUpload = customMeta?.isCustom;
           const category =
-            customMeta?.category ??
+            (isCustomUpload ? myUploadsLabel : customMeta?.category) ??
             (getBuiltinFrame(id)
               ? t('profile.cosmetics.builtin')
               : id
@@ -1669,7 +1634,9 @@ export function ProfileStyle() {
                     : null
                 )
               }
-              onDelete={isCustomUpload && id ? (e) => frameActions.handleDelete(id, e) : undefined}
+              onDelete={
+                isCustomUpload && id ? () => void frameActions.handleDelete(id, label) : undefined
+              }
             />
           );
         })}

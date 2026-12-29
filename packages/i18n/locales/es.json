@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosméticos",
-      "note": "Todo a lo que estás suscrito: decoraciones de avatar, efectos de perfil, placas de nombre y marcos de perfil de tus salas y espacios.",
+      "note": "Lo que has subido tú y los paquetes que elegiste de tus salas y espacios. Los demás usuarios de Mudrix ven lo que llevas puesto.",
       "hint": "Los paquetes que elijas aquí estarán disponibles para tu perfil.",
       "empty": "Aún no estás suscrito a ninguno",
       "showPacks": "Mostrar paquetes de cosméticos",
@@ -3140,7 +3140,18 @@
         "effect": "Efectos de perfil",
         "nameplate": "Placas de nombre",
         "profile_frame": "Marcos de perfil"
-      }
+      },
+      "packs": "De salas y espacios",
+      "noUploads": "Aún no has subido nada. Usa un PNG, APNG, GIF o WebP de hasta {{mb}} MB.",
+      "wear": "Ponerse {{name}}",
+      "takeOff": "Quitarse {{name}}",
+      "wearing": "Puesto",
+      "rename": "Cambiar nombre",
+      "renameTitle": "Cambiar el nombre",
+      "deleteTitle": "¿Eliminar «{{name}}»?",
+      "deleteBody": "Se elimina de lo que has subido. Si lo llevas puesto, también desaparece de tu perfil.",
+      "uploadsDone": "Lo que has subido está listo",
+      "unreadable": "No se pudo leer del servidor lo que has subido, así que no se cambió nada. Inténtalo de nuevo."
     },
     "userSettings": "Ajustes de usuario",
     "personas": {

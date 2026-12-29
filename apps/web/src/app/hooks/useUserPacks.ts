@@ -473,28 +473,6 @@ export function useFavoritePacks(client: MatrixClient | null): RoomPackSummary[]
   return useMemo(() => entries.map((p) => p.summary), [entries]);
 }
 
-export async function saveUserPack(client: MatrixClient, pack: UserPackData): Promise<void> {
-  const sameUsage = (a: readonly string[], b: readonly string[]) =>
-    a.length === b.length && a.every((u) => b.includes(u));
-  const imageContent: Record<string, Record<string, unknown>> = {};
-  for (const [shortcode, img] of Object.entries(pack.images)) {
-    const image: Record<string, unknown> = {
-      url: img.url,
-      body: img.body ?? shortcode,
-    };
-    if (img.usage && img.usage.length > 0 && !sameUsage(img.usage, pack.usage)) {
-      image.usage = img.usage;
-    }
-    if (img.mimetype) image.mimetype = img.mimetype;
-    if (img.info && Object.keys(img.info).length > 0) image.info = img.info;
-    imageContent[shortcode] = image;
-  }
-  await client.setAccountData(USER_PACK, {
-    pack: { display_name: pack.displayName, usage: pack.usage },
-    images: imageContent,
-  });
-}
-
 export async function saveFavoritePacks(
   client: MatrixClient,
   favorites: RoomPackSummary[]
@@ -675,64 +653,6 @@ export function useDecorationPacks(client: MatrixClient | null): DecorationPackG
   }, [userPack, favoritePacks]);
 }
 
-export async function uploadUserDecoration(
-  client: MatrixClient,
-  file: File
-): Promise<{ url: string; shortcode: string; name: string }> {
-  const mimetype = file.type || 'image/png';
-  const url = await client.uploadMedia(new Uint8Array(await file.arrayBuffer()), mimetype);
-  const current = ((await client.cachedAccountData(USER_PACK)) as UserPackData | null) ?? {
-    displayName: 'personal',
-    usage: DEFAULT_USAGE,
-    images: {},
-  };
-  const baseCode =
-    file.name
-      .replace(/\.[^.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_')
-      .replace(/_+/g, '_')
-      .replace(/^_|_$/g, '') || 'decoration';
-  let shortcode = baseCode;
-  let counter = 1;
-  const currentImages = current.images ?? {};
-  while (currentImages[shortcode]) {
-    shortcode = `${baseCode}_${counter++}`;
-  }
-  const name = file.name.replace(/\.[^.]+$/, '');
-  const updatedImages = {
-    ...currentImages,
-    [shortcode]: {
-      url,
-      usage: ['profile_decoration'],
-      body: name,
-      mimetype: file.type || 'image/png',
-    },
-  };
-  await saveUserPack(client, {
-    ...current,
-    displayName: current.displayName || 'personal',
-    usage: current.usage || DEFAULT_USAGE,
-    images: updatedImages,
-  });
-  return { url, shortcode, name };
-}
-
-export async function deleteUserDecoration(
-  client: MatrixClient,
-  urlOrShortcode: string
-): Promise<void> {
-  const current = (await client.cachedAccountData(USER_PACK)) as UserPackData | null;
-  if (!current?.images) return;
-  const newImages = { ...current.images };
-  for (const [shortcode, img] of Object.entries(newImages)) {
-    if (img.url === urlOrShortcode || shortcode === urlOrShortcode) {
-      delete newImages[shortcode];
-    }
-  }
-  await saveUserPack(client, { ...current, images: newImages });
-}
-
 export interface EffectPackImage {
   id: string;
   shortcode: string;
@@ -807,56 +727,6 @@ export function useEffectPacks(client: MatrixClient | null): EffectPackGroup[] {
 
     return groups;
   }, [userPack, favoritePacks]);
-}
-
-export async function uploadUserEffect(
-  client: MatrixClient,
-  file: File
-): Promise<{ url: string; shortcode: string; name: string }> {
-  const mimetype = file.type || 'image/png';
-  const url = await client.uploadMedia(new Uint8Array(await file.arrayBuffer()), mimetype);
-  const current = ((await client.cachedAccountData(USER_PACK)) as UserPackData | null) ?? {
-    displayName: 'personal',
-    usage: DEFAULT_USAGE,
-    images: {},
-  };
-  const baseCode =
-    file.name
-      .replace(/\.[^.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_')
-      .replace(/_+/g, '_')
-      .replace(/^_|_$/g, '') || 'effect';
-  let shortcode = baseCode;
-  let counter = 1;
-  const currentImages = current.images ?? {};
-  while (currentImages[shortcode]) {
-    shortcode = `${baseCode}_${counter++}`;
-  }
-  const name = file.name.replace(/\.[^.]+$/, '');
-  const updatedImages = {
-    ...currentImages,
-    [shortcode]: {
-      url,
-      usage: ['profile_effect'],
-      body: name,
-      mimetype: file.type || 'image/png',
-    },
-  };
-  await saveUserPack(client, {
-    ...current,
-    displayName: current.displayName || 'personal',
-    usage: current.usage || DEFAULT_USAGE,
-    images: updatedImages,
-  });
-  return { url, shortcode, name };
-}
-
-export async function deleteUserEffect(
-  client: MatrixClient,
-  urlOrShortcode: string
-): Promise<void> {
-  await deleteUserDecoration(client, urlOrShortcode);
 }
 
 export interface NameplatePackImage {
@@ -938,58 +808,6 @@ export function useNameplatePacks(client: MatrixClient | null): NameplatePackGro
 
     return groups;
   }, [userPack, favoritePacks]);
-}
-
-export async function uploadUserNameplate(
-  client: MatrixClient,
-  file: File,
-  palette?: string
-): Promise<{ url: string; shortcode: string; name: string }> {
-  const mimetype = file.type || 'image/png';
-  const url = await client.uploadMedia(new Uint8Array(await file.arrayBuffer()), mimetype);
-  const current = ((await client.cachedAccountData(USER_PACK)) as UserPackData | null) ?? {
-    displayName: 'personal',
-    usage: DEFAULT_USAGE,
-    images: {},
-  };
-  const baseCode =
-    file.name
-      .replace(/\.[^.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_')
-      .replace(/_+/g, '_')
-      .replace(/^_|_$/g, '') || 'nameplate';
-  let shortcode = baseCode;
-  let counter = 1;
-  const currentImages = current.images ?? {};
-  while (currentImages[shortcode]) {
-    shortcode = `${baseCode}_${counter++}`;
-  }
-  const name = file.name.replace(/\.[^.]+$/, '');
-  const updatedImages = {
-    ...currentImages,
-    [shortcode]: {
-      url,
-      usage: ['nameplate'],
-      body: name,
-      mimetype,
-      info: palette ? { palette } : undefined,
-    },
-  };
-  await saveUserPack(client, {
-    ...current,
-    displayName: current.displayName || 'personal',
-    usage: current.usage || DEFAULT_USAGE,
-    images: updatedImages,
-  });
-  return { url, shortcode, name };
-}
-
-export async function deleteUserNameplate(
-  client: MatrixClient,
-  urlOrShortcode: string
-): Promise<void> {
-  await deleteUserDecoration(client, urlOrShortcode);
 }
 
 export interface ProfileFramePiece {
@@ -1077,56 +895,6 @@ export function useProfileFramePacks(client: MatrixClient | null): ProfileFrameP
 
     return groups;
   }, [userPack, favoritePacks]);
-}
-
-export async function uploadUserProfileFrame(
-  client: MatrixClient,
-  file: File
-): Promise<{ url: string; shortcode: string; name: string }> {
-  const mimetype = file.type || 'image/png';
-  const url = await client.uploadMedia(new Uint8Array(await file.arrayBuffer()), mimetype);
-  const current = ((await client.cachedAccountData(USER_PACK)) as UserPackData | null) ?? {
-    displayName: 'personal',
-    usage: DEFAULT_USAGE,
-    images: {},
-  };
-  const baseCode =
-    file.name
-      .replace(/\.[^.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_')
-      .replace(/_+/g, '_')
-      .replace(/^_|_$/g, '') || 'frame';
-  let shortcode = baseCode;
-  let counter = 1;
-  const currentImages = current.images ?? {};
-  while (currentImages[shortcode]) {
-    shortcode = `${baseCode}_${counter++}`;
-  }
-  const name = file.name.replace(/\.[^.]+$/, '');
-  const updatedImages = {
-    ...currentImages,
-    [shortcode]: {
-      url,
-      usage: ['profile_frame'],
-      body: name,
-      mimetype,
-    },
-  };
-  await saveUserPack(client, {
-    ...current,
-    displayName: current.displayName || 'personal',
-    usage: current.usage || DEFAULT_USAGE,
-    images: updatedImages,
-  });
-  return { url, shortcode, name };
-}
-
-export async function deleteUserProfileFrame(
-  client: MatrixClient,
-  urlOrShortcode: string
-): Promise<void> {
-  await deleteUserDecoration(client, urlOrShortcode);
 }
 
 export function lookupPackImage(

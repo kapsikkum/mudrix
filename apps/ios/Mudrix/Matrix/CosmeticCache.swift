@@ -158,13 +158,21 @@ enum CosmeticPackLibrary {
         return CosmeticPacks.mergeSubscriptions(contents)
     }
 
-    /// Subscribes or unsubscribes one pack in both account data events, keeping the rooms this client cannot read
+    /// Subscribes or unsubscribes one pack in both account data events, keeping the rooms this client cannot read.
+    /// The events are read again inside the queue and a failed read throws, so nothing is overwritten from a guess.
     static func setSubscribed(_ subscribed: Bool, ref: CosmeticPackRef, session: MatrixSession) async throws {
-        let rooms = CosmeticPacks.withSubscription(await subscriptions(session: session), roomId: ref.roomId,
-                                                   stateKey: ref.stateKey, subscribed: subscribed)
-        let content = CosmeticPacks.subscriptionValue(rooms)
-        for type in CosmeticPacks.subscriptionTypes {
-            try await session.setAccountDataJSON(type, content.any as? [String: Any] ?? [:])
+        try await AccountDataQueue.shared.run { () async throws -> Void in
+            var contents: [JSONValue] = []
+            for type in CosmeticPacks.subscriptionTypes {
+                let event = try await session.readAccountData(type)
+                contents.append(event.map { JSONValue(any: $0) } ?? .null)
+            }
+            let rooms = CosmeticPacks.withSubscription(CosmeticPacks.mergeSubscriptions(contents), roomId: ref.roomId,
+                                                       stateKey: ref.stateKey, subscribed: subscribed)
+            let content = CosmeticPacks.subscriptionValue(rooms)
+            for type in CosmeticPacks.subscriptionTypes {
+                try await session.setAccountDataJSON(type, content.any as? [String: Any] ?? [:])
+            }
         }
         visibleAt = nil
     }

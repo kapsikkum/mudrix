@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosmetica",
-      "note": "Alles waarop je bent geabonneerd: avatardecoraties, profieleffecten, naamplaatjes en profielframes uit je kamers en spaces.",
+      "note": "Je eigen uploads, plus de pakketten die je uit je kamers en ruimtes hebt gekozen. Andere Mudrix-gebruikers zien wat je draagt.",
       "hint": "Packs die je hier kiest zijn beschikbaar voor je profiel.",
       "empty": "Nog nergens op geabonneerd",
       "showPacks": "Cosmeticapakketten tonen",
@@ -3140,7 +3140,18 @@
         "effect": "Profieleffecten",
         "nameplate": "Naamplaatjes",
         "profile_frame": "Profielframes"
-      }
+      },
+      "packs": "Uit kamers en ruimtes",
+      "noUploads": "Nog niets geüpload. Gebruik een PNG, APNG, GIF of WebP tot {{mb}} MB.",
+      "wear": "{{name}} dragen",
+      "takeOff": "{{name}} afdoen",
+      "wearing": "In gebruik",
+      "rename": "Naam wijzigen",
+      "renameTitle": "Upload hernoemen",
+      "deleteTitle": "‘{{name}}’ verwijderen?",
+      "deleteBody": "Het wordt uit je uploads verwijderd. Als je het draagt, verdwijnt het ook van je profiel.",
+      "uploadsDone": "Je uploads zijn klaar",
+      "unreadable": "Je uploads konden niet van de server worden gelezen, dus er is niets gewijzigd. Probeer het opnieuw."
     },
     "userSettings": "Gebruikersinstellingen",
     "personas": {

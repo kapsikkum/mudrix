@@ -41,18 +41,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
+import chat.mudrix.android.matrix.CosmeticPackStore
+import chat.mudrix.android.matrix.CosmeticPacks
+import chat.mudrix.android.matrix.CosmeticUploads
 import chat.mudrix.android.matrix.ImagePacks
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.accountDataJSON
 import chat.mudrix.android.matrix.displayName
-import chat.mudrix.android.matrix.setAccountDataJSON
 import chat.mudrix.android.matrix.stateEvents
 import chat.mudrix.android.matrix.uploadMedia
 import chat.mudrix.android.ui.L10n
@@ -71,7 +72,6 @@ import chat.mudrix.android.ui.trPlural
 import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.CloseButton
 
-private const val USER_PACK_TYPE = "im.ponies.user_emotes"
 private val EMOTE_ROOMS_TYPES = listOf("im.ponies.emote_rooms", "m.image_pack.rooms")
 
 private data class Favorite(val roomId: String, val stateKey: String, val name: String? = null)
@@ -95,12 +95,21 @@ internal fun EmojisSettings(onBack: () -> Unit) {
     var showSelectPacks by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val images = pack.images.mapNotNull { (key, value) -> (value as? JsonObject)?.string("url")?.let { key to it } }.sortedBy { it.first }
+    // The pack also holds the person's cosmetic uploads; those are managed on Settings > Cosmetics
+    val images = pack.images
+        .filterNot { (_, value) -> CosmeticPacks.isCosmeticImage(pack, value) }
+        .mapNotNull { (key, value) -> (value as? JsonObject)?.string("url")?.let { key to it } }
+        .sortedBy { it.first }
 
     fun roomName(roomId: String) = session.roomList?.room(roomId)?.name ?: roomId
 
     suspend fun reload() {
-        pack = session.accountDataJSON(USER_PACK_TYPE) ?: JsonObject(emptyMap())
+        // A pack that could not be read stays as it was shown; the writes below read it again themselves
+        try {
+            pack = CosmeticPackStore.readPersonal(session) ?: JsonObject(emptyMap())
+        } catch (_: Exception) {
+            error = L10n.format("settings.emojisStickers.packsLoadFailed")
+        }
         val result = mutableListOf<Favorite>()
         for (type in EMOTE_ROOMS_TYPES) {
             val rooms = session.accountDataJSON(type)?.get("rooms") as? JsonObject ?: continue
@@ -113,10 +122,9 @@ internal fun EmojisSettings(onBack: () -> Unit) {
         favorites = result.map { it.copy(name = session.packName(it.roomId, it.stateKey)) }
     }
 
-    suspend fun save(content: JsonObject) {
+    suspend fun save(change: (JsonObject?) -> JsonObject) {
         try {
-            session.setAccountDataJSON(USER_PACK_TYPE, content)
-            pack = content
+            pack = CosmeticPackStore.updatePersonal(session, change)
             ImagePacks.forget()
         } catch (failure: Exception) {
             error = L10n.format("common.saveFailed", failure.text)
@@ -125,14 +133,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
 
     suspend fun setFavorite(roomId: String, stateKey: String, on: Boolean) {
         try {
-            for (type in EMOTE_ROOMS_TYPES) {
-                val content = session.accountDataJSON(type) ?: JsonObject(emptyMap())
-                val rooms = (content["rooms"] as? JsonObject).orEmpty().toMutableMap()
-                val keys = (rooms[roomId] as? JsonObject).orEmpty().toMutableMap()
-                if (on) keys[stateKey] = JsonObject(emptyMap()) else keys.remove(stateKey)
-                if (keys.isEmpty()) rooms.remove(roomId) else rooms[roomId] = JsonObject(keys)
-                session.setAccountDataJSON(type, JsonObject(content + ("rooms" to JsonObject(rooms))))
-            }
+            CosmeticPackStore.updateSubscriptions(session) { CosmeticPacks.withSubscription(it, roomId, stateKey, on) }
             reload()
         } catch (failure: Exception) {
             error = L10n.format("common.saveFailed", failure.text)
@@ -142,24 +143,12 @@ internal fun EmojisSettings(onBack: () -> Unit) {
     fun addImage() = scope.launch {
         val (url, mime) = pendingImage ?: return@launch
         val code = shortcode.trim(':', ' ').replace(" ", "_")
-        val images = pack.images.toMutableMap()
-        images[code] = JsonObject(
-            mapOf(
-                "url" to JsonPrimitive(url),
-                "body" to JsonPrimitive(code),
-                "info" to JsonObject(mapOf("mimetype" to JsonPrimitive(mime))),
-            ),
-        )
-        var content = pack + ("images" to JsonObject(images))
-        if (pack["pack"] == null) {
-            content = content + ("pack" to JsonObject(mapOf("usage" to JsonArray(listOf(JsonPrimitive("emoticon"), JsonPrimitive("sticker"))))))
-        }
-        save(JsonObject(content))
+        save { CosmeticUploads.withEmoji(it, code, url, mime).content }
         pendingImage = null
     }
 
     fun removeImage(code: String) = scope.launch {
-        save(JsonObject(pack + ("images" to JsonObject(pack.images - code))))
+        save { CosmeticUploads.without(it, code) }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

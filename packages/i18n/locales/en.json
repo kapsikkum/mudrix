@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosmetics",
-      "note": "Everything you are subscribed to: avatar decorations, profile effects, nameplates and profile frames from your rooms and spaces.",
+      "note": "Your own uploads, plus the packs you picked from your rooms and spaces. Other Mudrix users see the ones you wear.",
       "hint": "Packs you pick here become available for your profile.",
       "empty": "Not subscribed to any yet",
       "showPacks": "Show cosmetic packs",
@@ -3140,7 +3140,18 @@
         "effect": "Profile effects",
         "nameplate": "Nameplates",
         "profile_frame": "Profile frames"
-      }
+      },
+      "packs": "From rooms and spaces",
+      "noUploads": "Nothing uploaded yet. Use a PNG, APNG, GIF or WebP up to {{mb}} MB.",
+      "wear": "Wear {{name}}",
+      "takeOff": "Take off {{name}}",
+      "wearing": "Wearing",
+      "rename": "Rename",
+      "renameTitle": "Rename upload",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteBody": "It’s removed from your uploads. If you’re wearing it, it comes off your profile too.",
+      "uploadsDone": "Your uploads are ready",
+      "unreadable": "Your uploads couldn’t be read from the server, so nothing was changed. Try again."
     },
     "userSettings": "User settings",
     "personas": {

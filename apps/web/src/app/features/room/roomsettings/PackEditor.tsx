@@ -58,6 +58,8 @@ interface Props {
   readOnly?: boolean;
   /** Max serialised content size in bytes; null shows the size but never blocks saving. */
   sizeCap?: number | null;
+  /** Leaves the cosmetic kinds out of what the pack can be used for */
+  emojiOnly?: boolean;
 }
 
 const SHORTCODE_RE = /^[a-zA-Z0-9_-]+$/;
@@ -96,6 +98,7 @@ export function PackEditor({
   onBack,
   readOnly = false,
   sizeCap = PACK_BUDGET_BYTES,
+  emojiOnly = false,
 }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -505,10 +508,14 @@ export function PackEditor({
               { value: 'emoticon', label: t('room.settings.emojis.usageEmoji') },
               { value: 'sticker', label: t('room.settings.emojis.usageSticker') },
               { value: 'both', label: t('room.settings.emojis.usageBoth') },
-              { value: 'profile_decoration', label: 'Avatar Decorations' },
-              { value: 'profile_effect', label: 'Profile Effects' },
-              { value: 'nameplate', label: 'Nameplates' },
-              { value: 'profile_frame', label: 'Profile Frames' },
+              ...(emojiOnly
+                ? []
+                : [
+                    { value: 'profile_decoration', label: 'Avatar Decorations' },
+                    { value: 'profile_effect', label: 'Profile Effects' },
+                    { value: 'nameplate', label: 'Nameplates' },
+                    { value: 'profile_frame', label: 'Profile Frames' },
+                  ]),
             ]}
             onChange={(v) => setUsageMode(v as UsageMode)}
           />

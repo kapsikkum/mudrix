@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosméticos",
-      "note": "Tudo em que você está inscrito: decorações de avatar, efeitos de perfil, placas de nome e molduras de perfil das suas salas e espaços.",
+      "note": "Seus próprios envios e os pacotes que você escolheu das suas salas e espaços. Outros usuários do Mudrix veem o que você usa.",
       "hint": "Os pacotes que você escolher aqui ficam disponíveis para o seu perfil.",
       "empty": "Ainda não está inscrito em nenhum",
       "showPacks": "Mostrar pacotes de cosméticos",
@@ -3140,7 +3140,18 @@
         "effect": "Efeitos de perfil",
         "nameplate": "Placas de nome",
         "profile_frame": "Molduras de perfil"
-      }
+      },
+      "packs": "De salas e espaços",
+      "noUploads": "Nada enviado ainda. Use um PNG, APNG, GIF ou WebP de até {{mb}} MB.",
+      "wear": "Usar {{name}}",
+      "takeOff": "Tirar {{name}}",
+      "wearing": "Em uso",
+      "rename": "Renomear",
+      "renameTitle": "Renomear envio",
+      "deleteTitle": "Excluir “{{name}}”?",
+      "deleteBody": "Ele é removido dos seus envios. Se estiver em uso, também sai do seu perfil.",
+      "uploadsDone": "Seus envios estão prontos",
+      "unreadable": "Não foi possível ler seus envios no servidor, então nada foi alterado. Tente novamente."
     },
     "userSettings": "Configurações do usuário",
     "personas": {

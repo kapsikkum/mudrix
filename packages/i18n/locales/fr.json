@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosmétiques",
-      "note": "Tout ce auquel vous êtes abonné : décorations d'avatar, effets de profil, plaques de nom et cadres de profil de vos salons et espaces.",
+      "note": "Vos propres imports et les packs choisis dans vos salons et espaces. Les autres utilisateurs de Mudrix voient ceux que vous portez.",
       "hint": "Les packs que vous choisissez ici deviennent disponibles pour votre profil.",
       "empty": "Aucun abonnement pour le moment",
       "showPacks": "Afficher les packs de cosmétiques",
@@ -3140,7 +3140,18 @@
         "effect": "Effets de profil",
         "nameplate": "Plaques de nom",
         "profile_frame": "Cadres de profil"
-      }
+      },
+      "packs": "Depuis les salons et espaces",
+      "noUploads": "Aucun import pour l’instant. Utilisez un PNG, APNG, GIF ou WebP de {{mb}} Mo maximum.",
+      "wear": "Porter {{name}}",
+      "takeOff": "Retirer {{name}}",
+      "wearing": "Porté",
+      "rename": "Renommer",
+      "renameTitle": "Renommer l’import",
+      "deleteTitle": "Supprimer « {{name}} » ?",
+      "deleteBody": "Il est retiré de vos imports. Si vous le portez, il disparaît aussi de votre profil.",
+      "uploadsDone": "Vos imports sont prêts",
+      "unreadable": "Vos imports n’ont pas pu être lus sur le serveur, rien n’a donc été modifié. Réessayez."
     },
     "userSettings": "Paramètres utilisateur",
     "personas": {
