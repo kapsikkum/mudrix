@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -31,9 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
-import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.ExtendedProfile
@@ -43,7 +39,6 @@ import chat.mudrix.android.matrix.ignore
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.matrix.profile
 import chat.mudrix.android.matrix.startDirectMessage
-import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.WizardSearchField
@@ -77,7 +72,6 @@ import chat.mudrix.android.ui.space.rememberRoomRoles
 import chat.mudrix.android.ui.space.roleLabel
 import chat.mudrix.android.ui.space.roleOf
 import chat.mudrix.android.ui.space.tagLabel
-import chat.mudrix.core.HomeserverSoftware
 import chat.mudrix.core.Member
 import chat.mudrix.core.MemberEntry
 import chat.mudrix.core.MemberRole
@@ -316,7 +310,6 @@ fun UserProfileSheet(
     fullScreen: Boolean = false,
 ) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
     val navigator = LocalNavigator.current
     val closeParents = LocalCloseParents.current
     val scope = rememberCoroutineScope()
@@ -325,7 +318,6 @@ fun UserProfileSheet(
     // loading, no activity and unavailable apart instead of showing a blank page (#408)
     var extendedLoaded by remember(userId) { mutableStateOf(false) }
     var extendedFailed by remember(userId) { mutableStateOf(false) }
-    var software by remember { mutableStateOf<HomeserverSoftware?>(null) }
     var name by remember { mutableStateOf<String?>(null) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -438,12 +430,7 @@ fun UserProfileSheet(
         }
     }
 
-    LaunchedEffect(userId, prefs.showHomeserverSoftware) {
-        software = null
-        if (!prefs.showHomeserverSoftware) return@LaunchedEffect
-        val server = ProfileFields.serverNameOf(userId).ifEmpty { return@LaunchedEffect }
-        software = session.client?.let { c -> runCatching { c.homeserverSoftware(server) }.getOrNull() }
-    }
+    val software = rememberHomeserverSoftware(userId)
 
     fun message() {
         scope.launch {
@@ -586,8 +573,6 @@ fun UserProfileSheet(
             MenuItem(tr("profile.copyId"), "copy") { copyToClipboard(userId, L10n.format("common.copied")) },
             MenuItem(tr("common.copyLink"), "link-simple") { copyToClipboard("https://matrix.to/#/$userId", L10n.format("common.copied")) },
         ) + moderation.mapIndexed { index, item -> if (index == 0) item.copy(divider = true) else item }
-        val pronouns = extended.pronouns.joinToString(", ")
-        val identity = listOf(userId, pronouns).filter { it.isNotEmpty() }.joinToString(" • ")
         // One count for both the header line and the Mutual tab's badge: rooms plus spaces, so the two
         // cannot disagree
         val mutualCount = mutual?.let { it.rooms.size + it.spaces.size } ?: 0
@@ -596,104 +581,54 @@ fun UserProfileSheet(
         }
         FormList {
             item {
-                chat.mudrix.android.ui.cosmetics.FrameBox(cosmetics?.frame.orEmpty(), Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth()) {
-                        // Above the nameplate, so the lower half of the avatar that overlaps it is not washed out
-                        Box(Modifier.fillMaxWidth().zIndex(1f)) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(BANNER_RATIO).background(theme.fill)) {
-                                ProfileBanner(userId)
-                                chat.mudrix.android.ui.cosmetics.EffectOverlay(
-                                    cosmetics?.effect,
-                                    chat.mudrix.android.ui.cosmetics.rememberEffectIntro(cosmetics?.effect),
-                                    Modifier.matchParentSize(),
-                                )
-                            }
-                            ProfileMenuButton(
-                                modMenu,
-                                { modMenu = it },
-                                menuItems,
-                                if (fullScreen) {
-                                    // Level with the page's back button
-                                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(WZ.Space.space3)
-                                } else {
-                                    // Inside the banner, clear of the sheet's rounded top corner that used to clip it
-                                    Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space8, end = WZ.Space.space4)
-                                },
-                            )
-                            Box(
-                                Modifier.align(Alignment.BottomStart).padding(start = WZ.Space.space6).offset(y = WZ.SizeAvatar.xl / 2),
-                                contentAlignment = Alignment.BottomEnd,
-                            ) {
-                                AccentAvatar(userId, name ?: userId, avatarUrl, extended.accent, cosmetics?.decoration)
-                                if (prefs.showPresenceDots) {
-                                    chat.mudrix.android.ui.cosmetics.PresenceDot(
-                                        ProfileFields.effectiveDotPresence(
-                                            presenceState,
-                                            ProfileFields.activeStatus(extended.status)?.mode,
-                                        ),
-                                        WZ.SizeAvatar.xl,
-                                        Modifier.padding(WZ.Space.space2),
-                                    )
-                                }
-                            }
+                ProfileSheetCard(
+                    userId = userId,
+                    name = name ?: userId,
+                    avatarUrl = avatarUrl,
+                    extended = extended,
+                    cosmetics = cosmetics,
+                    statusText = statusText,
+                    software = software,
+                    presence = presenceState,
+                    bannerTopEnd = {
+                        ProfileMenuButton(
+                            modMenu,
+                            { modMenu = it },
+                            menuItems,
+                            if (fullScreen) {
+                                // Level with the page's back button
+                                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(WZ.Space.space3)
+                            } else {
+                                // Inside the banner, clear of the sheet's rounded top corner that used to clip it
+                                Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space8, end = WZ.Space.space4)
+                            },
+                        )
+                    },
+                    besideId = {
+                        if (isMember || isNonMember) {
+                            if (roleTags != null) RoleBadge(roleTags.roleOf(userId)) else RoleBadge(level)
                         }
-                        // The area under the banner is the plain sheet surface: the profile sheet shows the
-                        // banner only. Nameplate art stays where the web draws it, on member and DM rows.
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = WZ.Space.space6,
-                                    end = WZ.Space.space6,
-                                    top = WZ.SizeAvatar.xl / 2 + WZ.Space.space3,
-                                    bottom = WZ.Space.space4,
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                        ) {
+                    },
+                    footer = {
+                        mutualLine?.let {
                             Text(
-                                name ?: userId,
-                                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                                color = theme.textPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                it,
+                                Modifier.clickable { tab = ProfileTab.Mutual },
+                                style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
+                                color = theme.accent,
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                                Text(
-                                    identity,
-                                    Modifier.weight(1f, fill = false),
-                                    style = wizardFont(WZ.FontSize.md),
-                                    color = theme.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (isMember || isNonMember) {
-                                    if (roleTags != null) RoleBadge(roleTags.roleOf(userId)) else RoleBadge(level)
-                                }
-                            }
-                            statusText?.let {
-                                Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textSecondary)
-                            }
-                            ProfileBadges(extended.isMudrixUser, software)
-                            mutualLine?.let {
-                                Text(
-                                    it,
-                                    Modifier.clickable { tab = ProfileTab.Mutual },
-                                    style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
-                                    color = theme.accent,
-                                )
-                            }
-                            if (!isMe) {
-                                Row(Modifier.fillMaxWidth().padding(top = WZ.Space.space1), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                                    ProfileActionButton(tr("profile.message"), ::message, Modifier.weight(1f), enabled = !busy)
-                                    if (dmRoom != null) ProfileActionButton(tr("timeline.voiceCall"), ::call, Modifier.weight(1f), enabled = !busy)
-                                }
-                            }
-                            if (isMe && onOpenSettings != null) {
-                                SecondaryButton(tr("common.settings"), onOpenSettings, Modifier.padding(top = WZ.Space.space1))
+                        }
+                        if (!isMe) {
+                            Row(Modifier.fillMaxWidth().padding(top = WZ.Space.space1), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+                                ProfileActionButton(tr("profile.message"), ::message, Modifier.weight(1f), enabled = !busy)
+                                if (dmRoom != null) ProfileActionButton(tr("timeline.voiceCall"), ::call, Modifier.weight(1f), enabled = !busy)
                             }
                         }
-                    }
-                }
+                        if (isMe && onOpenSettings != null) {
+                            SecondaryButton(tr("common.settings"), onOpenSettings, Modifier.padding(top = WZ.Space.space1))
+                        }
+                    },
+                )
             }
             item { ProfileTabs(tab, mutualCount) { tab = it } }
             when (tab) {

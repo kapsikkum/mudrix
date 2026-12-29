@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -100,6 +102,7 @@ internal fun CosmeticTile(
     ownAvatar: String?,
     onPress: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     menu: List<MenuItem>? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -108,6 +111,7 @@ internal fun CosmeticTile(
     Column(
         modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
             .background(theme.fill)
             .border(BorderStroke(if (worn) WZ.BorderWidth.thick else WZ.BorderWidth.thin, if (worn) theme.accent else theme.border), shape),
@@ -121,6 +125,7 @@ internal fun CosmeticTile(
                     contentDescription = action
                 }
                 .combinedClickable(
+                    enabled = enabled,
                     role = Role.Button,
                     onLongClick = if (menu != null) ({ menuOpen = true }) else null,
                     onClick = onPress,
@@ -174,7 +179,7 @@ internal fun UploadTile(kind: CosmeticKind, uploading: Boolean, onClick: () -> U
     Column(
         modifier
             .fillMaxWidth()
-            .height(artHeight(kind) + CAPTION_HEIGHT)
+            .heightIn(min = artHeight(kind) + CAPTION_HEIGHT)
             .clip(RoundedCornerShape(radius))
             .dashedBorder(theme.textMuted, radius)
             .clickable(enabled = !uploading, role = Role.Button, onClick = onClick)
@@ -218,7 +223,7 @@ private fun TileArt(item: CosmeticPacks.Item, live: Boolean, ownName: String, ow
             val art = remember(value) { CosmeticCatalog.decoration(context, value) }
             Box(contentAlignment = Alignment.Center) {
                 Avatar(ownName, ownAvatar, WZ.SizeAvatar.md, id = LocalSession.current.userId)
-                DecorationOverlay(art, WZ.SizeAvatar.md, animate = live)
+                DecorationOverlay(art, WZ.SizeAvatar.md, animate = live, forTile = true)
             }
         }
         CosmeticKind.nameplate -> {
@@ -228,6 +233,7 @@ private fun TileArt(item: CosmeticPacks.Item, live: Boolean, ownName: String, ow
                 Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(WZ.Radius.md)),
                 animate = live,
                 artWidth = width,
+                forTile = true,
             ) {
                 Text(
                     ownName,
@@ -241,8 +247,26 @@ private fun TileArt(item: CosmeticPacks.Item, live: Boolean, ownName: String, ow
         }
         CosmeticKind.profile_frame -> {
             val pieces = remember(value) { CosmeticCatalog.frame(context, value) }
-            FrameBox(pieces, Modifier.fillMaxWidth().height(72.dp).padding(horizontal = WZ.Space.space3), animate = live, artWidth = width) {
-                MiniCard(Modifier.fillMaxSize())
+            // A frame in pieces takes several large files; until it is worn, its one flat picture will do
+            val flat = item.pieces.isNotEmpty() && !live && item.url.startsWith("mxc://")
+            if (flat) {
+                CosmeticImage(
+                    CosmeticCatalog.Image.Media(item.url),
+                    Modifier.fillMaxWidth().height(72.dp),
+                    animate = false,
+                    width = width,
+                    forTile = true,
+                )
+            } else {
+                FrameBox(
+                    pieces,
+                    Modifier.fillMaxWidth().height(72.dp).padding(horizontal = WZ.Space.space3),
+                    animate = live,
+                    artWidth = width,
+                    forTile = true,
+                ) {
+                    MiniCard(Modifier.fillMaxSize())
+                }
             }
         }
         CosmeticKind.effect -> {
@@ -251,7 +275,7 @@ private fun TileArt(item: CosmeticPacks.Item, live: Boolean, ownName: String, ow
                 when (art) {
                     is CosmeticCatalog.Image.Builtin -> BuiltinEffect(art.id, Modifier.matchParentSize(), animate = live)
                     null -> Unit
-                    else -> CosmeticImage(art, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = live, width = width)
+                    else -> CosmeticImage(art, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = live, width = width, forTile = true)
                 }
             }
         }
