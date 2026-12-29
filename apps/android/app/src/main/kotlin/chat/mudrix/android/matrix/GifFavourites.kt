@@ -61,14 +61,27 @@ class GifFavourites private constructor() {
 
     fun isFavourite(url: String): Boolean = url in urls
 
-    /** Stars or unstars a GIF, like the web's `toggleFavourite`; puts the list back when it cannot be saved */
+    /**
+     * Stars or unstars a GIF, like the web's `toggleFavourite`: the change is applied to the list the server has, and the
+     * list on screen goes back when it cannot be saved
+     */
     suspend fun toggle(client: MudrixClient, url: String) {
-        val before = urls
-        val next = toggled(before, url)
-        if (next == before) return
-        urls = next
-        if (runCatching { client.setAccountData(TYPE, content(next, contents[TYPE])) }.isFailure) {
-            urls = before
+        if (!isStorable(url)) return
+        val adding = url !in urls
+        urls = changed(urls, url, adding)
+        var written: JsonObject? = null
+        val saved = runCatching {
+            client.changeAccountData(READ_TYPES) { current ->
+                content(changed(parse(current), url, adding), current).also { written = it }
+            }
+        }.isSuccess
+        if (!saved) {
+            urls = changed(urls, url, !adding)
+            return
+        }
+        written?.let {
+            contents[TYPE] = it
+            urls = parse(it)
         }
     }
 
@@ -76,13 +89,18 @@ class GifFavourites private constructor() {
     private suspend fun migrateLegacy(client: MudrixClient, raw: String): Boolean {
         val legacy = legacyUrls(raw)
         if (legacy.isEmpty()) return true
-        val current = runCatching { client.firstAccountData(READ_TYPES) }.getOrNull()
-        val before = parse(current)
-        val merged = sanitize(before + legacy)
-        if (merged == before) return true
-        if (runCatching { client.setAccountData(TYPE, content(merged, current)) }.isFailure) return false
-        contents[TYPE] = content(merged, current)
-        urls = merged
+        var written: JsonObject? = null
+        runCatching {
+            client.changeAccountData(READ_TYPES) { current ->
+                val before = parse(current)
+                val merged = sanitize(before + legacy)
+                if (merged == before) null else content(merged, current).also { written = it }
+            }
+        }.onFailure { return false }
+        written?.let {
+            contents[TYPE] = it
+            urls = parse(it)
+        }
         return true
     }
 
@@ -117,10 +135,12 @@ class GifFavourites private constructor() {
         }
 
         /** The list after starring or unstarring [url] */
-        fun toggled(urls: List<String>, url: String): List<String> {
+        fun toggled(urls: List<String>, url: String): List<String> = changed(urls, url, url !in urls)
+
+        /** The list with [url] starred (first) or taken out */
+        fun changed(urls: List<String>, url: String, add: Boolean): List<String> {
             if (!isStorable(url)) return urls
-            if (url in urls) return urls.filter { it != url }
-            return sanitize(listOf(url) + urls)
+            return if (add) sanitize(listOf(url) + urls) else urls.filter { it != url }
         }
 
         /**

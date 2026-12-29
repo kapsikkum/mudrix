@@ -6,9 +6,9 @@ struct RoomListSortSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var options: RoomListOptions
-    private let onChange: (RoomListOptions) -> Void
+    private let onChange: (@escaping (inout RoomListOptions) -> Void) -> Void
 
-    init(options: RoomListOptions, onChange: @escaping (RoomListOptions) -> Void) {
+    init(options: RoomListOptions, onChange: @escaping (@escaping (inout RoomListOptions) -> Void) -> Void) {
         _options = State(initialValue: options)
         self.onChange = onChange
     }
@@ -22,11 +22,11 @@ struct RoomListSortSheet: View {
         }
     }
 
-    private func apply(_ change: (inout RoomListOptions) -> Void) {
+    private func apply(_ change: @escaping (inout RoomListOptions) -> Void) {
         var next = options
         change(&next)
         options = next
-        onChange(next)
+        onChange(change)
     }
 
     private func toggle(_ keyPath: WritableKeyPath<RoomListOptions, Bool>) -> Binding<Bool> {

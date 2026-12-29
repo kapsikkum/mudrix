@@ -101,4 +101,20 @@ final class GifFavouritesTests: XCTestCase {
         XCTAssertEqual(readTypes, [type, upstreamType])
         XCTAssertEqual(legacyKey, "gifFavourites")
     }
+
+    @MainActor
+    func testAChangeIsAppliedToTheListItIsGiven() {
+        let server = ["https://x", "https://a"]
+        let movedUp = GifFavourites.changed(server, url: "https://a", adding: true)
+        let added = GifFavourites.changed(server, url: "https://b", adding: true)
+        let removed = GifFavourites.changed(server, url: "https://a", adding: false)
+        let gone = GifFavourites.changed(server, url: "https://gone", adding: false)
+        let cap = GifFavourites.cap
+        let full = GifFavourites.changed((0..<cap).map { "https://a/\($0).gif" }, url: "https://new", adding: true)
+        XCTAssertEqual(movedUp, ["https://a", "https://x"])
+        XCTAssertEqual(added, ["https://b", "https://x", "https://a"])
+        XCTAssertEqual(removed, ["https://x"])
+        XCTAssertEqual(gone, server)
+        XCTAssertEqual(full.count, cap)
+    }
 }

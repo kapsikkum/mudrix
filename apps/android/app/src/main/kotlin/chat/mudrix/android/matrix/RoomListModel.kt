@@ -467,18 +467,24 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     private fun pinnedDms(dms: List<RoomSummary>): List<RoomSummary> =
         options.pinnedUsers.mapNotNull { userId -> dms.firstOrNull { it.dmUserId == userId } }
 
-    /** Saves the DM screen's options to account data; puts them back when the account cannot be written. */
-    suspend fun setOptions(next: RoomListOptions) {
+    /**
+     * Changes the DM screen's options in account data: [change] is applied to what the server has, so options set
+     * elsewhere are kept, and nothing is written when it can't be read. The screen goes back when it can't be saved.
+     */
+    suspend fun changeOptions(change: (RoomListOptions) -> RoomListOptions) {
         val previous = options
-        options = next
-        runCatching { client.setAccountData(RoomListOptions.EVENT_TYPE, next.toJson()) }
-            .onFailure { options = previous }
+        options = change(previous)
+        runCatching {
+            client.changeAccountData(listOf(RoomListOptions.EVENT_TYPE)) { content ->
+                change(RoomListOptions.fromJson(content)).toJson()
+            }
+        }.onFailure { options = previous }
     }
 
     /** Pins or unpins a DM by its partner's user id, so the pin survives a room upgrade. */
     suspend fun setPinned(room: RoomSummary, pinned: Boolean) {
         val userId = room.dmUserId ?: return
-        setOptions(options.withPin(userId, pinned))
+        changeOptions { it.withPin(userId, pinned) }
     }
 
     fun isPinned(room: RoomSummary): Boolean = room.dmUserId?.let { it in options.pinnedUsers } == true

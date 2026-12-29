@@ -186,3 +186,9 @@ export function descriptorsToCapture(
 export function accountDataContent(urls: string[]): { urls: string[] } {
   return { urls: urls.slice(0, GIF_FAVOURITES_CAP) };
 }
+
+/** The content to write after adding `url` (first) to the favourites the server has, or removing it. */
+export function toggledContent(content: unknown, url: string, add: boolean): { urls: string[] } {
+  const others = parseFavourites(content).urls.filter((u) => u !== url);
+  return accountDataContent(add ? [url, ...others] : others);
+}

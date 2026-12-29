@@ -4,9 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -36,6 +40,8 @@ class RecentEmoji private constructor() {
         val total: Long? = null,
     )
 
+    private class Use(val emoji: String, val label: String, val url: String?)
+
     /** The stored entries, the latest use first */
     var entries by mutableStateOf<List<Entry>>(emptyList())
         private set
@@ -50,6 +56,11 @@ class RecentEmoji private constructor() {
     private var saveJob: Job? = null
     /** Set while a pick is waiting to be written, so an older copy from the server doesn't undo it */
     private var unsaved = false
+    /** Picks not written yet, oldest first; they are applied to the server's lists when written */
+    private val pending = mutableListOf<Use>()
+    private val saveLock = Mutex()
+    /** Set when the Element list is behind the one just written */
+    private var legacyOwed = false
     /** What the server last had under each key; the two are merged the way the web reads them */
     private var stored = emptyList<Entry>()
     private var legacy = emptyList<Entry>()
@@ -71,6 +82,8 @@ class RecentEmoji private constructor() {
         subscriptions.forEach { it.cancel() }
         subscriptions.clear()
         saveJob?.cancel()
+        pending.clear()
+        legacyOwed = false
         unsaved = false
         client = null
         stored = emptyList()
@@ -80,6 +93,7 @@ class RecentEmoji private constructor() {
 
     fun use(emoji: String, label: String, url: String? = null) {
         entries = RecentEmojiRanking.use(entries, emoji, label, url)
+        pending += Use(emoji, label, url)
         unsaved = true
         // Several picks in a row become one account data write
         saveJob?.cancel()
@@ -88,10 +102,36 @@ class RecentEmoji private constructor() {
             var retry = SAVE_RETRY_MIN
             while (true) {
                 val client = client ?: return@launch
-                val snapshot = entries
-                val content = JsonObject(mapOf("recent_emoji" to json.encodeToJsonElement(snapshot)))
-                val saved = runCatching { client.setAccountData(EVENT_TYPE, content) }.isSuccess
-                val legacyList = snapshot.filter { it.url == null }
+                if (runCatching { save(client) }.isSuccess) return@launch
+                // The picks stay pending (not overwritten by the server's copy) and the write is tried again
+                delay(retry)
+                retry = (retry * 2).coerceAtMost(SAVE_RETRY_MAX)
+            }
+        }
+    }
+
+    /**
+     * Applies the picks that are not saved yet to the lists the server has now and writes them. A read that fails
+     * throws before anything is written, so a short server problem can't replace the lists with only the new picks.
+     */
+    private suspend fun save(client: MudrixClient) = saveLock.withLock {
+        withContext(NonCancellable) {
+            val uses = pending.toList()
+            if (uses.isNotEmpty()) {
+                val server = RecentEmojiRanking.merge(
+                    decodeStored(client.accountData(EVENT_TYPE)),
+                    decodeLegacy(client.accountData(LEGACY_EVENT_TYPE)),
+                )
+                val list = uses.fold(server) { acc, use -> RecentEmojiRanking.use(acc, use.emoji, use.label, use.url) }
+                client.setAccountData(EVENT_TYPE, JsonObject(mapOf("recent_emoji" to json.encodeToJsonElement(list))))
+                // Signing out meanwhile emptied the lists
+                if (this@RecentEmoji.client !== client) return@withContext
+                stored = list
+                repeat(uses.size) { pending.removeAt(0) }
+                legacyOwed = true
+            }
+            if (legacyOwed) {
+                val legacyList = stored.filter { it.url == null }
                 val legacyContent = JsonObject(
                     mapOf(
                         "recent_emoji" to JsonArray(
@@ -99,29 +139,29 @@ class RecentEmoji private constructor() {
                         )
                     )
                 )
-                val legacySaved = runCatching { client.setAccountData(LEGACY_EVENT_TYPE, legacyContent) }.isSuccess
-                if (saved && legacySaved) {
-                    stored = snapshot
-                    legacy = legacyList.map { Entry(it.emoji, total = RecentEmojiRanking.count(it)) }
-                    unsaved = false
-                    return@launch
-                }
-                // The pick stays pending (not overwritten by the server's copy) and the write is tried again
-                delay(retry)
-                retry = (retry * 2).coerceAtMost(SAVE_RETRY_MAX)
+                client.setAccountData(LEGACY_EVENT_TYPE, legacyContent)
+                if (this@RecentEmoji.client !== client) return@withContext
+                legacy = legacyList.map { Entry(it.emoji, total = RecentEmojiRanking.count(it)) }
+                legacyOwed = false
             }
+            unsaved = pending.isNotEmpty()
+            refresh()
         }
     }
 
+    private fun decodeStored(content: JsonElement?): List<Entry> = recentList(content).mapNotNull { item ->
+        runCatching { json.decodeFromJsonElement(Entry.serializer(), item) }.getOrNull()
+    }.filter { it.emoji.isNotEmpty() }
+
+    private fun decodeLegacy(content: JsonElement?): List<Entry> = recentList(content).mapNotNull { parseLegacy(it) }
+
     private fun applyStored(content: JsonElement?) {
-        stored = recentList(content).mapNotNull { item ->
-            runCatching { json.decodeFromJsonElement(Entry.serializer(), item) }.getOrNull()
-        }.filter { it.emoji.isNotEmpty() }
+        stored = decodeStored(content)
         refresh()
     }
 
     private fun applyLegacy(content: JsonElement?) {
-        legacy = recentList(content).mapNotNull { parseLegacy(it) }
+        legacy = decodeLegacy(content)
         refresh()
     }
 

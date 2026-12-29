@@ -262,6 +262,33 @@ extension MatrixSession {
     }
 }
 
+extension MudrixClient {
+    /// What the server has under the first of `types` that exists: an older name is read only when the newer one
+    /// does not exist, and a failed read throws instead of looking like an empty list
+    func firstAccountData(_ types: [String]) async throws -> JSONValue? {
+        for type in types {
+            if let content = try await accountData(eventType: type) { return content }
+        }
+        return nil
+    }
+
+    /// Changes a document that is kept as one whole list (saved messages, reminders, GIF favourites, private notes):
+    /// reads it from the server, lets `change` edit its own entry (nil writes nothing) and writes the result under
+    /// the first of `types`. Changes run one after another, and nothing is written when the read fails.
+    /// Returns what was written.
+    @MainActor
+    @discardableResult
+    func changeAccountData(_ types: [String],
+                           _ change: @escaping @MainActor (JSONValue?) -> JSONValue?) async throws -> JSONValue? {
+        let type = types[0]
+        return try await AccountDataQueue.shared.run { [self] () async throws -> JSONValue? in
+            guard let next = change(try await firstAccountData(types)) else { return nil }
+            try await setAccountData(eventType: type, content: next)
+            return next
+        }
+    }
+}
+
 /// The account data could not be read as it is, so a change would have replaced something it cannot see
 struct AccountDataUnreadable: LocalizedError {
     var underlying: Error?

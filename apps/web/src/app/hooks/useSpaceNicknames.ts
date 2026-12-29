@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient } from '@mudrix/core';
 import { useAccountData, useAllRooms, useSpaceGraph, useSyncReady } from '@/app/data';
+import { changeAccountData } from '@/app/data/changeAccountData';
 import { usePrompt } from '@/app/hooks/usePrompt';
 import { useToast } from '@/app/hooks/useToast';
 import {
@@ -131,7 +132,6 @@ export function useSpaceNicknameSync(client: MudrixClient | null): void {
  * rooms couldn't be changed.
  */
 export function useSpaceNicknameSetter(client: MudrixClient | null) {
-  const nicknames = useSpaceNicknames();
   const roomNicknames = useRoomNicknames();
   const graph = useSpaceGraph();
   const joined = useJoinedIds();
@@ -139,8 +139,15 @@ export function useSpaceNicknameSetter(client: MudrixClient | null) {
   return useCallback(
     async (spaceId: string, nickname: string | null): Promise<number> => {
       if (!client) return 0;
-      const next = withSpaceNickname(nicknames, spaceId, nickname);
-      await client.setAccountData(NICKNAMES_TYPE, next);
+      let next: Record<string, string> = {};
+      await changeAccountData(client, [NICKNAMES_TYPE, LEGACY_NICKNAMES_TYPE], (content) => {
+        next = withSpaceNickname(
+          parseSpaceNicknames(content as Record<string, unknown> | null),
+          spaceId,
+          nickname
+        );
+        return next;
+      });
       const targets = nicknameTargets(graph, joined, next, roomNicknames);
       const accountName = (await client.ownProfile()).displayName;
       let failed = 0;
@@ -153,7 +160,7 @@ export function useSpaceNicknameSetter(client: MudrixClient | null) {
       }
       return failed;
     },
-    [client, nicknames, roomNicknames, graph, joined]
+    [client, roomNicknames, graph, joined]
   );
 }
 

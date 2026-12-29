@@ -35,13 +35,12 @@ import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ExtendedProfile
 import chat.mudrix.android.matrix.ProfileActivity
 import chat.mudrix.android.matrix.ProfileFields
-import chat.mudrix.android.matrix.accountDataJSON
-import chat.mudrix.android.matrix.setAccountDataJSON
+import chat.mudrix.android.matrix.changeAccountData
+import chat.mudrix.android.matrix.firstAccountData
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
@@ -217,6 +216,9 @@ internal fun ProfileVerification(userId: String) {
     model?.let { VerificationSheet(it) { model = null } }
 }
 
+private val NOTE_TYPES = listOf(ProfileFields.NOTES_TYPE, ProfileFields.LEGACY_NOTES_TYPE)
+private const val NOTE_RETRY_MS = 5_000L
+
 /** A private note on someone, kept in account data and saved when the box loses focus */
 @Composable
 internal fun ProfileNote(userId: String) {
@@ -227,14 +229,15 @@ internal fun ProfileNote(userId: String) {
     var focused by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
 
-    suspend fun current(): Map<String, String> {
-        val content: JsonElement? = session.accountDataJSON(ProfileFields.NOTES_TYPE) ?: session.accountDataJSON(ProfileFields.LEGACY_NOTES_TYPE)
-        return ProfileFields.parseNotes(content)
-    }
-
     LaunchedEffect(userId) {
-        note = current()[userId].orEmpty()
-        loaded = true
+        val client = session.client ?: return@LaunchedEffect
+        while (!loaded) {
+            runCatching { client.firstAccountData(NOTE_TYPES) }.onSuccess {
+                if (note.isEmpty()) note = ProfileFields.parseNotes(it)[userId].orEmpty()
+                loaded = true
+            }
+            if (!loaded) delay(NOTE_RETRY_MS)
+        }
     }
     LaunchedEffect(saved) {
         if (saved) {
@@ -245,13 +248,17 @@ internal fun ProfileNote(userId: String) {
 
     fun save() {
         if (!loaded) return
+        val client = session.client ?: return
         scope.launch {
-            val notes = current().toMutableMap()
             val trimmed = note.take(ProfileFields.MAX_NOTE_LENGTH)
-            if (trimmed == notes[userId].orEmpty()) return@launch
-            if (trimmed.isEmpty()) notes.remove(userId) else notes[userId] = trimmed
-            runCatching { session.setAccountDataJSON(ProfileFields.NOTES_TYPE, ProfileFields.notesValue(notes)) }
-                .onSuccess { saved = true }
+            runCatching {
+                client.changeAccountData(NOTE_TYPES) { content ->
+                    val notes = ProfileFields.parseNotes(content).toMutableMap()
+                    if (trimmed == notes[userId].orEmpty()) return@changeAccountData null
+                    if (trimmed.isEmpty()) notes.remove(userId) else notes[userId] = trimmed
+                    ProfileFields.notesValue(notes)
+                }
+            }.onSuccess { wrote -> if (wrote) saved = true }
         }
     }
 

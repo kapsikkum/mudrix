@@ -73,17 +73,16 @@ class Reminders private constructor() {
 
     suspend fun add(client: MudrixClient, roomId: String, eventId: String, at: Long): Reminder {
         val reminder = Reminder(newId(), roomId, eventId, at)
-        client.setAccountData(TYPE, toContent(parse(client.firstAccountData(TYPES)) + reminder))
+        client.changeAccountData(TYPES) { content -> toContent(parse(content) + reminder) }
         return reminder
     }
 
     /** Removes a reminder; false when it was already gone (another device delivered or cancelled it) */
-    suspend fun remove(client: MudrixClient, id: String): Boolean {
-        val current = parse(client.firstAccountData(TYPES))
-        if (current.none { it.id == id }) return false
-        client.setAccountData(TYPE, toContent(current.filter { it.id != id }))
-        return true
-    }
+    suspend fun remove(client: MudrixClient, id: String): Boolean =
+        client.changeAccountData(TYPES) { content ->
+            val current = parse(content)
+            if (current.none { it.id == id }) null else toContent(current.filter { it.id != id })
+        }
 
     private fun schedule() {
         val live = items.map { it.id }.toSet()

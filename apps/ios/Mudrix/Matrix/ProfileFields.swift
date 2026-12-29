@@ -373,6 +373,7 @@ enum ProfileFields {
     static let maxNoteLength = 1000
     static let notesType = Namespace.mudrixKey("user_notes")
     static let legacyNotesType = Namespace.legacyMudrixKey("user_notes")
+    static let notesTypes = [notesType, legacyNotesType]
 
     static func parseNotes(_ content: JSONValue?) -> [String: String] {
         guard let notes = content?["notes"]?.object else { return [:] }

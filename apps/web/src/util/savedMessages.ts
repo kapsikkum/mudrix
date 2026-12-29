@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import type { EventSource, MudrixClient } from '@mudrix/core';
 import { legacyMudrixKey, mudrixKey } from '@/util/namespace';
-import { readFirstAccountData } from '@/app/hooks/useFirstAccountData';
+import { changeAccountData } from '@/app/data/changeAccountData';
 
 // Saved messages live in account data, so they follow the account to every device. Only room and
 // event ids are stored: the server never sees the text of a saved (possibly encrypted) message.
@@ -44,12 +44,15 @@ export async function toggleSavedMessage(
   roomId: string,
   eventId: string
 ): Promise<boolean> {
-  const current = parseSavedMessages(await readFirstAccountData(client, SAVED_TYPES));
-  const saved = current.some((i) => i.eventId === eventId);
-  const next = saved
-    ? current.filter((i) => i.eventId !== eventId)
-    : [{ roomId, eventId, savedAt: Date.now() }, ...current];
-  await client.setAccountData(SAVED_TYPE, { items: next });
+  let saved = false;
+  await changeAccountData(client, SAVED_TYPES, (content) => {
+    const current = parseSavedMessages(content);
+    saved = current.some((i) => i.eventId === eventId);
+    const next = saved
+      ? current.filter((i) => i.eventId !== eventId)
+      : [{ roomId, eventId, savedAt: Date.now() }, ...current];
+    return { items: next };
+  });
   return !saved;
 }
 

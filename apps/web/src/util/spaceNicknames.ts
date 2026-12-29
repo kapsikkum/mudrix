@@ -1,4 +1,5 @@
 import type { MudrixClient, SpaceNode } from '@mudrix/core';
+import { changeAccountData } from '@/app/data/changeAccountData';
 import { legacyMudrixKey, mudrixKey } from '@/util/namespace';
 
 // Matrix names you per room, not per space, so a "nickname in this space" is kept as a wish in
@@ -77,10 +78,13 @@ export async function saveRoomNickname(
   roomId: string,
   nickname: string | null
 ): Promise<void> {
-  const current = parseRoomNicknames(
-    (await client.accountData(ROOM_NICKNAMES_TYPE)) as Record<string, unknown> | null
+  await changeAccountData(client, [ROOM_NICKNAMES_TYPE, LEGACY_ROOM_NICKNAMES_TYPE], (content) =>
+    withRoomNickname(
+      parseRoomNicknames(content as Record<string, unknown> | null),
+      roomId,
+      nickname
+    )
   );
-  await client.setAccountData(ROOM_NICKNAMES_TYPE, withRoomNickname(current, roomId, nickname));
   await client.setRoomNickname(roomId, nickname);
 }
 

@@ -30,22 +30,3 @@ export function useFirstAccountData(
 
   return contents.find((content) => content !== null && content !== undefined) ?? null;
 }
-
-/**
- * The same lookup once, without subscribing: what the server has for the first name that has
- * any (the last synced copy when it cannot be asked), so a change made a moment ago on this or
- * another device is not overwritten with a stale list.
- */
-export async function readFirstAccountData(
-  client: MudrixClient,
-  types: readonly string[]
-): Promise<unknown> {
-  for (const type of types) {
-    const content = await client
-      .accountData(type)
-      .catch(() => client.cachedAccountData(type))
-      .catch(() => null);
-    if (content !== null && content !== undefined) return content;
-  }
-  return null;
-}
