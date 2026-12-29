@@ -330,7 +330,7 @@ export const subspaceAddButton = style({
   },
 });
 
-/** DM filter bar under the heading: chips wrap onto as many lines as a narrow drawer needs. */
+/** DM filter under the heading: one row, a search field and the mode menu, whatever the width. */
 export const dmFilterBar = style({
   display: 'flex',
   flexDirection: 'column',
@@ -339,16 +339,95 @@ export const dmFilterBar = style({
   flexShrink: 0,
 });
 
-export const dmFilterChips = style({
+export const dmFilterRow = style({
   display: 'flex',
-  flexWrap: 'wrap',
   alignItems: 'center',
   gap: '6px',
+  minWidth: 0,
 });
 
-const dmFilterChipBase = style({
-  padding: '3px 10px',
+export const dmFilterField = style({
+  position: 'relative',
+  display: 'flex',
+  alignItems: 'center',
+  flex: '1 1 0',
+  minWidth: 0,
+});
+
+export const dmFilterSearchIcon = style({
+  position: 'absolute',
+  insetInlineStart: '9px',
+  color: vars.color.textMuted,
+  pointerEvents: 'none',
+});
+
+export const dmFilterSearch = style({
+  width: '100%',
+  minWidth: 0,
+  height: '36px',
+  paddingBlock: 0,
+  // Room for the magnifier, and for the clear button so the text never moves when it appears.
+  paddingInlineStart: '28px',
+  paddingInlineEnd: '26px',
+  borderRadius: vars.radius.sm,
+  border: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgInput,
+  color: vars.color.textPrimary,
+  font: 'inherit',
+  fontSize: fontSize.rem92,
+  outline: 'none',
+  boxSizing: 'border-box',
+  appearance: 'none',
+  textOverflow: 'ellipsis',
+  transition: 'border-color 150ms',
+  '::placeholder': { color: vars.color.textMuted },
+  selectors: {
+    '&::-webkit-search-cancel-button': { display: 'none' },
+    '&:focus-visible': {
+      borderColor: vars.color.accent,
+      outline: `2px solid ${vars.color.accent}`,
+      outlineOffset: '-1px',
+    },
+  },
+  '@media': { '(pointer: coarse)': { height: '44px' } },
+});
+
+export const dmFilterClear = style({
+  position: 'absolute',
+  insetInlineEnd: '2px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '24px',
+  height: '24px',
+  padding: 0,
+  border: 'none',
   borderRadius: vars.radius.pill,
+  background: 'none',
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': { color: vars.color.textPrimary },
+    '&:focus-visible': {
+      outline: `2px solid ${vars.color.accent}`,
+      outlineOffset: '-1px',
+    },
+  },
+  '@media': { '(pointer: coarse)': { width: '36px', height: '36px', insetInlineEnd: '4px' } },
+});
+
+const dmFilterButtonBase = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '4px',
+  flex: '0 1 auto',
+  minWidth: '36px',
+  maxWidth: '50%',
+  height: '36px',
+  padding: '0 9px',
+  boxSizing: 'border-box',
+  borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.border}`,
   background: 'none',
   color: vars.color.textMuted,
@@ -363,14 +442,14 @@ const dmFilterChipBase = style({
       outlineOffset: '1px',
     },
   },
-  '@media': { '(pointer: coarse)': { minHeight: '36px', padding: '6px 12px' } },
+  '@media': { '(pointer: coarse)': { minWidth: '44px', height: '44px' } },
 });
 
-export const dmFilterChip = style([dmFilterChipBase]);
+export const dmFilterButton = style([dmFilterButtonBase]);
 
-/** The active DM filter: accent tint and border, so the choice reads at a glance. */
-export const dmFilterChipActive = style([
-  dmFilterChipBase,
+/** A mode other than All: accent tint and border, so the narrowed list is never a surprise. */
+export const dmFilterButtonActive = style([
+  dmFilterButtonBase,
   {
     borderColor: vars.color.accent,
     color: vars.color.textPrimary,
@@ -378,33 +457,11 @@ export const dmFilterChipActive = style([
   },
 ]);
 
-export const dmFilterClear = style([
-  dmFilterChipBase,
-  { color: vars.color.accent, borderColor: 'transparent' },
-]);
-
-export const dmFilterSearch = style({
-  width: '100%',
-  minHeight: '36px',
-  padding: '6px 10px',
-  borderRadius: vars.radius.sm,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgInput,
-  color: vars.color.textPrimary,
-  font: 'inherit',
-  fontSize: fontSize.rem92,
-  outline: 'none',
-  boxSizing: 'border-box',
-  transition: 'border-color 150ms',
-  '::placeholder': { color: vars.color.textMuted },
-  selectors: {
-    '&:focus-visible': {
-      borderColor: vars.color.accent,
-      outline: `2px solid ${vars.color.accent}`,
-      outlineOffset: '-1px',
-    },
-  },
-  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
+export const dmFilterButtonLabel = style({
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 });
 
 /** Merged Home with no matching DMs: the rooms stay, this says the DM filter matched none. */

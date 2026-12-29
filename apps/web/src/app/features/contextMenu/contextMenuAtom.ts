@@ -9,6 +9,8 @@ export interface ContextMenuItem {
   divider?: boolean;
   disabled?: boolean;
   checked?: boolean;
+  /** One of a set of single choices: announced as a radio, checked or not. */
+  radio?: boolean;
   keepOpen?: boolean;
   chevron?: boolean;
   submenu?: ContextMenuItem[];

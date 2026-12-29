@@ -243,24 +243,35 @@ fn chromium_args() -> Vec<(String, Option<String>)> {
     // strategy instead (packaging/flatpak); other layouts rely on user
     // namespaces and fail closed where they are unavailable (sandbox.rs says
     // why, and the deb's AppArmor profile allows them on Ubuntu).
+
+    // KWin describes its outputs as gamma 2.2, and Chromium's Wayland color
+    // management then converts every page color to that curve, which lifts dark
+    // themes (#101010 is shown as #171717). Without it surfaces stay untagged
+    // sRGB, as on XWayland and in WebKitGTK. The runtime merges this into CEF's
+    // own disabled features.
+    let mut args = vec![(
+        "--disable-features".to_owned(),
+        Some("WaylandWpColorManagerV1".to_owned()),
+    )];
     // Inside the Flatpak sandbox Chromium reaches webcams only through the
     // PipeWire camera portal (upstream `ec3651f0e`); without the feature the
     // page sees no camera at all. The portal still asks the person per use,
     // and the sandbox is untouched.
     if std::path::Path::new("/.flatpak-info").exists() {
-        return vec![(
+        args.push((
             "--enable-features".into(),
             Some("WebRtcPipeWireCamera".into()),
-        )];
+        ));
+        return args;
     }
     // QA only: packaged fault-injection drives the real frontend over CDP with the
     // port named here. Unset in every shipped configuration.
-    match std::env::var("MUDRIX_CEF_REMOTE_DEBUGGING_PORT") {
-        Ok(port) if !port.is_empty() => {
-            vec![("--remote-debugging-port".into(), Some(port))]
+    if let Ok(port) = std::env::var("MUDRIX_CEF_REMOTE_DEBUGGING_PORT") {
+        if !port.is_empty() {
+            args.push(("--remote-debugging-port".into(), Some(port)));
         }
-        _ => Vec::new(),
     }
+    args
 }
 
 #[cfg(target_os = "linux")]

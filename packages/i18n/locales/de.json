@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "Protokolle konnten nicht geöffnet werden: {{error}}",
       "shareLogs": "Protokolle teilen",
       "support": "Hilfe und Support",
-      "diagnostics": "Diagnose"
+      "diagnostics": "Diagnose",
+      "apps": "Apps"
     },
     "encryption": {
       "title": "Verschlüsselung",
@@ -3282,8 +3283,9 @@
     "takingLong": "Warte noch auf den Server – das kann dauern."
   },
   "getApps": {
-    "title": "Apps herunterladen",
+    "title": "Mudrix herunterladen",
     "subtitle": "Nutze Mudrix auf all deinen Geräten",
+    "otherDevices": "Für andere Geräte herunterladen",
     "desktop": "Desktop",
     "mobile": "Mobil",
     "yourSystem": "Dein System",

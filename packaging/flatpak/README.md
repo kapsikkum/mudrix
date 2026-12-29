@@ -270,17 +270,16 @@ channel: a `next` install is offered newer `next` builds, a `stable` install new
 `26.12.22-next.2`). Later `-next.N` bundles are on `next` and do not update that install — move
 channels explicitly (below) if you installed it.
 
-**Check availability before installing from the remote.** Serving `next` from the signed
-`kapsikkum-apps` remote is future work: until the repository refresh publishes that branch, a
-`next` install from the remote finds nothing. Look first:
+The signed `kapsikkum-apps` remote serves both branches. `next` carries the newest `-next.N`
+pre-release that has a Flatpak bundle, so it can be older than `stable` between test builds. The
+repository refresh is separate from the GitHub release (`RELEASING.md`). See what it has now:
 
 ```sh
-flatpak remote-ls --user kapsikkum-apps   # is there a chat.mudrix.desktop next row?
+flatpak remote-ls --user kapsikkum-apps --columns=application,branch,version,commit
 ```
 
-If the `next` row is absent, wait for the signed remote to publish it before switching channels.
-The signed remote's published state is the evidence in "Verifying that previous stable updates
-cleanly" below (2026-12-29: `stable` 26.12.21).
+The version column was blank for `next` when its first build was published (2026-12-29);
+`flatpak list` showed `26.12.22-next.2` once it was installed. Use the commit to compare them.
 
 If a machine also has another branch of the same app id installed (an old test branch such as
 `local-test`), commands that name only the app id are ambiguous, and the desktop launcher follows

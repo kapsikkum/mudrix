@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "No se pudieron abrir los registros: {{error}}",
       "shareLogs": "Compartir registros",
       "support": "Ayuda y soporte",
-      "diagnostics": "Diagnóstico"
+      "diagnostics": "Diagnóstico",
+      "apps": "Aplicaciones"
     },
     "encryption": {
       "title": "Cifrado",
@@ -3282,8 +3283,9 @@
     "takingLong": "Seguimos esperando al servidor: puede tardar."
   },
   "getApps": {
-    "title": "Obtén las aplicaciones",
+    "title": "Descargar Mudrix",
     "subtitle": "Usa Mudrix en todos tus dispositivos",
+    "otherDevices": "Descargar para otros dispositivos",
     "desktop": "Escritorio",
     "mobile": "Móvil",
     "yourSystem": "Tu sistema",

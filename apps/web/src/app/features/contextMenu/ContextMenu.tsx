@@ -121,6 +121,8 @@ export function ContextMenu() {
       if (!isInsidePicker(e.target)) closeMenu();
     };
     const handleUserScroll = (e: Event) => {
+      // A text field scrolls its own text, e.g. back to the start when it loses focus.
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (
         e.target instanceof Node &&
         (menuRef.current?.contains(e.target) || submenuRef.current?.contains(e.target))
@@ -360,8 +362,8 @@ export function ContextMenu() {
             itemRefs.current[absoluteIndex] = el;
           }}
           className={[baseClass, activeClass].filter(Boolean).join(' ')}
-          role={item.checked ? 'menuitemcheckbox' : 'menuitem'}
-          aria-checked={item.checked ? 'true' : undefined}
+          role={item.radio ? 'menuitemradio' : item.checked ? 'menuitemcheckbox' : 'menuitem'}
+          aria-checked={item.radio ? !!item.checked : item.checked ? 'true' : undefined}
           aria-disabled={item.disabled || undefined}
           aria-haspopup={isSubmenuParent ? 'menu' : undefined}
           tabIndex={-1}

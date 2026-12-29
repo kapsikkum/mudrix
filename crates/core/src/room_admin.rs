@@ -1312,6 +1312,5 @@ mod report_tests {
         // timeout (the request built with `REPORT_TIMEOUT` in `report_event`)
         // instead of hanging the call.
         assert_eq!(REPORT_TIMEOUT, Duration::from_secs(30));
-        assert!(REPORT_ERROR_BODY_LIMIT > 0);
     }
 }

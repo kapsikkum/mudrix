@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "Günlükler açılamadı: {{error}}",
       "shareLogs": "Günlükleri paylaş",
       "support": "Yardım ve destek",
-      "diagnostics": "Tanılama"
+      "diagnostics": "Tanılama",
+      "apps": "Uygulamalar"
     },
     "encryption": {
       "title": "Şifreleme",
@@ -3282,8 +3283,9 @@
     "takingLong": "Sunucudan hâlâ yanıt bekleniyor — bu biraz sürebilir."
   },
   "getApps": {
-    "title": "Uygulamaları edin",
+    "title": "Mudrix'i indir",
     "subtitle": "Mudrix'i tüm cihazlarında kullan",
+    "otherDevices": "Diğer cihazlar için indir",
     "desktop": "Masaüstü",
     "mobile": "Mobil",
     "yourSystem": "Sistemin",

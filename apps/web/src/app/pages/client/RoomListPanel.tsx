@@ -4,11 +4,14 @@ import {
   ArrowUpIcon,
   CaretDownIcon,
   DotsThreeVerticalIcon,
+  FunnelIcon,
   HouseIcon,
+  MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
   StackIcon,
   TrashIcon,
+  XIcon,
 } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -37,8 +40,9 @@ import {
   ROOM_LIST_WIDTH_MAX,
 } from '@/app/store/atoms';
 import { useToast } from '@/app/hooks/useToast';
-import { useContextMenu } from '@/app/hooks/useContextMenu';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
 import { useContextMenuTrigger } from '@/app/hooks/useContextMenuTrigger';
+import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { useDms } from '@/app/hooks/useDms';
 import { useRooms, useSpaces } from '@/app/features/room';
 import { useSpaceHierarchy } from '@/app/features/room/useSpaceHierarchy';
@@ -405,7 +409,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const location = useLocation();
   const client = getMatrixClientOrNull();
   const toast = useToast();
-  const { openContextMenu } = useContextMenu();
+  const { openContextMenu, openContextMenuAt } = useContextMenu();
   const roomActions = useRoomActions();
   const [pinnedSubSpacesArr, setPinnedSubSpacesArr] = useAtom(pinnedSubSpacesAtom);
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
@@ -658,6 +662,28 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     setDmFilter('all');
     setDmQuery('');
   }, []);
+  const buildDmFilterItems = useCallback(
+    (): ContextMenuItem[] =>
+      DM_FILTER_MODES.map((mode) => ({
+        label: t(DM_FILTER_LABEL_KEYS[mode]),
+        radio: true,
+        checked: mode === dmFilter,
+        onClick: () => setDmFilter(mode),
+      })),
+    [t, dmFilter]
+  );
+  const dmFilterMenuTrigger = useContextMenuTrigger(buildDmFilterItems);
+  const openDmFilterMenu = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      const el = e.currentTarget;
+      openContextMenuAt(
+        buildDmFilterItems(),
+        { ...anchorFromElement(el), placement: 'bottom-end' },
+        el
+      );
+    },
+    [openContextMenuAt, buildDmFilterItems]
+  );
   // The filter is scoped to the account signed in when it was set: another account
   // starts from the unfiltered list.
   const dmFilterAccountId = client?.userId() ?? null;
@@ -2644,33 +2670,44 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
       {showDmFilter && (
         <div className={css.dmFilterBar}>
-          {!isDmView && <span className={css.dmFilterEmpty}>{t('room.dm.directMessages')}</span>}
-          <div className={css.dmFilterChips} role="group" aria-label={t('room.dm.directMessages')}>
-            {DM_FILTER_MODES.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className={mode === dmFilter ? css.dmFilterChipActive : css.dmFilterChip}
-                aria-pressed={mode === dmFilter}
-                onClick={() => setDmFilter(mode)}
-              >
-                {t(DM_FILTER_LABEL_KEYS[mode])}
-              </button>
-            ))}
-            {dmFilterActive && (
-              <button type="button" className={css.dmFilterClear} onClick={resetDmFilter}>
-                {t('common.clear')}
-              </button>
-            )}
+          <div className={css.dmFilterRow}>
+            <div className={css.dmFilterField}>
+              <MagnifyingGlassIcon size={14} className={css.dmFilterSearchIcon} aria-hidden />
+              <input
+                type="search"
+                className={css.dmFilterSearch}
+                value={dmQuery}
+                onChange={(e) => setDmQuery(e.target.value)}
+                placeholder={t('room.dm.directMessages')}
+                aria-label={t('room.dm.directMessages')}
+              />
+              {dmFilterActive && (
+                <button
+                  type="button"
+                  className={css.dmFilterClear}
+                  aria-label={t('common.clear')}
+                  title={t('common.clear')}
+                  onClick={resetDmFilter}
+                >
+                  <XIcon size={12} weight="bold" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className={dmFilter === 'all' ? css.dmFilterButton : css.dmFilterButtonActive}
+              aria-label={dmFilter === 'all' ? t('explore.filterLabel') : undefined}
+              title={t('explore.filterLabel')}
+              aria-haspopup="menu"
+              onClick={openDmFilterMenu}
+              {...dmFilterMenuTrigger}
+            >
+              <FunnelIcon size={16} weight={dmFilter === 'all' ? 'regular' : 'fill'} />
+              {dmFilter !== 'all' && (
+                <span className={css.dmFilterButtonLabel}>{t(DM_FILTER_LABEL_KEYS[dmFilter])}</span>
+              )}
+            </button>
           </div>
-          <input
-            type="search"
-            className={css.dmFilterSearch}
-            value={dmQuery}
-            onChange={(e) => setDmQuery(e.target.value)}
-            placeholder={t('room.settings.members.searchMembersPlaceholder')}
-            aria-label={t('room.members.searchHint')}
-          />
           {mergedDmFilterEmpty && (
             <p className={css.dmFilterEmpty}>
               {loadingDmFriends ? t('common.loading') : t('nav.noMatches')}

@@ -112,10 +112,9 @@ new release), raise it: `PKGREL=2 node apps/desktop/scripts/package-linux.mjs` b
    the SideStore source (`https://kapsikkum.github.io/apps/sidestore.json`) and the Flatpak repository from the
    release's `.flatpak` bundle, published on the branch the bundle was built for (`stable`, or `next` for a
    `-next.N` version); creating a release does not notify it, and its own schedule only runs every 6 hours.
-   Serving the `next` branch from the signed Flatpak remote is future work: until the refresh publishes
-   it, check `flatpak remote-ls --user kapsikkum-apps` before telling anyone to install or update the
-   `next` branch from the remote — a missing `next` row means it is not published yet, and the release's
-   `.flatpak` bundle file is the install path in the meantime (see `packaging/flatpak/README.md`).
+   The signed Flatpak remote serves both branches. After a pre-release, run the same refresh and compare
+   the `next` commit in `flatpak remote-ls --user kapsikkum-apps --columns=application,branch,commit`
+   before and after, because the version column can be blank for `next` (see `packaging/flatpak/README.md`).
 7. Smoke test on a clean profile: install, sign in, receive a notification with the window closed (tray), check the
    unread badge, open a `matrix:` link, quit from the tray, and update from an older build.
 8. Point `nix/package.nix` at the new Linux tarball. `nix store prefetch-file
