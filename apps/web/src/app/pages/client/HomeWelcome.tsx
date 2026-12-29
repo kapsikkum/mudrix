@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Trans, useTranslation } from 'react-i18next';
@@ -14,11 +14,14 @@ import {
   LinkIcon,
   ShieldWarningIcon,
   SpeakerHighIcon,
+  UsersIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import {
   createSpaceOpenAtom,
+  currentRoomIdAtom,
   exploreOpenAtom,
+  inboxInitialTabAtom,
   inboxOpenAtom,
   newDmOpenAtom,
   openRoomThreadAtom,
@@ -26,8 +29,10 @@ import {
   sessionVerificationAtom,
   settingsOpenAtom,
   settingsPageAtom,
+  sidebarViewAtom,
   toggleUserProfileAtom,
   verifySkippedDeviceAtom,
+  type InboxTab,
   type SettingsPage,
 } from '@/app/store/atoms';
 import { Avatar } from '@/app/components/Avatar';
@@ -42,7 +47,17 @@ import { useRoomEntries, type RoomEntry } from '@/app/features/roomSwitcher/room
 import { useInviteActions } from '@/app/features/inbox/useInviteActions';
 import { useFriendActions } from '@/app/features/inbox/useFriendActions';
 import { mergePendingInvites } from '@/app/features/inbox/friendRequests';
-import { incomingFriendRequests, useFriends, type Friend } from '@/app/features/inbox/useFriends';
+import {
+  incomingFriendRequests,
+  outgoingFriendRequests,
+  useFriendsState,
+  type Friend,
+} from '@/app/features/inbox/useFriends';
+import { startDm } from '@/app/hooks/useDms';
+import { useToast } from '@/app/hooks/useToast';
+import { getErrorMessage } from '@/util/error';
+import { AddFriendButton } from './AddFriendButton';
+import { homeFriendsView, shouldShowFriendSearch, sortedAcceptedFriends } from './homeFriends';
 import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import { WhatsNewPanel } from '@/app/features/whatsNew/WhatsNewPanel';
 import { formatUserId } from '@/util/matrix';
@@ -101,7 +116,7 @@ function Panel({
   id: string;
   index: number;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   action?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -136,6 +151,10 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const setInboxOpen = useSetAtom(inboxOpenAtom);
+  const setInboxInitialTab = useSetAtom(inboxInitialTabAtom);
+  const setCurrentRoomId = useSetAtom(currentRoomIdAtom);
+  const setSidebarView = useSetAtom(sidebarViewAtom);
+  const toast = useToast();
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const setOpenRoomThread = useSetAtom(openRoomThreadAtom);
   const openRoomPreview = useOpenRoomPreview();
@@ -151,14 +170,30 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const graph = useSpaceGraph();
 
   const invites = useInvites();
-  const friends = useFriends(client);
+  const { friends, loaded: friendsLoaded } = useFriendsState(client);
+  const [friendQuery, setFriendQuery] = useState('');
   const friendInvites = useMemo(
     () => incomingFriendRequests(friends).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)),
     [friends]
   );
+  // The Friends panel: accepted mutuals only, sorted, bounded to the first slice (search runs
+  // over everyone; the footer opens Inbox → Friends for the rest and for sent requests).
+  const acceptedFriends = useMemo(
+    () => sortedAcceptedFriends(friends, i18n.language),
+    [friends, i18n.language]
+  );
+  const outgoingCount = useMemo(() => outgoingFriendRequests(friends).length, [friends]);
+  const showFriendSearch = shouldShowFriendSearch(acceptedFriends.length);
+  const friendsView = useMemo(
+    () => homeFriendsView(acceptedFriends, showFriendSearch ? friendQuery : ''),
+    [acceptedFriends, friendQuery, showFriendSearch]
+  );
   const {
     busyId: friendBusyId,
+    busyAction: friendBusyAction,
     acceptingId: friendAcceptingId,
+    begin: beginFriendAction,
+    end: endFriendAction,
     run: runFriendActionShared,
   } = useFriendActions(client);
   const unreadItems = useUnreadFeed(client, HOME_MENTIONS_SHOWN);
@@ -207,6 +242,13 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   // Friend actions and room-invite actions serialize against each other (see Inbox).
   const anyActionBusy = friendBusyId !== null || inviteActions.busyId !== null;
 
+  // Opens the Inbox on an explicit tab (or its default when none is named); the Inbox consumes
+  // and clears the request, so the next plain opening is unaffected.
+  const openInbox = (tab: InboxTab | null = null) => {
+    setInboxInitialTab(tab);
+    setInboxOpen(true);
+  };
+
   const runFriendAction = async (friend: Friend, run: () => Promise<void>, accepting = false) => {
     if (inviteActions.busyId) return;
     await runFriendActionShared(friend.userId, 'friend', () => run(), accepting);
@@ -219,6 +261,24 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
       anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       triggerElement: element,
     });
+  };
+
+  // Message is its own action, apart from the profile row: same discipline as the Inbox —
+  // the busy claim (`begin`, which also refuses with no client) covers the DM open, failures
+  // toast, and the friendship room id is never navigated to.
+  const messageFriend = async (friend: Friend) => {
+    if (!client || inviteActions.busyId) return;
+    if (!beginFriendAction(friend.userId, 'message')) return;
+    try {
+      const roomId = await startDm(friend.userId);
+      setCurrentRoomId(roomId);
+      setSidebarView('dms');
+      navigate(roomPath('dm', roomId));
+    } catch (err) {
+      toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
+    } finally {
+      endFriendAction(friend.userId);
+    }
   };
 
   const spaceNameOf = (roomId: string) => {
@@ -320,6 +380,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   let place = 1;
   const next = () => place++;
 
+  const friendsIndex = next();
   const quickIndex = next();
   const recentIndex = recent.length > 0 ? next() : 0;
   const mentionsIndex = hasMentions ? next() : 0;
@@ -357,9 +418,109 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
     </section>
   );
 
+  // Always visible near the top, even with zero rooms and zero friends: loading reads as
+  // loading (not as "no friends"), the empty state still carries AddFriendButton above it,
+  // and only the first slice of rows renders — search and the footer cover the rest.
+  const friendsPanel = (
+    <Panel
+      id="home-friends-heading"
+      index={friendsIndex}
+      icon={<UsersIcon size={16} weight="fill" />}
+      title={
+        <>
+          {t('inbox.tabFriends')}
+          {friendsLoaded && acceptedFriends.length > 0 && (
+            <span className={css.friendsCount}>{acceptedFriends.length}</span>
+          )}
+        </>
+      }
+      action={<AddFriendButton client={client} />}
+    >
+      {showFriendSearch && (
+        <div className={css.friendsSearchWrap}>
+          <input
+            type="search"
+            className={css.friendsSearch}
+            value={friendQuery}
+            onChange={(e) => setFriendQuery(e.target.value)}
+            placeholder={t('room.settings.members.searchMembersPlaceholder')}
+            aria-label={t('room.members.searchHint')}
+          />
+        </div>
+      )}
+      {!friendsLoaded ? (
+        <p className={css.friendsStatus}>{t('common.loading')}</p>
+      ) : acceptedFriends.length === 0 ? (
+        <p className={css.friendsStatus}>{t('friends.emptyFriends')}</p>
+      ) : friendsView.shown.length === 0 ? (
+        <p className={css.friendsStatus}>{t('common.noResults')}</p>
+      ) : (
+        <ul className={css.rows}>
+          {friendsView.shown.map((friend) => {
+            const name = friendInviteName(friend);
+            return (
+              <li key={friend.userId} className={css.inviteRow}>
+                <button
+                  type="button"
+                  className={css.inviteMain}
+                  onClick={(e) => openFriendProfile(friend, e.currentTarget)}
+                >
+                  <Avatar
+                    name={name}
+                    id={friend.userId}
+                    mxcUrl={friend.avatarUrl ?? null}
+                    client={client}
+                    size="md"
+                  />
+                  <span className={css.rowText}>
+                    <span className={css.rowTitle}>
+                      <bdi>{name}</bdi>
+                    </span>
+                    <span className={css.friendId}>
+                      <bdi>{friend.userId}</bdi>
+                    </span>
+                  </span>
+                </button>
+                <span className={css.inviteActions}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={friendBusyAction === 'message' && friendBusyId === friend.userId}
+                    spinnerWhileLoading
+                    disabled={anyActionBusy}
+                    aria-label={`${t('profile.message')}: ${name}`}
+                    onClick={() => void messageFriend(friend)}
+                  >
+                    {t('profile.message')}
+                  </Button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(friendsView.truncated || outgoingCount > 0) && (
+        <div className={css.friendsFooter}>
+          {friendsView.truncated && (
+            <button type="button" className={css.panelAction} onClick={() => openInbox('friends')}>
+              {t('timeline.home.inboxLink')}
+              <span className={css.friendsCount}>{friendsView.matchCount}</span>
+            </button>
+          )}
+          {outgoingCount > 0 && (
+            <button type="button" className={css.panelAction} onClick={() => openInbox('friends')}>
+              {t('friends.requestSent')} ({outgoingCount})
+            </button>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+
   return (
     <div className={css.home}>
       <div className={css.inner}>
+        {friendsPanel}
         {hasRooms ? (
           <section
             className={`${css.section} ${css.enter}`}
@@ -489,11 +650,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                 icon={<BellRingingIcon size={16} weight="fill" />}
                 title={t('timeline.home.unreadMentionsHeading')}
                 action={
-                  <button
-                    type="button"
-                    className={css.panelAction}
-                    onClick={() => setInboxOpen(true)}
-                  >
+                  <button type="button" className={css.panelAction} onClick={() => openInbox()}>
                     {t('timeline.home.inboxLink')}
                   </button>
                 }
@@ -548,11 +705,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                 icon={<EnvelopeSimpleIcon size={16} weight="fill" />}
                 title={t('timeline.home.pendingInvitesHeading')}
                 action={
-                  <button
-                    type="button"
-                    className={css.panelAction}
-                    onClick={() => setInboxOpen(true)}
-                  >
+                  <button type="button" className={css.panelAction} onClick={() => openInbox()}>
                     {t('timeline.home.inboxLink')}
                   </button>
                 }
