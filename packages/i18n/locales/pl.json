@@ -3251,7 +3251,7 @@
     },
     "cosmetics": {
       "title": "Kosmetyki",
-      "note": "Wszystko, co subskrybujesz: dekoracje awatara, efekty profilu, tabliczki z nazwą i ramki profilu z twoich pokoi i przestrzeni.",
+      "note": "Twoje własne przesłane elementy oraz pakiety wybrane z Twoich pokoi i przestrzeni. Inni użytkownicy Mudrix widzą to, co nosisz.",
       "hint": "Paczki wybrane tutaj będą dostępne dla twojego profilu.",
       "empty": "Nic jeszcze nie subskrybujesz",
       "showPacks": "Pokaż paczki kosmetyków",
@@ -3262,7 +3262,18 @@
         "effect": "Efekty profilu",
         "nameplate": "Tabliczki z nazwą",
         "profile_frame": "Ramki profilu"
-      }
+      },
+      "packs": "Z pokoi i przestrzeni",
+      "noUploads": "Nic jeszcze nie przesłano. Użyj pliku PNG, APNG, GIF lub WebP do {{mb}} MB.",
+      "wear": "Załóż {{name}}",
+      "takeOff": "Zdejmij {{name}}",
+      "wearing": "Założone",
+      "rename": "Zmień nazwę",
+      "renameTitle": "Zmień nazwę",
+      "deleteTitle": "Usunąć „{{name}}”?",
+      "deleteBody": "Zniknie z Twoich przesłanych elementów. Jeśli to nosisz, zniknie też z Twojego profilu.",
+      "uploadsDone": "Przesłane elementy są gotowe",
+      "unreadable": "Nie udało się odczytać Twoich przesłanych elementów z serwera, więc nic nie zmieniono. Spróbuj ponownie."
     },
     "userSettings": "Ustawienia użytkownika",
     "personas": {

@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Cosmetici",
-      "note": "Tutto ciò a cui sei iscritto: decorazioni avatar, effetti profilo, targhette nome e cornici profilo delle tue stanze e dei tuoi spazi.",
+      "note": "I tuoi caricamenti e i pacchetti scelti dalle tue stanze e dai tuoi spazi. Gli altri utenti di Mudrix vedono quelli che indossi.",
       "hint": "I pacchetti che scegli qui diventano disponibili per il tuo profilo.",
       "empty": "Nessuna iscrizione per ora",
       "showPacks": "Mostra i pacchetti di cosmetici",
@@ -3140,7 +3140,18 @@
         "effect": "Effetti profilo",
         "nameplate": "Targhette nome",
         "profile_frame": "Cornici profilo"
-      }
+      },
+      "packs": "Da stanze e spazi",
+      "noUploads": "Ancora nessun caricamento. Usa un PNG, APNG, GIF o WebP fino a {{mb}} MB.",
+      "wear": "Indossa {{name}}",
+      "takeOff": "Togli {{name}}",
+      "wearing": "Indossato",
+      "rename": "Rinomina",
+      "renameTitle": "Rinomina caricamento",
+      "deleteTitle": "Eliminare “{{name}}”?",
+      "deleteBody": "Viene rimosso dai tuoi caricamenti. Se lo indossi, sparisce anche dal tuo profilo.",
+      "uploadsDone": "I tuoi caricamenti sono pronti",
+      "unreadable": "Non è stato possibile leggere i tuoi caricamenti dal server, quindi non è cambiato nulla. Riprova."
     },
     "userSettings": "Impostazioni utente",
     "personas": {

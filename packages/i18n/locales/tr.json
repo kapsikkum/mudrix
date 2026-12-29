@@ -3129,7 +3129,7 @@
     },
     "cosmetics": {
       "title": "Kozmetikler",
-      "note": "Abone olduğun her şey: odalarından ve alanlarından avatar dekorasyonları, profil efektleri, isim plakaları ve profil çerçeveleri.",
+      "note": "Kendi yüklemelerin ve odalarından, alanlarından seçtiğin paketler. Diğer Mudrix kullanıcıları taktıklarını görür.",
       "hint": "Burada seçtiğin paketler profilin için kullanılabilir olur.",
       "empty": "Henüz hiçbirine abone değilsin",
       "showPacks": "Kozmetik paketlerini göster",
@@ -3140,7 +3140,18 @@
         "effect": "Profil efektleri",
         "nameplate": "İsim plakaları",
         "profile_frame": "Profil çerçeveleri"
-      }
+      },
+      "packs": "Odalardan ve alanlardan",
+      "noUploads": "Henüz bir şey yüklenmedi. En fazla {{mb}} MB PNG, APNG, GIF veya WebP kullan.",
+      "wear": "{{name}} tak",
+      "takeOff": "{{name}} çıkar",
+      "wearing": "Takılı",
+      "rename": "Yeniden adlandır",
+      "renameTitle": "Yüklemeyi yeniden adlandır",
+      "deleteTitle": "“{{name}}” silinsin mi?",
+      "deleteBody": "Yüklemelerinden kaldırılır. Takılıysa profilinden de çıkar.",
+      "uploadsDone": "Yüklemelerin hazır",
+      "unreadable": "Yüklemelerin sunucudan okunamadı, bu yüzden hiçbir şey değiştirilmedi. Tekrar dene."
     },
     "userSettings": "Kullanıcı ayarları",
     "personas": {
