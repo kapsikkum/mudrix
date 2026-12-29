@@ -58,6 +58,11 @@ Watch a YouTube video in sync with everyone in the call:
 <sub>Film shown: <a href="https://peach.blender.org">Big Buck Bunny</a>, © Blender Foundation,
 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
 
+## Make your own cosmetics
+
+You can upload your own avatar decorations, nameplates, profile frames and effects. The
+[cosmetics guide](docs/help/cosmetics.md) has the sizes, templates to draw on and tips for animation.
+
 ## For developers
 
 ```sh

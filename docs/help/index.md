@@ -140,7 +140,9 @@ If nothing arrives:
 
 - **Settings → Appearance** has the themes, message layout, text size and density. You can also build your own theme.
 - **Settings → Accessibility** has reduced motion, higher contrast and other aids.
-- **Settings → Account** has your picture, banner, bio, and avatar decorations. Decorations only show in Mudrix.
+- **Settings → Account** has your picture, banner and bio.
+- **Settings → Cosmetics** has decorations, nameplates, frames and effects for your profile. They only show in Mudrix. You
+  can also [make your own](cosmetics.md).
 - Phone settings stay on the phone, so a layout you choose there doesn't change your computer.
 
 ## Privacy

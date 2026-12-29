@@ -170,7 +170,9 @@ Things that stay undone on purpose, with the reason a user would be given:
 - **Settings > Cosmetics is the one place to change cosmetics.** Uploads, packs from rooms and spaces, and built-ins
   are listed together by kind. Pressing one wears it at once, pressing it again takes it off, and there is no Save
   button. A single upload is worn right away; several are not. Packs that aren't added yet are listed last and can be
-  worn without adding them, since a worn item carries everything others need to draw it. Account > Profile cosmetics
+  worn without adding them, since a worn item carries everything others need to draw it. The preview is the real
+  profile card (`ProfilePopoverCard`, shared with the popup) and a member list row, floating beside the settings window
+  when there is room. The kinds are tabs that wrap; they never scroll sideways. Account > Profile cosmetics
   keeps the status, accent colour and badges, and links to the page.
 - **Account > Status is its own page**, using the core-backed status and expiry, instead of only the profile modal.
 - **Voice & Video is a page**, not a section inside Voice & Audio: device/processing toggles and the per-event sounds
