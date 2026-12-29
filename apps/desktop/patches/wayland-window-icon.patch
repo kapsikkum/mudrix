@@ -1,0 +1,90 @@
+diff --git a/src/wayland/window.rs b/src/wayland/window.rs
+index 6d659b3..c0a5400 100644
+--- a/src/wayland/window.rs
++++ b/src/wayland/window.rs
+@@ -48,6 +48,7 @@ pub(super) struct WindowConfig {
+   minimizable: bool,
+   closable: bool,
+   min_size: Option<TauriSize>,
++  icon: Option<winit::icon::Icon>,
+ }
+ 
+ impl WindowConfig {
+@@ -85,6 +86,7 @@ impl WindowConfig {
+       minimizable: buttons.contains(winit::window::WindowButtons::MINIMIZE),
+       closable: buttons.contains(winit::window::WindowButtons::CLOSE),
+       min_size: attrs.inner.min_surface_size,
++      icon: attrs.inner.window_icon.clone(),
+     }
+   }
+ }
+@@ -221,6 +223,15 @@ pub(crate) fn handle_window_message(
+         .unwrap_or(tauri_utils::Theme::Light);
+       _ = tx.send(Ok(theme));
+     }
++    WindowMessage::SetIcon(icon) => match crate::window::tauri_icon_to_winit_icon(icon) {
++      Ok(icon) => {
++        if let Some(native) = native {
++          apply_window_icons(&native.window, &icon);
++        }
++        appwindow.attrs.inner.window_icon = Some(icon);
++      }
++      Err(error) => log::warn!("ignoring invalid native Wayland window icon: {error}"),
++    },
+     WindowMessage::SetTitle(title) => {
+       appwindow.attrs.inner.title = title.clone();
+       if let Some(native) = native {
+@@ -310,7 +321,6 @@ pub(crate) fn handle_window_message(
+     | WindowMessage::SetMaxSize(_)
+     | WindowMessage::SetSizeConstraints(_)
+     | WindowMessage::SetFocusable(_)
+-    | WindowMessage::SetIcon(_)
+     | WindowMessage::SetSkipTaskbar(_)
+     | WindowMessage::SetShadow(_)
+     | WindowMessage::SetCursorGrab(_)
+@@ -366,6 +376,35 @@ pub(crate) fn handle_window_message(
+   }
+ }
+ 
++/// Builds a CEF image from a winit RGBA icon (straight, not premultiplied, alpha).
++fn cef_image_from_icon(icon: &winit::icon::Icon) -> Option<Image> {
++  let rgba = icon.cast_ref::<winit::icon::RgbaIcon>()?;
++  let width = i32::try_from(rgba.width()).ok()?;
++  let height = i32::try_from(rgba.height()).ok()?;
++  let image = image_create()?;
++  let added = image.add_bitmap(
++    1.0,
++    width,
++    height,
++    ColorType::RGBA_8888,
++    AlphaType::POSTMULTIPLIED,
++    Some(rgba.buffer()),
++  );
++  (added != 0).then_some(image)
++}
++
++/// CEF Views sends the window icon to the compositor (xdg_toplevel_icon_v1) and
++/// otherwise falls back to Chromium's own, so a window without one shows up
++/// as Chromium in the taskbar.
++fn apply_window_icons(window: &Window, icon: &winit::icon::Icon) {
++  let Some(mut image) = cef_image_from_icon(icon) else {
++    log::warn!("native Wayland window icon is not an RGBA image; keeping the default");
++    return;
++  };
++  window.set_window_icon(Some(&mut image));
++  window.set_window_app_icon(Some(&mut image));
++}
++
+ fn cef_dimension(value: u32, scale: f64) -> i32 {
+   (value as f64 / scale).round().max(1.0) as i32
+ }
+@@ -466,6 +505,9 @@ wrap_window_delegate! {
+       let mut view = View::from(&self.browser_view);
+       window.add_child_view(Some(&mut view));
+       window.set_title(Some(&CefString::from(self.config.title.as_str())));
++      if let Some(icon) = &self.config.icon {
++        apply_window_icons(window, icon);
++      }
+       if self.config.visible {
+         window.show();
+       }

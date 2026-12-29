@@ -15,6 +15,7 @@ import {
   popupPatchAction,
   runtimePatchAction,
   waylandFramelessEnvValue,
+  windowIconPatchAction,
   windowStatePatchAction,
 } from './wayland-appid-patch.mjs';
 
@@ -24,6 +25,7 @@ const framelessPatchPath = join(scriptsDir, '..', 'patches', 'wayland-frameless.
 const dragDropPatchPath = join(scriptsDir, '..', 'patches', 'wayland-drag-drop.patch');
 const popupPatchPath = join(scriptsDir, '..', 'patches', 'cef-popup-schemes.patch');
 const windowStatePatchPath = join(scriptsDir, '..', 'patches', 'wayland-window-state.patch');
+const windowIconPatchPath = join(scriptsDir, '..', 'patches', 'wayland-window-icon.patch');
 const DIR = '/tmp/with space/tauri-runtime-cef';
 
 test('insertPathsOverride: after first --, app args preserved, spaces safe', () => {
@@ -220,6 +222,39 @@ test('windowStatePatchAction skips only when resize and guarded unminimize are b
   assert.equal(windowStatePatchAction('fn unrelated() {}'), 'apply');
 });
 
+test('window-icon patch file: icon in WindowConfig, both CEF icons, SetIcon handled, no eprintln', () => {
+  const patch = readFileSync(windowIconPatchPath, 'utf8');
+  assert.match(patch, /icon: attrs\.inner\.window_icon\.clone\(\)/);
+  assert.match(patch, /image_create\(\)/);
+  assert.match(patch, /add_bitmap\(/);
+  assert.match(patch, /AlphaType::POSTMULTIPLIED/);
+  assert.match(patch, /set_window_icon\(/);
+  assert.match(patch, /set_window_app_icon\(/);
+  assert.match(patch, /WindowMessage::SetIcon\(icon\) =>/);
+  // SetIcon must leave the "ignored" arm list.
+  assert.match(patch, /^-\s+\| WindowMessage::SetIcon\(_\)$/m);
+  assert.ok(!patch.includes('eprintln'));
+  const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(files, ['src/wayland/window.rs']);
+});
+
+test('windowIconPatchAction skips only when the icon reaches both CEF icon setters', () => {
+  const fixed =
+    'if let Some(icon) = &self.config.window_icon { window.set_window_icon(Some(&mut image)); ' +
+    'window.set_window_app_icon(Some(&mut image)); }';
+  assert.equal(windowIconPatchAction(fixed), 'skip');
+  assert.equal(windowIconPatchAction({ waylandWindow: fixed }), 'skip');
+  // Pinned behaviour: the icon is never read and SetIcon is ignored.
+  assert.equal(
+    windowIconPatchAction('| WindowMessage::SetIcon(_) | WindowMessage::SetCursorIcon(_)'),
+    'apply'
+  );
+  // Partial upstream fixes are not the full fix: still apply (then drift-check).
+  assert.equal(windowIconPatchAction('window.set_window_icon(Some(&mut image));'), 'apply');
+  assert.equal(windowIconPatchAction('window.set_window_app_icon(Some(&mut image));'), 'apply');
+  assert.equal(windowIconPatchAction('fn unrelated() {}'), 'apply');
+});
+
 test('waylandFramelessEnvValue: only Linux dev/build, custom mode, pin flag true', () => {
   const base = {
     platform: 'linux',
@@ -271,6 +306,7 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
     dragDropPatchPath,
     popupPatchPath,
     windowStatePatchPath,
+    windowIconPatchPath,
   });
   try {
     assert.match(result.rev, /^[0-9a-f]{40}$/);
@@ -301,6 +337,11 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
       if (result.applied.includes('wayland-window-state')) {
         assert.ok(win.includes('set_bounds(Some(&bounds))'));
         assert.ok(win.includes('is_minimized() != 0'));
+      }
+      if (result.applied.includes('wayland-window-icon')) {
+        assert.ok(win.includes('set_window_icon(Some(&mut image))'));
+        assert.ok(win.includes('set_window_app_icon(Some(&mut image))'));
+        assert.ok(win.includes('WindowMessage::SetIcon(icon) =>'));
       }
     }
   } finally {

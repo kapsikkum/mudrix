@@ -29,7 +29,8 @@ first. `MUDRIX_CEF_DIST_DIR`, if set, must resolve to that directory. See [CEF_C
 
 The Linux `dev` and `build` wrapper also handles the temporary runtime patches in
 `apps/desktop/patches/` (`wayland-appid.patch`, `wayland-frameless.patch`,
-`wayland-drag-drop.patch`, `cef-popup-schemes.patch`; see `apps/desktop/patches/README.md`)
+`wayland-drag-drop.patch`, `cef-popup-schemes.patch`, `wayland-window-state.patch`,
+`wayland-window-icon.patch`; see `apps/desktop/patches/README.md`)
 for a temporary copy of the locked `tauri-runtime-cef` revision using Git and tar, injected
 through a temporary Cargo paths override. Direct `cargo build` skips this override (and the
 capability flag below), so it never gets native frameless windows. The app-id patch works
@@ -41,7 +42,8 @@ handler off and forwards its script events as window events, so files dropped fr
 manager attach again (#477; the timeline also keeps its DOM drop as a fallback); the popup
 patch registers the opener's custom schemes for native CEF popup browsers, whose ids the
 per-browser scheme registry would otherwise miss, so the call pop-out page can load in a
-native popup (#476). Each patch auto-skips when the pinned runtime already carries the
+native popup (#476); the window-icon patch hands the window's icon to the native Wayland CEF
+window, which would otherwise show Chromium's icon in the taskbar (#525). Each patch auto-skips when the pinned runtime already carries the
 equivalent upstream fix (marker check, then reverse-apply check) and fails clearly on drift.
 Once upstream carries a fix and the pin includes that revision, delete its patch file and
 wrapper hook.
