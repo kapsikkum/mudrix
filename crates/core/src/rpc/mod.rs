@@ -136,6 +136,7 @@ impl From<Error> for RpcError {
             Error::Call(_) => "call",
             Error::InvalidSound(_) => "invalidSound",
             Error::Matrix { .. } => "matrix",
+            Error::StoreMissing => "storeMissing",
             Error::NoKeyBackup => "noKeyBackup",
             Error::InvalidWidgetLink => "invalidWidgetLink",
             Error::WrongRecoveryKey => "wrongRecoveryKey",

@@ -159,9 +159,10 @@ enum AppServices {
     private static var started = false
     private static var presenceShown = false
 
-    /// Signs in and starts the account when no screen has done so yet
+    /// Signs in and starts the account when no screen has done so yet. Only background work calls
+    /// this, so it never signs an account out.
     static func wake() async {
-        await session.restore()
+        await session.restore(allowSignOut: false)
         await loginChanged()
     }
 

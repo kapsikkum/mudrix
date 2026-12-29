@@ -73,11 +73,13 @@ final class MatrixSession: ObservableObject {
         }
     }
 
-    func restore() async {
-        await BackgroundSync.use("restore") { await restoreStored() }
+    /// Restores the saved account. `allowSignOut` is false for work the system started in the
+    /// background: it must not sign an account out, so it stops at the failure screen instead.
+    func restore(allowSignOut: Bool = true) async {
+        await BackgroundSync.use("restore") { await restoreStored(allowSignOut: allowSignOut) }
     }
 
-    private func restoreStored() async {
+    private func restoreStored(allowSignOut: Bool) async {
         // The screen and a background refresh can both ask; only restore once
         guard client == nil, !isRestoring else {
             while isRestoring { try? await Task.sleep(for: .milliseconds(100)) }
@@ -95,6 +97,20 @@ final class MatrixSession: ObservableObject {
             } catch let error as WizardError where error.errcode == "M_UNKNOWN_TOKEN" {
                 // Only forget the account when the server says it's gone; anything else (offline,
                 // a bug) keeps it so the user isn't signed out
+                SessionStore.remove(stored.session.userId)
+                Self.purgeAccount(stored.session.userId)
+                reloadAccounts()
+            } catch let error as WizardError where error.code == "storeMissing" {
+                // Without the app group the store can't be looked for in the right place, which says
+                // nothing about the account: keep it and let the user retry
+                guard allowSignOut, ShareInbox.isAvailable else {
+                    state = .restoreFailed(error.localizedDescription)
+                    return
+                }
+                // The store is gone, so nothing can use this session any more; ending it keeps it from
+                // lingering as an unverified device. Offline or refused, nothing waits for it.
+                let orphan = stored.session
+                Task.detached { try? await MudrixClient.logoutSession(session: orphan) }
                 SessionStore.remove(stored.session.userId)
                 Self.purgeAccount(stored.session.userId)
                 reloadAccounts()

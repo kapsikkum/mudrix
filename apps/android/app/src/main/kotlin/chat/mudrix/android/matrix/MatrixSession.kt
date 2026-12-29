@@ -125,11 +125,19 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                     start(client, stored)
                     return
                 } catch (error: WizardError) {
-                    // Only forget the account when the server says it's gone; anything else (offline,
-                    // a bug) keeps it so the user isn't signed out
-                    if (error.errcode != "M_UNKNOWN_TOKEN") {
+                    // Only forget the account when the server says it's gone, or this device lost the
+                    // account's encryption store; anything else (offline, a bug) keeps it so the user isn't
+                    // signed out
+                    if (error.errcode != "M_UNKNOWN_TOKEN" && error.code != "storeMissing") {
                         state = State.RestoreFailed(error.message)
                         return
+                    }
+                    if (error.code == "storeMissing") {
+                        // The session can't be used any more; ending it keeps it from lingering as an
+                        // unverified device. Offline or refused, nothing waits for it.
+                        val orphan = stored.session
+                        Push.forget(orphan.userId)
+                        scope.launch { runCatching { MudrixClient.logoutSession(orphan) } }
                     }
                     SessionStore.remove(stored.session.userId)
                     purgeAccount(stored.session.userId)

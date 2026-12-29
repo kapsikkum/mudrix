@@ -45,6 +45,25 @@ use crate::{
 /// room's read marker, so unread counts would only see one message.
 const ROOM_LIST_TIMELINE_LIMIT: u32 = 20;
 
+/// The crypto database in a store folder. The name is the SDK's (`matrix-sdk-sqlite` keeps it
+/// private); `the_sdk_creates_the_crypto_database_when_it_builds_a_store` fails if an upgrade
+/// renames it.
+#[cfg(not(target_arch = "wasm32"))]
+const CRYPTO_DATABASE: &str = "matrix-sdk-crypto.sqlite3";
+
+/// Whether a store that should hold this session's crypto database lacks it. Restoring over an
+/// empty store makes the SDK create a new Olm account and publish its device keys over the
+/// session's own at the next sync, so a restore must refuse instead. Only a file that is
+/// certainly absent counts: any other error is left for the SDK to report.
+#[cfg(not(target_arch = "wasm32"))]
+fn crypto_store_missing(store: &StoreConfig) -> bool {
+    if store.location.is_empty() {
+        return false;
+    }
+    let path = std::path::Path::new(&store.location).join(CRYPTO_DATABASE);
+    matches!(std::fs::metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+}
+
 /// The `server` argument as the SDK builder wants it: a server name (`matrix.org`) or a
 /// homeserver URL, without a trailing slash. HTTPS is always allowed. Plain `http://` is allowed
 /// for a development build and for a homeserver on a private network (a LAN or loopback address),
@@ -441,7 +460,19 @@ impl MudrixClient {
     }
 
     /// Restores a session saved from [`Self::session`], without signing in again.
+    ///
+    /// Fails with `storeMissing`, before anything is opened or created, when the store has no
+    /// crypto database: a session only exists after sign-in created one, so it was deleted or
+    /// never came along (a copied profile, a reinstall that kept the keychain).
     pub async fn restore(session: Session, store: StoreConfig) -> Result<Self> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if crypto_store_missing(&store) {
+            tracing::warn!(
+                device_id = %session.device_id,
+                "refusing to restore a session whose crypto store is gone"
+            );
+            return Err(Error::StoreMissing);
+        }
         let user_id = OwnedUserId::try_from(session.user_id.as_str())
             .map_err(|e| Error::InvalidId(e.to_string()))?;
         let device_id: OwnedDeviceId = session.device_id.as_str().into();
@@ -1179,6 +1210,19 @@ fn sqlite_config(store: &StoreConfig) -> matrix_sdk::SqliteStoreConfig {
     }
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+impl MudrixClient {
+    /// Leaves the session's store as sign-in would have: the SDK client is built over it with
+    /// the same settings, which creates the databases. Needs no server, unlike `build_client`,
+    /// which looks the homeserver up. Tests that restore a session without signing in call
+    /// this first.
+    pub(crate) async fn create_store_for_tests(session: &Session, store: &StoreConfig) {
+        Self::build_restored_client(&session.homeserver_url, store)
+            .await
+            .expect("the store should open");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1359,6 +1403,92 @@ mod tests {
             for open in opening {
                 open.await.unwrap().unwrap();
             }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod crypto_store {
+        use super::*;
+
+        fn unique_dir(name: &str) -> std::path::PathBuf {
+            std::env::temp_dir().join(format!("mudrix-crypto-store-{name}-{}", std::process::id()))
+        }
+
+        fn store_in(dir: &std::path::Path) -> StoreConfig {
+            serde_json::from_value(serde_json::json!({ "location": dir })).unwrap()
+        }
+
+        fn session() -> Session {
+            Session {
+                homeserver_url: "http://127.0.0.1:9".into(),
+                user_id: "@me:localhost".into(),
+                device_id: "ME".into(),
+                access_token: "token".into(),
+                refresh_token: None,
+                oauth_client_id: None,
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_sdk_creates_the_crypto_database_when_it_builds_a_store() {
+            let dir = unique_dir("name");
+            MudrixClient::build_restored_client("http://127.0.0.1:9", &store_in(&dir))
+                .await
+                .unwrap();
+            assert!(
+                dir.join(CRYPTO_DATABASE).is_file(),
+                "the SDK no longer names its crypto database {CRYPTO_DATABASE}: update the constant"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn restore_refuses_a_store_without_a_crypto_database_and_creates_nothing() {
+            let missing = unique_dir("missing");
+            let error = MudrixClient::restore(session(), store_in(&missing))
+                .await
+                .err()
+                .expect("a missing store must not restore");
+            assert!(matches!(error, Error::StoreMissing), "{error:?}");
+            assert!(!missing.exists());
+
+            let empty = unique_dir("empty");
+            std::fs::create_dir_all(&empty).unwrap();
+            std::fs::write(empty.join("account-avatar.png"), b"x").unwrap();
+            let error = MudrixClient::restore(session(), store_in(&empty))
+                .await
+                .err()
+                .expect("a store folder without the database must not restore");
+            assert!(matches!(error, Error::StoreMissing), "{error:?}");
+            assert_eq!(std::fs::read_dir(&empty).unwrap().count(), 1);
+            std::fs::remove_dir_all(&empty).unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn restore_accepts_the_store_sign_in_created() {
+            let dir = unique_dir("created");
+            let store = store_in(&dir);
+            MudrixClient::create_store_for_tests(&session(), &store).await;
+            MudrixClient::restore(session(), store)
+                .await
+                .map(drop)
+                .expect("the store sign-in created should restore");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
+        fn only_a_certainly_absent_database_counts_as_missing() {
+            let dir = unique_dir("check");
+            std::fs::create_dir_all(&dir).unwrap();
+            assert!(crypto_store_missing(&store_in(&dir)));
+            std::fs::write(dir.join(CRYPTO_DATABASE), b"").unwrap();
+            assert!(!crypto_store_missing(&store_in(&dir)));
+            // Not a folder: the lookup fails with something else than "not found"
+            let file = dir.join("file");
+            std::fs::write(&file, b"").unwrap();
+            assert!(!crypto_store_missing(&store_in(&file)));
+            assert!(!crypto_store_missing(&store_in(std::path::Path::new(""))));
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }
