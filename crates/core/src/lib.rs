@@ -115,7 +115,8 @@ pub use image_groups::{
 pub use key_export::KeyImportResult;
 pub use key_recovery::KeyRestoreProgress;
 pub use link_embed::{
-    link_embed, LinkEmbedBlock, LinkEmbedButton, LinkEmbedCard, LinkEmbedMedia, LinkEmbedMediaKind,
+    link_embed, retry_link_embed, LinkEmbedBlock, LinkEmbedButton, LinkEmbedCard, LinkEmbedMedia,
+    LinkEmbedMediaKind,
 };
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;

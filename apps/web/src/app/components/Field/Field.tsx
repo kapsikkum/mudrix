@@ -9,6 +9,8 @@ export function useFieldLabelId(): string | undefined {
 
 interface FieldProps {
   label?: string;
+  /** Shown right after the label, outside it, so it isn't part of the control's name */
+  mark?: React.ReactNode;
   hint?: string;
   error?: string;
   htmlFor?: string;
@@ -16,7 +18,15 @@ interface FieldProps {
   children: React.ReactNode;
 }
 
-export function Field({ label: labelText, hint, error, htmlFor, className, children }: FieldProps) {
+export function Field({
+  label: labelText,
+  mark,
+  hint,
+  error,
+  htmlFor,
+  className,
+  children,
+}: FieldProps) {
   const generatedLabelId = useId();
   const labelId = labelText ? generatedLabelId : undefined;
 
@@ -24,9 +34,12 @@ export function Field({ label: labelText, hint, error, htmlFor, className, child
     <div className={[css.field, className].filter(Boolean).join(' ')}>
       <FieldLabelIdContext.Provider value={labelId}>
         {labelText && (
-          <label id={labelId} className={css.label} htmlFor={htmlFor}>
-            {labelText}
-          </label>
+          <div className={css.labelRow}>
+            <label id={labelId} className={css.label} htmlFor={htmlFor}>
+              {labelText}
+            </label>
+            {mark}
+          </div>
         )}
         {children}
       </FieldLabelIdContext.Provider>

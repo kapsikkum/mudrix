@@ -6,6 +6,7 @@ import {
   DotsThreeVerticalIcon,
   FunnelIcon,
   HouseIcon,
+  UsersIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
@@ -148,7 +149,11 @@ import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
 import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
-import { friendList, useFriendsState } from '@/app/features/inbox/useFriends';
+import {
+  friendList,
+  incomingFriendRequests,
+  useFriendsState,
+} from '@/app/features/inbox/useFriends';
 import { DM_FILTER_MODES, filterDms, isDmFilterActive, type DmFilterMode } from './dmFilter';
 
 const LIST_OVERSCAN = 5;
@@ -407,6 +412,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const lowPriorityRooms = useAtomValue(lowPriorityRoomsAtom);
   const navigate = useNavigate();
   const location = useLocation();
+  const onFriendsPage = location.pathname === '/friends';
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const { openContextMenu, openContextMenuAt } = useContextMenu();
@@ -637,9 +643,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const [dmFilter, setDmFilter] = useState<DmFilterMode>('all');
   const [dmQuery, setDmQuery] = useState('');
   const showDmFilter = isDmView || (mergeHomeAndDms && !isSpaceView);
-  const { friends, loaded: friendsLoaded } = useFriendsState(
-    showDmFilter && dmFilter === 'friends' ? client : null
-  );
+  const { friends, loaded: friendsLoaded } = useFriendsState(isSpaceView ? null : client);
+  const friendRequestCount = useMemo(() => incomingFriendRequests(friends).length, [friends]);
   const loadingDmFriends = dmFilter === 'friends' && !friendsLoaded;
   const acceptedFriendIds = useMemo(
     () => new Set(friendList(friends).map((friend) => friend.userId)),
@@ -2653,19 +2658,43 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         </div>
       </header>
 
-      {!isDmView && !isSpaceView && (
-        <button
-          type="button"
-          className={currentRoomId === null ? css.homeLinkActive : css.homeLink}
-          aria-current={currentRoomId === null ? 'page' : undefined}
-          onClick={() => {
-            setDrawerOpen(false);
-            navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
-          }}
-        >
-          <HouseIcon size={18} weight={currentRoomId === null ? 'fill' : 'regular'} />
-          <span className={css.homeLinkLabel}>{t('nav.home')}</span>
-        </button>
+      {!isSpaceView && (
+        <div className={css.homeLinks}>
+          {!isDmView && (
+            <button
+              type="button"
+              className={location.pathname === '/' ? css.homeLinkActive : css.homeLink}
+              aria-current={location.pathname === '/' ? 'page' : undefined}
+              onClick={() => {
+                setDrawerOpen(false);
+                navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
+              }}
+            >
+              <HouseIcon size={18} weight={location.pathname === '/' ? 'fill' : 'regular'} />
+              <span className={css.homeLinkLabel}>{t('nav.home')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={onFriendsPage ? css.homeLinkActive : css.homeLink}
+            aria-current={onFriendsPage ? 'page' : undefined}
+            onClick={() => {
+              setDrawerOpen(false);
+              navigate('/friends', { state: { sidebarView, currentSpaceId: null } });
+            }}
+          >
+            <UsersIcon size={18} weight={onFriendsPage ? 'fill' : 'regular'} />
+            <span className={css.homeLinkLabel}>{t('friends.title')}</span>
+            {friendRequestCount > 0 && (
+              <span
+                className={css.homeLinkBadge}
+                aria-label={`${t('friends.requestsHeading')}: ${friendRequestCount}`}
+              >
+                {friendRequestCount > 99 ? '99+' : friendRequestCount}
+              </span>
+            )}
+          </button>
+        </div>
       )}
 
       {showDmFilter && (

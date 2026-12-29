@@ -1567,6 +1567,7 @@
       "exploreTitle": "コミュニティを探す",
       "exploreDesc": "参加できる公開スペースやルームを見てみましょう",
       "setupHeading": "セットアップを完了",
+      "waitingHeading": "あなたの対応待ち",
       "profileTitle": "プロフィール画像を追加",
       "profileDesc": "友だちがひと目であなたに気づけるように",
       "encryptionDesc": "このセッションを確認して鍵をバックアップすれば、メッセージを失うことはありません",
@@ -1576,7 +1577,6 @@
       "invitedBy": "{{name}} さんからの招待",
       "invitation": "招待",
       "mentionedYou": "{{name}} さんがあなたにメンションしました",
-      "justNow": "たった今",
       "recentHeading": "続きから再開",
       "dmLabel": "ダイレクトメッセージ",
       "roomLabel": "ルーム",
@@ -1592,8 +1592,6 @@
       "friendsHeading": "フレンドのアクティビティ",
       "whatsNewHeading": "新機能",
       "readAll": "すべて読む",
-      "unreadMentionsHeading": "未読のメンション",
-      "pendingInvitesHeading": "保留中の招待",
       "spaceLabel": "スペース",
       "acceptInvite": "「{{name}}」への招待を承認",
       "declineInvite": "「{{name}}」への招待を辞退"
@@ -2035,7 +2033,6 @@
   "inbox": {
     "title": "受信トレイ",
     "tabInvites": "招待",
-    "tabFriends": "友達",
     "tabMentions": "メンション",
     "invitedBy": "{{name}} からの招待",
     "emptyInvites": "保留中の招待はありません",
@@ -2059,13 +2056,12 @@
     "calledYou": "{{name}} から着信"
   },
   "friends": {
+    "title": "友達",
     "addFriend": "友達を追加",
     "requestSent": "リクエストを送信済み",
     "cancelRequest": "リクエストを取り消す",
     "removeFriend": "友達を削除",
     "incomingLabel": "友達リクエスト",
-    "friendLabel": "友達",
-    "friendSince": "{{when}}から友達",
     "notTakingRequests": "{{name}}さんは友達リクエストを受け付けていません",
     "unknownMudrix": "{{name}}さんは友達リクエストを見るためにMudrixを更新する必要があるかもしれません。",
     "unknownGeneric": "相手のアプリは友達リクエストに対応していないかもしれません。",
@@ -2077,7 +2073,12 @@
     "declineAndBlockTitle": "{{name}}さんを辞退してブロックしますか？",
     "declineAndBlockBody": "友達リクエストを辞退し、{{id}}さんをブロックします。その人のメッセージは表示されず、今後の友達リクエストも届きません。その人のプロフィールから元に戻せます。",
     "declineAndBlockFailed": "辞退してブロックできませんでした: {{error}}",
-    "emptyFriends": "まだ友達はいません"
+    "emptyFriends": "まだ友達はいません",
+    "emptyHint": "Matrix IDで友達を追加できます。承認されるとここに表示されます。",
+    "requestsHeading": "リクエスト",
+    "sentHeading": "送信済みのリクエスト",
+    "search": "友達を検索",
+    "allFriends": "すべての友達"
   },
   "invite": {
     "inviteTo": "{{name}} に招待",
@@ -3160,7 +3161,8 @@
       "deleteMessage": "{{name}} はすべてのデバイスから削除されます。送信済みのメッセージには残ります。",
       "default": "デフォルトのペルソナ",
       "defaultNote": "トリガーのないメッセージは、ルームで別のペルソナを選ばない限り、このペルソナとして送信されます。"
-    }
+    },
+    "mudrixOnly": "Mudrixのユーザーにのみ表示されます"
   },
   "verification": {
     "otherDeviceHint": "認証済みのデバイスでMudrix（または別のMatrixアプリ）を開き、リクエストを承認してください。",
@@ -3179,6 +3181,10 @@
     "deviceVerified": "{{user}} を認証しました",
     "deviceVerifiedOther": "デバイスを認証しました",
     "cancelledNote": "認証がキャンセルされたか、絵文字が一致しませんでした。",
+    "waitingForConfirm": "相手のデバイスの確認を待っています…",
+    "waitingForConfirmUser": "{{user}} の確認を待っています…",
+    "cancelledTimeout": "時間がかかりすぎました。両方のデバイスの準備ができたら、もう一度始めてください。",
+    "cancelledKeys": "どちらかのデバイスの暗号鍵がサーバー上の鍵と一致しないため、信頼できません。そのデバイスでサインアウトしてもう一度サインインし、やり直してください。リカバリーキーを手元に用意しておいてください。",
     "verifyUser": "ユーザーを検証",
     "compareEmojisUser": "これらの絵文字を {{user}} のものと比較してください。完全に一致すれば、お互いに検証されたことになります。",
     "setupOverwritesTitle": "既存の暗号化設定を置き換えますか？",
@@ -3413,7 +3419,6 @@
       "uncannyAlternate": "不気味な分身"
     },
     "cosmetics": {
-      "mudrixOnly": "Mudrixのユーザーに表示されます",
       "note": "これらはプロフィールの io.github.kapsikkum.mudrix.* キーに保存されます。他のMatrixクライアントでは無視されます。",
       "title": "プロフィールの装飾",
       "unsubscribedNote": "現在の選択は、購読していないパックのものです。選択は保持されますが、利用可能にするにはパックを選択から再購読してください。",

@@ -121,6 +121,7 @@ import { GlobalModals } from './GlobalModals';
 import { SpaceOverview } from './SpaceOverview';
 import { ActiveNowPanel } from './ActiveNowPanel';
 import { InviteScreen } from '@/app/features/inbox/InviteScreen';
+import { FriendsPage } from './FriendsPage';
 import { HomeWelcome } from './HomeWelcome';
 import { NotJoinedScreen } from './NotJoinedScreen';
 import { useNotJoined } from './hooks/useNotJoined';
@@ -144,6 +145,16 @@ function HomePage() {
   return (
     <div className={css.homeLayout}>
       {client && <HomeWelcome client={client} />}
+      {client && <ActiveNowPanel client={client} />}
+    </div>
+  );
+}
+
+function FriendsRoute() {
+  const client = getMatrixClientOrNull();
+  return (
+    <div className={css.homeLayout}>
+      {client && <FriendsPage client={client} />}
       {client && <ActiveNowPanel client={client} />}
     </div>
   );
@@ -374,7 +385,7 @@ export function ClientLayout() {
       return;
     }
 
-    if (path === '/') {
+    if (path === '/' || path === '/friends') {
       setSidebarView(stateSidebar ?? 'home');
       setCurrentSpaceId(stateSpaceId !== undefined ? stateSpaceId : null);
       setCurrentRoomId(null);
@@ -917,6 +928,7 @@ export function ClientLayout() {
               <CallContainer />
               <Routes>
                 <Route path="/" element={<HomePage />} />
+                <Route path="/friends" element={<FriendsRoute />} />
                 <Route path="/space/:spaceId" element={<SpaceOverviewPage />} />
                 <Route path="/r/:roomId" element={<RoomPage />} />
                 <Route path="/dm/:roomId" element={<RoomPage />} />

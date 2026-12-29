@@ -9,6 +9,7 @@ import {
 } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
 import { useMembers } from '@/app/data';
+import { friendList, useFriends } from '@/app/features/inbox/useFriends';
 import { useDms } from './useDms';
 import { useSyncReady } from './useSync';
 
@@ -29,6 +30,7 @@ export function usePresenceListener(client: MudrixClient | null | undefined): vo
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const { data: members } = useMembers(currentRoomId);
   const dms = useDms();
+  const friends = useFriends(client ?? null);
 
   useEffect(() => {
     if (!client || !syncReady) return;
@@ -49,11 +51,12 @@ export function usePresenceListener(client: MudrixClient | null | undefined): vo
   const ownId = client?.userId() ?? null;
   const watchedKey = useMemo(() => {
     const ids = new Set<string>();
+    for (const friend of friendList(friends)) ids.add(friend.userId);
     for (const dm of dms) if (dm.partnerId) ids.add(dm.partnerId);
     for (const member of members ?? []) ids.add(member.userId);
     if (ownId) ids.delete(ownId);
     return Array.from(ids).slice(0, MAX_WATCHED).join('\n');
-  }, [dms, members, ownId]);
+  }, [friends, dms, members, ownId]);
 
   useEffect(() => {
     if (!client || !syncReady || !watchedKey) return;

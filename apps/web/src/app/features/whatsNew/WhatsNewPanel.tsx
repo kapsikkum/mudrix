@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CaretDownIcon, CaretUpIcon, NewspaperIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, NewspaperIcon } from '@phosphor-icons/react';
 import { Button } from '@/app/components/Button';
 import { whatsNewOpenAtom, whatsNewPanelStateAtom, whatsNewSeenAtom } from '@/app/store/atoms';
 import { latestWhatsNew } from './whatsNew';
@@ -63,37 +63,32 @@ export function WhatsNewPanel({ variant }: { variant: WhatsNewPanelVariant }) {
           <span id={titleId} className={css.title}>
             {t('timeline.home.whatsNewHeading')}
           </span>
-          <span className={css.versionPill}>{entry.version}</span>
           {unread && (
             <>
               <span className={css.unreadDot} aria-hidden />
               <span className={css.srOnly}>{t('whatsNew.unread')}</span>
             </>
           )}
-          {pointsUp ? (
-            <CaretUpIcon size={16} className={css.chevron} aria-hidden />
-          ) : (
-            <CaretDownIcon size={16} className={css.chevron} aria-hidden />
-          )}
+          <span className={css.version}>{entry.version}</span>
+          <CaretDownIcon size={16} className={pointsUp ? css.chevronUp : css.chevron} aria-hidden />
         </button>
       </h2>
-      <div
-        id={bodyId}
-        className={variant === 'footer' ? css.footerBody : css.homeBody}
-        hidden={!expanded}
-      >
-        {highlights.length > 0 && (
-          <ul className={css.notes}>
-            {highlights.map((note) => (
-              <li key={note} className={css.note}>
-                {note}
-              </li>
-            ))}
-          </ul>
-        )}
-        <Button size="sm" variant="secondary" className={css.readAll} onClick={readAll}>
-          {t('timeline.home.readAll')}
-        </Button>
+      <div id={bodyId} className={expanded ? css.bodyOpen : css.body}>
+        <div className={css.clip}>
+          {highlights.length > 0 && (
+            <ul className={expanded ? css.notesOpen : css.notes}>
+              {highlights.map(({ title, text }) => (
+                <li key={`${title}${text}`} className={css.note}>
+                  {title && <span className={css.noteTitle}>{title}</span>}
+                  <span className={css.noteText}>{text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" variant="secondary" className={css.readAll} onClick={readAll}>
+            {t('timeline.home.readAll')}
+          </Button>
+        </div>
       </div>
     </section>
   );

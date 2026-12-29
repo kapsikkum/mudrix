@@ -55,7 +55,8 @@ import { UndecryptableNote } from './UndecryptableMessage';
 import { LinkPreview } from './LinkPreview';
 import { useIntegrationCards } from '@/app/features/integrations/ui/useIntegrationCards';
 import { IntegrationCards } from '@/app/features/integrations/ui/IntegrationCard';
-import { extractFirstUrl } from '@/util/extractFirstUrl';
+import { extractUrls } from '@/util/extractFirstUrl';
+import { previewLinks } from '@/util/previewLinks';
 import { linkPreviewSource } from '@/util/linkPreviewSource';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { mediaLabel, type EventEntry } from './entry';
@@ -1105,8 +1106,8 @@ export function MessageContent({
 
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
   // A link inside a spoiler gets no card: it would give the hidden text away
-  const firstUrl =
-    masked !== null ? extractFirstUrl(masked) : extractFirstUrl(textBody, textHtml ?? undefined);
+  const urls = masked !== null ? extractUrls(masked) : extractUrls(textBody, textHtml ?? undefined);
+  const firstUrl = urls[0] ?? null;
   // Until the room summary has loaded, encryption is unknown: treat that as encrypted so no
   // homeserver preview or third-party embed is contacted on a guess.
   const isEncrypted = room?.isEncrypted !== false;
@@ -1116,8 +1117,9 @@ export function MessageContent({
     optimisticBody === null ? event.linkPreviews : null,
     firstUrl
   );
-  const previewUrl =
-    firstUrl ?? (previewSource && 'preview' in previewSource ? previewSource.preview.url : null);
+  const attachedUrl =
+    previewSource && 'preview' in previewSource ? previewSource.preview.url : null;
+  const links = previewLinks(firstUrl === null && attachedUrl ? [attachedUrl] : urls);
   const emojiOnlyMsg = isRenderedEmojiOnly(html);
 
   return (
@@ -1133,13 +1135,22 @@ export function MessageContent({
           onRevealSpoiler={handleRevealSpoiler}
         />
         <IntegrationCards cards={integrationCards} isEncrypted={isEncrypted} />
-        {previewUrl && !integrationCards.some((c) => c.url === previewUrl) && (
-          <LinkPreview
-            url={previewUrl}
-            client={client}
-            isEncrypted={isEncrypted}
-            source={previewSource}
-          />
+        {links.map(({ url, repeat }) =>
+          integrationCards.some((c) => c.url === url) ? null : (
+            <LinkPreview
+              key={url}
+              url={url}
+              repeat={repeat}
+              client={client}
+              isEncrypted={isEncrypted}
+              // The sender only attaches a preview of the first link
+              source={
+                url === (firstUrl ?? attachedUrl)
+                  ? previewSource
+                  : linkPreviewSource(linkPreviews, room?.isEncrypted, null, url)
+              }
+            />
+          )
         )}
       </GifLinkEmbed>
     </div>

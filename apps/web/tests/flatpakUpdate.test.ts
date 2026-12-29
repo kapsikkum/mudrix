@@ -14,8 +14,13 @@ test('a shell that says nothing keeps the plain software-center line', () => {
   assert.deepEqual(flatpakUpdateView({ status: 'unavailable' }), managed);
 });
 
-test('an up to date Flatpak offers nothing to install', () => {
-  assert.deepEqual(flatpakUpdateView({ status: 'upToDate' }), managed);
+test('an up to date Flatpak offers a check instead of pointing at the software center', () => {
+  assert.deepEqual(flatpakUpdateView({ status: 'upToDate' }), {
+    button: 'check',
+    percent: null,
+    message: null,
+    busy: false,
+  });
 });
 
 test('a waiting update offers Update now', () => {
@@ -143,7 +148,7 @@ test('only available updates and retryable failures may start an install', () =>
 
 test('no pending update or a failure replaces installing on reopen', () => {
   const empty = at(9, { status: 'upToDate' });
-  assert.deepEqual(flatpakUpdateView(empty.update), managed);
+  assert.equal(flatpakUpdateView(empty.update).button, 'check');
   assert.equal(canInstallFlatpak(empty.update), false);
   const failed = at(10, { status: 'failed', message: 'no network', retryable: true });
   assert.equal(flatpakUpdateView(failed.update).button, 'updateNow');

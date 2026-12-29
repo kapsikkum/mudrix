@@ -8,7 +8,7 @@ import {
   sanitizeEmbedCard,
   type MarkdownSegment,
 } from '../src/util/embedsNowCard.ts';
-import { createCardCache } from '../src/util/embedsNowCache.ts';
+import { autoRetryDelay, createCardCache } from '../src/util/embedsNowCache.ts';
 import {
   audioCard,
   blueskyCard,
@@ -261,4 +261,31 @@ test('card cache: forgets the oldest answer past its limit', async () => {
   await cache.get('https://x.com/3');
   await cache.get('https://x.com/1');
   assert.equal(calls, 4);
+});
+
+test('Retry asks with its own request, and shares one already running', async () => {
+  const asked: string[] = [];
+  const cache = createCardCache(
+    async () => {
+      asked.push('get');
+      throw new Error('offline');
+    },
+    undefined,
+    async () => {
+      asked.push('retry');
+      return xCard;
+    }
+  );
+  await assert.rejects(cache.get('https://x.com/a'), /offline/);
+  const both = await Promise.all([cache.retry('https://x.com/a'), cache.retry('https://x.com/a')]);
+  assert.deepEqual(both, [xCard, xCard]);
+  assert.equal(await cache.get('https://x.com/a'), xCard);
+  assert.deepEqual(asked, ['get', 'retry']);
+});
+
+test('a failed card is looked up again a few times, then left alone', () => {
+  // The core refuses a repeat within 30 seconds, so the first wait is longer than that
+  assert.ok((autoRetryDelay(1) as number) > 30_000);
+  assert.ok((autoRetryDelay(2) as number) > (autoRetryDelay(1) as number));
+  assert.equal(autoRetryDelay(4), false);
 });

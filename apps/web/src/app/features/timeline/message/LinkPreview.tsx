@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import { XIcon } from '@phosphor-icons/react';
@@ -8,7 +8,13 @@ import { useMediaBlobUrl } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
-import { matchLinkEmbed, planLinkEmbed, type LinkEmbedMatch } from '@/util/linkEmbeds';
+import { isGenericPreview } from '@/util/genericPreview';
+import {
+  matchLinkEmbed,
+  planLinkEmbed,
+  type LinkEmbedMatch,
+  type LinkEmbedServiceId,
+} from '@/util/linkEmbeds';
 import type { LinkPreviewSource } from '@/util/linkPreviewSource';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import { parseYouTubeUrl } from '@/util/youtube';
@@ -33,6 +39,8 @@ interface LinkPreviewProps {
   isEncrypted: boolean;
   /** Where the plain preview card comes from; `null` shows none (embeds still can) */
   source: LinkPreviewSource;
+  /** An earlier link of the message already asks about this service */
+  repeat?: boolean;
 }
 
 interface PreviewImage {
@@ -153,12 +161,25 @@ function PreviewCard({
 }
 
 /** The homeserver's preview of a link, or the one the sender attached to the message. */
-function PlainLinkPreview({ url, client, source }: LinkPreviewProps) {
+function PlainLinkPreview({
+  url,
+  client,
+  source,
+  service,
+  otherwise = null,
+}: LinkPreviewProps & {
+  /** The link's service: a preview that only names it, or its login page, is left out */
+  service?: LinkEmbedServiceId;
+  /** Shown when there is no preview */
+  otherwise?: ReactNode;
+}) {
   const fetchUrl = source && 'fetch' in source ? source.fetch : null;
   // `source` only asks to fetch where the homeserver may be asked (unencrypted rooms)
-  const { data: fetched } = useLinkPreview(client, fetchUrl, false);
-  if (!source) return null;
+  const { data: fetched, isLoading } = useLinkPreview(client, fetchUrl, false);
+  if (!source) return otherwise;
+  if (isLoading) return null;
   const data = 'preview' in source ? source.preview : fetched;
+  if (!data?.title || (service && isGenericPreview(data, url, service))) return otherwise;
   return (
     <PreviewCard url={'preview' in source ? source.preview.url : url} client={client} data={data} />
   );
@@ -216,16 +237,14 @@ function ServiceLinkPreview({ match, ...props }: LinkPreviewProps & { match: Lin
   const mode = useAtomValue(linkEmbedModeAtoms[match.service]);
   if (mode === 'off' || match.service === 'youtube') return null;
   const plan = planLinkEmbed(match, mode, { embedsNow: isDesktop });
-  if (!plan) return <PlainLinkPreview {...props} />;
+  const plain = (otherwise: ReactNode) => (
+    <PlainLinkPreview {...props} service={match.service} otherwise={otherwise} />
+  );
+  if (!plan) return plain(null);
+  if (plan.kind === 'prompt' && props.repeat) return null;
   if (plan.kind === 'prompt' && plan.embedsNow) return <EmbedsNowPrompt service={match.service} />;
   if (plan.kind === 'embeds-now') {
-    return (
-      <EmbedsNowCard
-        url={plan.url}
-        service={match.service}
-        fallback={<PlainLinkPreview {...props} />}
-      />
-    );
+    return <EmbedsNowCard url={plan.url} service={match.service} fallback={plain} />;
   }
   if (match.service === 'spotify' && match.embedUrl) {
     return <SpotifyEmbed match={match} mode={mode} />;

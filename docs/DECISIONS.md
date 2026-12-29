@@ -204,6 +204,26 @@ Things that stay undone on purpose, with the reason a user would be given:
   archive action, so a Mudrix archive is invisible to other clients and never costs the user messages or an invite.
   `u.archived` is a Mudrix convention, not an MSC.
 
+## Home and Friends
+
+- **Friends have their own page** (owner request, 2026-12-29; web and desktop): it sits under Home in the sidebar and
+  carries the count of incoming requests. Home shows only a few friends. The Friends tab in the Inbox is gone, but
+  incoming requests still show in the Inbox beside other invites.
+- **Opening a friend from Home never creates a room**: it opens the chat you already have, or the profile.
+- **Mudrix-only features carry a small Mudrix icon in Settings** (owner request, 2026-12-29; web and desktop) saying
+  "Only visible to Mudrix users". Features that other Matrix clients also show, such as bio, banner and pronouns, do
+  not get one.
+
+## Link previews
+
+- **A link of a supported service shows one thing** (owner request, 2026-12-29; web and desktop): its card, the
+  homeserver's preview when that says something about the post, or a notice with Retry. A homeserver preview that only
+  names the site or is its login page is never shown.
+- **Spotify links use Spotify's own player on desktop too** (owner request, 2026-12-29), as YouTube links use YouTube's.
+  The other services stay cards from embeds.now.
+- **Every supported link in a message gets a card**, up to five. An ordinary link gets one only when it is the first
+  link.
+
 ## Message layout
 
 - **Bubble layout polish (owner request, 2026-11-16), all platforms, bubble layout only:** no per-message encryption

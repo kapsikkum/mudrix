@@ -97,7 +97,7 @@ export function intendedSidebarContext(input: {
     return keepSpaceId ? { view: 'space', spaceId: keepSpaceId } : { view: 'home', spaceId: null };
   }
 
-  if (pathname === '/') {
+  if (pathname === '/' || pathname === '/friends') {
     return withMerge({
       view: stateSidebar ?? 'home',
       spaceId: stateSpaceId !== undefined ? stateSpaceId : null,

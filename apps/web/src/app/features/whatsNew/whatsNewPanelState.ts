@@ -5,12 +5,38 @@
 
 export const WHATS_NEW_HIGHLIGHT_LIMIT = 4;
 
+export interface NoteHighlight {
+  /** The note's bold lead ("Direct messages"), or null when it has none */
+  title: string | null;
+  text: string;
+}
+
+const plainText = (markdown: string) =>
+  markdown
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_]/g, '')
+    .trim();
+
+/** `**Lead (web and desktop):** the rest`. The lead stands on its own line, so the rest starts one. */
+function toHighlight(note: string): NoteHighlight {
+  const match = /^\*\*(.+?):?\*\*:?\s+(.+)$/.exec(note);
+  // Without a colon the bold words belong to the sentence
+  if (!match || !/^\*\*(.+?)(:\*\*|\*\*:)/.test(note))
+    return { title: null, text: plainText(note) };
+  const text = plainText(match[2]);
+  return {
+    // This panel only exists on the web and desktop, so saying so here is noise
+    title: plainText(match[1]).replace(/\s*\([^)]*\b(web|desktop)\b[^)]*\)$/i, ''),
+    text: match[2].startsWith('`') ? text : text.charAt(0).toLocaleUpperCase() + text.slice(1),
+  };
+}
+
 /** The first few bullets of the release notes as plain text (links, code and emphasis stripped). */
 export function noteHighlights(
   markdown: string,
   limit: number = WHATS_NEW_HIGHLIGHT_LIMIT
-): string[] {
-  const notes: string[] = [];
+): NoteHighlight[] {
+  const notes: NoteHighlight[] = [];
   let sections = 0;
   for (const line of markdown.split(/\r?\n/)) {
     // Only the first section (what is new); the next one lists fixes.
@@ -18,12 +44,7 @@ export function noteHighlights(
     if (sections > 1) break;
     const match = /^\s*[-*]\s+(.+)$/.exec(line);
     if (!match) continue;
-    notes.push(
-      match[1]
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-        .replace(/[`*_]/g, '')
-        .trim()
-    );
+    notes.push(toHighlight(match[1]));
     if (notes.length >= limit) break;
   }
   return notes;

@@ -37,20 +37,22 @@ export function canInstallFlatpak(state: FlatpakUpdateState | null): boolean {
 
 /** What About shows for the Flatpak build's update: the button, if any, and the line under it. */
 export interface FlatpakUpdateView {
-  button: 'updateNow' | 'installing' | null;
+  button: 'check' | 'updateNow' | 'installing' | null;
   /** Whole percent of the install, or null while nothing installs (or the size is unknown). */
   percent: number | null;
-  message: 'managed' | 'available' | 'installed' | 'failed';
+  message: 'managed' | 'available' | 'installed' | 'failed' | null;
   busy: boolean;
 }
 
 /**
- * A shell that says nothing (older build, or no update waiting) keeps the plain "your software
- * center installs updates" line. An installed update only takes effect once the app is quit and
+ * A shell without the update portal keeps the plain "your software center installs updates" line;
+ * with it, the app checks and installs by itself. An installed update only takes effect once the app is quit and
  * opened again, so it gets text and no button: restarting inside the old sandbox would not apply it.
  */
 export function flatpakUpdateView(state: FlatpakUpdateState | null): FlatpakUpdateView {
   switch (state?.status) {
+    case 'upToDate':
+      return { button: 'check', percent: null, message: null, busy: false };
     case 'available':
       return { button: 'updateNow', percent: null, message: 'available', busy: false };
     case 'installing':

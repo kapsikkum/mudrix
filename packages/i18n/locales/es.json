@@ -1567,6 +1567,7 @@
       "exploreTitle": "Explorar comunidades",
       "exploreDesc": "Busca espacios y salas públicas a las que unirte",
       "setupHeading": "Termina la configuración",
+      "waitingHeading": "Te está esperando",
       "profileTitle": "Añade una foto de perfil",
       "profileDesc": "Ayuda a tus amigos a reconocerte de un vistazo",
       "encryptionDesc": "Verifica esta sesión y guarda una copia de tus claves para no perder nunca un mensaje",
@@ -1576,7 +1577,6 @@
       "invitedBy": "Invitación de {{name}}",
       "invitation": "Invitación",
       "mentionedYou": "{{name}} te ha mencionado",
-      "justNow": "Ahora mismo",
       "recentHeading": "Vuelve a lo tuyo",
       "dmLabel": "Mensaje directo",
       "roomLabel": "Sala",
@@ -1592,8 +1592,6 @@
       "friendsHeading": "Actividad de tus amigos",
       "whatsNewHeading": "Novedades",
       "readAll": "Leer todo",
-      "unreadMentionsHeading": "Menciones sin leer",
-      "pendingInvitesHeading": "Invitaciones pendientes",
       "spaceLabel": "Espacio",
       "acceptInvite": "Aceptar la invitación a {{name}}",
       "declineInvite": "Rechazar la invitación a {{name}}"
@@ -2035,7 +2033,6 @@
   "inbox": {
     "title": "Bandeja de entrada",
     "tabInvites": "Invitaciones",
-    "tabFriends": "Amigos",
     "tabMentions": "Menciones",
     "invitedBy": "Invitado por {{name}}",
     "emptyInvites": "No hay invitaciones pendientes",
@@ -2059,13 +2056,12 @@
     "calledYou": "{{name}} ha llamado"
   },
   "friends": {
+    "title": "Amigos",
     "addFriend": "Añadir amigo",
     "requestSent": "Solicitud enviada",
     "cancelRequest": "Cancelar solicitud",
     "removeFriend": "Eliminar amigo",
     "incomingLabel": "Solicitud de amistad",
-    "friendLabel": "Amigo",
-    "friendSince": "Amigos desde {{when}}",
     "notTakingRequests": "{{name}} no acepta solicitudes de amistad",
     "unknownMudrix": "{{name}} puede que necesite actualizar Mudrix para ver las solicitudes de amistad.",
     "unknownGeneric": "Es posible que su aplicación no admita solicitudes de amistad.",
@@ -2077,7 +2073,12 @@
     "declineAndBlockTitle": "¿Rechazar y bloquear a {{name}}?",
     "declineAndBlockBody": "Esto rechaza la solicitud de amistad y bloquea a {{id}}. No verás sus mensajes ni recibirás más solicitudes de amistad de esa persona. Puedes deshacerlo desde su perfil.",
     "declineAndBlockFailed": "No se pudo rechazar y bloquear: {{error}}",
-    "emptyFriends": "Aún no hay amigos"
+    "emptyFriends": "Aún no hay amigos",
+    "emptyHint": "Añade a alguien con su ID de Matrix. Aparecerá aquí cuando acepte.",
+    "requestsHeading": "Solicitudes",
+    "sentHeading": "Solicitudes enviadas",
+    "search": "Buscar amigos",
+    "allFriends": "Todos los amigos"
   },
   "invite": {
     "inviteTo": "Invitar a {{name}}",
@@ -3160,7 +3161,8 @@
       "deleteMessage": "{{name}} se eliminará de todos tus dispositivos. Los mensajes que ya enviaste la conservan.",
       "default": "Persona predeterminada",
       "defaultNote": "Los mensajes sin activador se envían como esta persona, salvo que una sala elija otra."
-    }
+    },
+    "mudrixOnly": "Solo visible para los usuarios de Mudrix"
   },
   "verification": {
     "otherDeviceHint": "Abre Mudrix (u otra aplicación de Matrix) en un dispositivo ya verificado y acepta la solicitud.",
@@ -3179,6 +3181,10 @@
     "deviceVerified": "{{user}} ha sido verificado",
     "deviceVerifiedOther": "El dispositivo ha sido verificado",
     "cancelledNote": "La verificación se canceló o los emojis no coincidieron.",
+    "waitingForConfirm": "Esperando a que el otro dispositivo confirme…",
+    "waitingForConfirmUser": "Esperando a que {{user}} confirme…",
+    "cancelledTimeout": "Ha tardado demasiado. Vuelve a empezar cuando ambos dispositivos estén listos.",
+    "cancelledKeys": "Uno de los dos dispositivos tiene claves de cifrado que no coinciden con las de tu servidor, por lo que no es de confianza. Cierra sesión en ese dispositivo, vuelve a iniciarla e inténtalo de nuevo. Ten a mano tu clave de recuperación.",
     "verifyUser": "Verificar usuario",
     "compareEmojisUser": "Compara estos emojis con {{user}}. Si coinciden exactamente, os habéis verificado mutuamente.",
     "setupOverwritesTitle": "¿Sustituir la configuración de cifrado existente?",
@@ -3413,7 +3419,6 @@
       "uncannyAlternate": "Alterno inquietante"
     },
     "cosmetics": {
-      "mudrixOnly": "Visible para los usuarios de Mudrix",
       "note": "Se guardan en tu perfil con las claves io.github.kapsikkum.mudrix.*. Otros clientes Matrix los ignoran.",
       "title": "Personalización del perfil",
       "unsubscribedNote": "Tu selección actual proviene de un paquete al que no estás suscrito. Sigue seleccionada, pero vuelve a suscribirte desde Seleccionar paquetes para mantenerla disponible.",

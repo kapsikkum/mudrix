@@ -2777,6 +2777,8 @@ sealed interface VerificationStatus {
     data object Done : VerificationStatus
     @Serializable
     data class Cancelled(
+        /** The Matrix code: `m.user`, `m.timeout`, `m.key_mismatch`, ... */
+        val code: String,
         val reason: String,
         val byUs: Boolean,
     ) : VerificationStatus
@@ -2854,6 +2856,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
          */
         suspend fun linkEmbed(url: String): LinkEmbedCard? =
             Runtime.call("MudrixClient.linkEmbed", null, listOf(Arg.value<String>(url)))
+
+        /**
+         * `linkEmbed` for a "Retry" button: asks at once, also right after a failure, which
+         * `linkEmbed` remembers for 30 seconds.
+         */
+        suspend fun retryLinkEmbed(url: String): LinkEmbedCard? =
+            Runtime.call("MudrixClient.retryLinkEmbed", null, listOf(Arg.value<String>(url)))
 
         /**
          * The state types Mudrix keeps in rooms and spaces, under both namespaces; pass them to

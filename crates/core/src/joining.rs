@@ -81,6 +81,9 @@ pub(crate) struct JoinedHereState {
     dropped: Arc<Mutex<HashSet<OwnedRoomId>>>,
     changes: tokio::sync::watch::Sender<u64>,
     validated_friendships: Arc<Mutex<HashSet<OwnedRoomId>>>,
+    /// Friendship-typed rooms this account created that a refresh found to be something else
+    /// (a third member, an open join rule): the only ones of our own that are listed
+    rejected_own_friendships: Arc<Mutex<HashSet<OwnedRoomId>>>,
     friendship_refresh: Arc<Mutex<FriendshipRefresh>>,
 }
 
@@ -99,6 +102,7 @@ impl Default for JoinedHereState {
             dropped: Default::default(),
             changes: tokio::sync::watch::channel(0).0,
             validated_friendships: Default::default(),
+            rejected_own_friendships: Default::default(),
             friendship_refresh: Default::default(),
         }
     }
@@ -119,6 +123,28 @@ impl JoinedHereState {
                 .lock()
                 .expect("validated friendships")
                 .contains(id)
+        }
+    }
+
+    /// A live filter that is true for our own friendship-typed rooms a refresh rejected
+    pub(crate) fn rejected_own_friendship_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        let rejected = self.rejected_own_friendships.clone();
+        move |id| rejected.lock().expect("rejected friendships").contains(id)
+    }
+
+    /// Replaces the rejected set, waking the room list only when it changed.
+    pub(crate) fn store_rejected_own_friendships(&self, ids: HashSet<OwnedRoomId>) {
+        let changed = {
+            let mut current = self
+                .rejected_own_friendships
+                .lock()
+                .expect("rejected friendships");
+            let changed = *current != ids;
+            *current = ids;
+            changed
+        };
+        if changed {
+            self.bump();
         }
     }
 

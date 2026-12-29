@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useMember, useProfile, useRoom, useRoomDetails } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
@@ -6,6 +7,7 @@ import { formatUserId } from '@/util/matrix';
 const APP_NAME = 'Mudrix';
 
 export function useDocumentTitle(): void {
+  const { t } = useTranslation();
   const location = useLocation();
 
   const path = location.pathname;
@@ -29,6 +31,8 @@ export function useDocumentTitle(): void {
     }
   } else if (spaceId) {
     context = space ? (space.name ?? spaceId) : spaceId;
+  } else if (path === '/friends') {
+    context = t('friends.title');
   }
 
   useEffect(() => {

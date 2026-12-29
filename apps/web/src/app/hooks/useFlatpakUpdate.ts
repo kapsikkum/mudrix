@@ -17,6 +17,8 @@ import {
  */
 export function useFlatpakUpdate(enabled: boolean): {
   state: FlatpakUpdateSnapshot | null;
+  /** Asks the repository now; rejects when it can't be read */
+  check: () => Promise<FlatpakUpdateState['status']>;
   install: () => Promise<void>;
 } {
   const [state, setState] = useState<FlatpakUpdateSnapshot | null>(null);
@@ -55,6 +57,14 @@ export function useFlatpakUpdate(enabled: boolean): {
       stop();
     };
   }, [enabled]);
+
+  const check = useCallback(async () => {
+    const run = window.desktopAPI?.checkFlatpakUpdate;
+    if (!run) throw new Error('unsupported');
+    const snapshot = await run();
+    if (aliveRef.current) setState((prev) => applyFlatpakSnapshot(prev, snapshot));
+    return snapshot.update.status;
+  }, []);
 
   const install = useCallback(async () => {
     const api = window.desktopAPI;
@@ -106,5 +116,5 @@ export function useFlatpakUpdate(enabled: boolean): {
     }
   }, []);
 
-  return { state, install };
+  return { state, check, install };
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { MudrixClient } from '@mudrix/core';
 import { ImageIcon, TrashIcon } from '@phosphor-icons/react';
 import { Button } from '@/app/components/Button';
+import { MudrixOnlyMark } from '@/app/components/MudrixOnlyMark';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { SpaceBannerView } from './SpaceBannerView';
@@ -47,7 +48,10 @@ export function SpaceBannerPicker({ client, spaceId, canEdit }: SpaceBannerPicke
 
   return (
     <div className={css.picker}>
-      <h3 className={css.pickerTitle}>{t('room.space.banner.title')}</h3>
+      <h3 className={css.pickerTitle}>
+        {t('room.space.banner.title')}
+        <MudrixOnlyMark />
+      </h3>
       <SpaceBannerView client={client} banner={banner} className={css.pickerPreview} />
       {canEdit ? (
         <>

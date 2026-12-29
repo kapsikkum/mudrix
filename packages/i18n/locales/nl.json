@@ -1567,6 +1567,7 @@
       "exploreTitle": "Community’s verkennen",
       "exploreDesc": "Blader door openbare spaces en kamers om lid van te worden",
       "setupHeading": "Rond het instellen af",
+      "waitingHeading": "Wacht op jou",
       "profileTitle": "Voeg een profielfoto toe",
       "profileDesc": "Zodat je vrienden je meteen herkennen",
       "encryptionDesc": "Verifieer deze sessie en maak een back-up van je sleutels, zodat je nooit een bericht kwijtraakt",
@@ -1576,7 +1577,6 @@
       "invitedBy": "Uitgenodigd door {{name}}",
       "invitation": "Uitnodiging",
       "mentionedYou": "{{name}} heeft je genoemd",
-      "justNow": "Zojuist",
       "recentHeading": "Verder waar je was",
       "dmLabel": "Direct bericht",
       "roomLabel": "Kamer",
@@ -1592,8 +1592,6 @@
       "friendsHeading": "Activiteit van vrienden",
       "whatsNewHeading": "Nieuw",
       "readAll": "Alles lezen",
-      "unreadMentionsHeading": "Ongelezen vermeldingen",
-      "pendingInvitesHeading": "Openstaande uitnodigingen",
       "spaceLabel": "Space",
       "acceptInvite": "Uitnodiging voor {{name}} accepteren",
       "declineInvite": "Uitnodiging voor {{name}} afwijzen"
@@ -2035,7 +2033,6 @@
   "inbox": {
     "title": "Postvak",
     "tabInvites": "Uitnodigingen",
-    "tabFriends": "Vrienden",
     "tabMentions": "Vermeldingen",
     "invitedBy": "Uitgenodigd door {{name}}",
     "emptyInvites": "Geen openstaande uitnodigingen",
@@ -2059,13 +2056,12 @@
     "calledYou": "{{name}} heeft gebeld"
   },
   "friends": {
+    "title": "Vrienden",
     "addFriend": "Vriend toevoegen",
     "requestSent": "Verzoek verzonden",
     "cancelRequest": "Verzoek annuleren",
     "removeFriend": "Vriend verwijderen",
     "incomingLabel": "Vriendschapsverzoek",
-    "friendLabel": "Vriend",
-    "friendSince": "Vrienden sinds {{when}}",
     "notTakingRequests": "{{name}} accepteert geen vriendschapsverzoeken",
     "unknownMudrix": "{{name}} moet Mudrix mogelijk bijwerken om vriendschapsverzoeken te zien.",
     "unknownGeneric": "Hun app ondersteunt mogelijk geen vriendschapsverzoeken.",
@@ -2077,7 +2073,12 @@
     "declineAndBlockTitle": "{{name}} afwijzen en blokkeren?",
     "declineAndBlockBody": "Dit wijst het vriendschapsverzoek af en blokkeert {{id}}. Je ziet hun berichten niet meer en ontvangt geen verdere vriendschapsverzoeken van hen. Je kunt dit ongedaan maken via hun profiel.",
     "declineAndBlockFailed": "Afwijzen en blokkeren mislukt: {{error}}",
-    "emptyFriends": "Nog geen vrienden"
+    "emptyFriends": "Nog geen vrienden",
+    "emptyHint": "Voeg iemand toe met een Matrix-ID. Na acceptatie verschijnt die persoon hier.",
+    "requestsHeading": "Verzoeken",
+    "sentHeading": "Verzonden verzoeken",
+    "search": "Vrienden zoeken",
+    "allFriends": "Alle vrienden"
   },
   "invite": {
     "inviteTo": "Uitnodigen voor {{name}}",
@@ -3160,7 +3161,8 @@
       "deleteMessage": "{{name}} wordt van al je apparaten verwijderd. Berichten die je al hebt verstuurd, houden haar.",
       "default": "Standaardpersona",
       "defaultNote": "Berichten zonder trigger worden als deze persona verstuurd, tenzij een kamer een andere kiest."
-    }
+    },
+    "mudrixOnly": "Alleen zichtbaar voor Mudrix-gebruikers"
   },
   "verification": {
     "otherDeviceHint": "Open Mudrix (of een andere Matrix-app) op een apparaat dat al is geverifieerd en accepteer het verzoek.",
@@ -3179,6 +3181,10 @@
     "deviceVerified": "{{user}} is geverifieerd",
     "deviceVerifiedOther": "Het apparaat is geverifieerd",
     "cancelledNote": "De verificatie is geannuleerd of de emoji's kwamen niet overeen.",
+    "waitingForConfirm": "Wachten tot het andere apparaat bevestigt…",
+    "waitingForConfirmUser": "Wachten tot {{user}} bevestigt…",
+    "cancelledTimeout": "Het duurde te lang. Begin opnieuw als beide apparaten klaar zijn.",
+    "cancelledKeys": "Een van de twee apparaten heeft versleutelingssleutels die niet overeenkomen met die op je server en is daarom niet te vertrouwen. Meld je op dat apparaat af, meld je opnieuw aan en probeer het nog eens. Houd je herstelsleutel bij de hand.",
     "verifyUser": "Gebruiker verifiëren",
     "compareEmojisUser": "Vergelijk deze emoji's met {{user}}. Als ze precies overeenkomen, hebben jullie elkaar geverifieerd.",
     "setupOverwritesTitle": "Bestaande versleuteling vervangen?",
@@ -3413,7 +3419,6 @@
       "uncannyAlternate": "Onheilspellende dubbelganger"
     },
     "cosmetics": {
-      "mudrixOnly": "Zichtbaar voor Mudrix-gebruikers",
       "note": "Deze worden in je profiel opgeslagen onder io.github.kapsikkum.mudrix.*-sleutels. Andere Matrix-clients negeren ze.",
       "title": "Profielcosmetica",
       "unsubscribedNote": "Je huidige keuze komt uit een pakket waarop je niet bent geabonneerd. Ze blijft geselecteerd, maar abonneer je opnieuw via Pakketten selecteren om ze beschikbaar te houden.",

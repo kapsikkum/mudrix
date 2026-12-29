@@ -276,6 +276,7 @@ export const desktopApi: DesktopAPI = {
   updateMode: () => invoke('update_mode'),
   flatpakUpdateState: flatpakUpdateSnapshot,
   onFlatpakUpdate,
+  checkFlatpakUpdate: () => invoke<FlatpakUpdateSnapshot>('flatpak_update_check'),
   installFlatpakUpdate: () => invoke('flatpak_update_install'),
   restartApp: () => {
     void invoke('restart_app');

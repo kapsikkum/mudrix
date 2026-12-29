@@ -1,6 +1,6 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
-import { fontSize } from '@/theme/typeScale';
+import { fontSize, lineHeight } from '@/theme/typeScale';
 
 /** Phones: everything stacks and fills the width. */
 const PHONE = '(max-width: 480px)';
@@ -46,309 +46,83 @@ export const home = style({
 
 export const inner = style({
   width: '100%',
-  maxWidth: '1040px',
+  maxWidth: '880px',
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',
-  gap: '24px',
+  gap: '32px',
   containerType: 'inline-size',
-  '@media': { [PHONE]: { gap: '20px' } },
+  '@media': { [PHONE]: { gap: '24px' } },
 });
 
-// ---------- sections ----------
-
-export const section = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
-});
-
-/** The mention and invite lists: stacked on a phone, side by side once the pane is wide. */
-export const lists = style({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: '24px',
-  alignItems: 'start',
-  '@container': {
-    '(min-width: 720px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-  },
-  '@media': { [PHONE]: { gap: '20px' } },
-});
-
-/** One list alone takes the full width instead of half of it. */
-export const listsSingle = style({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: '24px',
-  alignItems: 'start',
-  '@media': { [PHONE]: { gap: '20px' } },
-});
-
-export const sectionLabel = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '6px',
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  color: vars.color.textMuted,
-});
-
-/** One column of wide rows in a narrow pane, three cards side by side once there is room. */
-export const grid = style({
-  display: 'grid',
-  gridTemplateColumns: '1fr',
-  gap: '12px',
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  '@container': {
-    '(min-width: 540px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' },
-  },
-});
-
-export const gridItem = style({ display: 'flex', minWidth: 0 });
-
-export const card = style({
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  minHeight: '72px',
-  padding: '16px',
-  borderRadius: vars.radius.lg,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgPrimary,
-  color: vars.color.textPrimary,
-  font: 'inherit',
-  textAlign: 'start',
-  cursor: 'pointer',
-  transition: 'border-color 150ms, background-color 150ms, transform 150ms, box-shadow 150ms',
-  ':hover': {
-    borderColor: `rgba(${vars.color.accentRgb}, 0.55)`,
-    boxShadow: vars.shadow.lift,
-  },
-  ':active': { transform: 'translateY(1px)' },
-  ':focus-visible': {
-    outline: `2px solid ${vars.color.accent}`,
-    outlineOffset: '2px',
-  },
-  '@container': {
-    '(min-width: 540px)': {
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      gap: '12px',
-      padding: '16px',
-    },
-  },
-});
-
-export const cardIcon = style({
-  flexShrink: 0,
-  width: '40px',
-  height: '40px',
-  borderRadius: vars.radius.md,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  color: vars.color.accent,
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.14)`,
-});
-
-export const cardText = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4px',
-  minWidth: 0,
-});
-
-export const cardTitle = style({
-  fontSize: fontSize.md,
-  fontWeight: 600,
-  lineHeight: 1.3,
-  color: vars.color.textPrimary,
-});
-
-export const cardDesc = style({
-  fontSize: fontSize.sm,
-  lineHeight: 1.4,
-  color: vars.color.textMuted,
-});
-
-// ---------- finish setting up ----------
-
-export const setupList = style({
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  borderRadius: vars.radius.lg,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgPrimary,
-  overflow: 'hidden',
-});
-
-export const setupRow = style({
-  width: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  minHeight: '64px',
-  padding: '12px 16px',
-  border: 'none',
-  background: 'none',
-  color: vars.color.textPrimary,
-  font: 'inherit',
-  textAlign: 'start',
-  cursor: 'pointer',
-  transition: 'background-color 150ms',
-  ':hover': { backgroundColor: vars.color.bgHover },
-  ':focus-visible': {
-    outline: `2px solid ${vars.color.accent}`,
-    outlineOffset: '-2px',
-    borderRadius: vars.radius.lg,
-  },
-});
-
-globalStyle(`${setupList} > li + li`, {
-  borderTop: `1px solid ${vars.color.border}`,
-});
-
-/** Anchors the row's dismiss button; the row itself keeps the old app's layout. */
-export const setupItem = style({ position: 'relative' });
-
-export const setupDismiss = style({
-  position: 'absolute',
-  top: '6px',
-  insetInlineEnd: '8px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '20px',
-  height: '20px',
-  padding: 0,
-  border: 'none',
-  borderRadius: '50%',
-  background: 'transparent',
-  color: vars.color.textMuted,
-  cursor: 'pointer',
-  opacity: 0,
-  transition: 'opacity 120ms, background-color 120ms, color 120ms',
-  selectors: {
-    [`${setupItem}:hover &`]: { opacity: 1 },
-    '&:hover': { backgroundColor: vars.color.bgTertiary, color: vars.color.textPrimary },
-    '&:focus-visible': {
-      opacity: 1,
-      outline: `2px solid ${vars.color.accent}`,
-      outlineOffset: '1px',
-    },
-  },
-  // No hover on a touch screen: the row's dismiss button stays visible there.
-  '@media': { '(hover: none)': { opacity: 1 } },
-});
-
-export const setupIcon = style([cardIcon, { width: '36px', height: '36px', borderRadius: '50%' }]);
-export const setupIconWarning = style({
-  color: vars.color.warning,
-  backgroundColor: 'transparent',
-  boxShadow: `inset 0 0 0 1.5px ${vars.color.warning}`,
-});
-
-export const setupText = style([cardText, { flex: 1 }]);
-
-export const chevron = style({
-  flexShrink: 0,
-  color: vars.color.textMuted,
-});
-
-// ---------- dashboard panels ----------
+const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 
 const focusRing = {
   ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '-2px' },
 } as const;
 
-export const panel = style({
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  overflow: 'hidden',
-  borderRadius: vars.radius.lg,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgPrimary,
-});
+// ---------- sections ----------
 
-export const panelHeader = style({
+export const section = style({ display: 'flex', flexDirection: 'column', gap: '8px' });
+
+export const sectionHeader = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '8px',
-  padding: '12px 16px 8px',
+  justifyContent: 'space-between',
+  gap: '12px',
+  minHeight: '28px',
 });
 
-export const panelIcon = style({
-  display: 'flex',
-  flexShrink: 0,
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '26px',
-  height: '26px',
-  borderRadius: '50%',
-  color: vars.color.accent,
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.14)`,
-});
-
-export const panelTitle = style({
-  flex: 1,
+export const sectionTitle = style({
   minWidth: 0,
   margin: 0,
   fontSize: fontSize.md,
   fontWeight: 600,
+  lineHeight: lineHeight.md,
   color: vars.color.textPrimary,
 });
 
-export const panelAction = style({
+export const link = style({
   flexShrink: 0,
-  display: 'inline-flex',
-  alignItems: 'center',
-  minHeight: '32px',
+  minHeight: '28px',
+  margin: '0 -8px',
   padding: '0 8px',
   border: 'none',
   borderRadius: vars.radius.sm,
   background: 'none',
-  color: vars.color.accent,
+  color: vars.color.textMuted,
   font: 'inherit',
   fontSize: fontSize.sm,
-  fontWeight: 600,
   cursor: 'pointer',
-  ':hover': { backgroundColor: `rgba(${vars.color.accentRgb}, 0.12)` },
+  ':hover': { color: vars.color.textPrimary, backgroundColor: vars.color.bgHover },
   ...focusRing,
-  '@media': { '(pointer: coarse)': { minHeight: '44px', padding: '0 10px' } },
+  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
 });
 
-export const rows = style({
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-});
+// ---------- rows ----------
 
-globalStyle(`${rows} > li + li`, { borderTop: `1px solid ${vars.color.border}` });
+/** Plain rows reach 8px past the headings, so their content lines up and the hover has room. */
+export const rows = style({ margin: '0 -8px', padding: 0, listStyle: 'none' });
 
-export const row = style({
+const rowBase = {
   width: '100%',
   display: 'flex',
-  alignItems: 'center',
   gap: '12px',
-  minHeight: '60px',
-  padding: '10px 16px',
+  minWidth: 0,
+  padding: '8px',
   border: 'none',
+  borderRadius: vars.radius.md,
   background: 'none',
   color: vars.color.textPrimary,
   font: 'inherit',
   textAlign: 'start',
   cursor: 'pointer',
-  transition: 'background-color 150ms',
   ':hover': { backgroundColor: vars.color.bgHover },
   ':active': { backgroundColor: vars.color.bgActive },
   ...focusRing,
-});
+} as const;
+
+export const row = style({ ...rowBase, alignItems: 'center', minHeight: '56px' });
 
 export const rowText = style({
   flex: 1,
@@ -359,194 +133,158 @@ export const rowText = style({
 });
 
 export const rowTitle = style({
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: fontSize.sm,
-  fontWeight: 600,
+  ...oneLine,
+  minWidth: 0,
+  fontSize: fontSize.md,
+  fontWeight: 500,
   lineHeight: 1.3,
-  color: vars.color.textPrimary,
 });
 
+export const rowTitleUnread = style([rowTitle, { fontWeight: 700 }]);
+
 export const rowSub = style({
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: fontSize.xs,
+  ...oneLine,
+  fontSize: fontSize.sm,
   lineHeight: 1.35,
   color: vars.color.textMuted,
 });
 
-export const rowTag = style({
+export const time = style({
   flexShrink: 0,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
   fontSize: fontSize.xs,
+  fontVariantNumeric: 'tabular-nums',
   color: vars.color.textMuted,
 });
 
-export const inlineIcon = style({
-  marginInlineEnd: '6px',
-  verticalAlign: '-1px',
-  color: vars.color.success,
+export const voiceIcon = style({ marginInlineEnd: '6px', verticalAlign: '-2px' });
+
+// ---------- waiting for you ----------
+
+/** The one raised block on Home: these are the things that want an answer. */
+export const waiting = style({
+  padding: '12px 16px 8px',
+  borderRadius: vars.radius.lg,
+  border: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgPrimary,
 });
 
-// ---------- pending invites ----------
+export const waitingHeader = style([sectionHeader, { marginBottom: '4px' }]);
 
-/** The row button and its Accept/Decline buttons are siblings, so no button nests in another. */
+export const waitingRows = style([rows]);
+
 export const inviteRow = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '8px',
+  gap: '4px',
   minWidth: 0,
-  paddingBlock: '6px',
-  paddingInlineStart: '16px',
   paddingInlineEnd: '8px',
-});
-
-export const inviteMain = style({
-  flex: '1 1 auto',
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  minHeight: '48px',
-  padding: '4px 8px',
-  border: 'none',
-  borderRadius: vars.radius.sm,
-  background: 'none',
-  color: vars.color.textPrimary,
-  font: 'inherit',
-  textAlign: 'start',
-  cursor: 'pointer',
-  transition: 'background-color 150ms',
-  ':hover': { backgroundColor: vars.color.bgHover },
-  ':active': { backgroundColor: vars.color.bgActive },
-  ...focusRing,
+  '@container': {
+    // The buttons move under the name, in line with it, instead of squeezing it.
+    '(max-width: 480px)': { flexDirection: 'column', alignItems: 'stretch', paddingBottom: '8px' },
+  },
 });
 
 export const inviteActions = style({
   display: 'flex',
-  alignItems: 'center',
-  gap: '6px',
+  gap: '8px',
   flexShrink: 0,
+  '@container': {
+    '(max-width: 480px)': { paddingInlineStart: '60px' },
+  },
+});
+
+export const mentionRow = style({ ...rowBase, alignItems: 'flex-start' });
+
+export const mentionHead = style({ display: 'flex', alignItems: 'baseline', gap: '12px' });
+
+globalStyle(`${mentionHead} > ${rowTitle}`, { flex: 1 });
+
+export const mentionRoom = style({ fontWeight: 400, color: vars.color.textMuted });
+
+export const mentionBody = style({
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflow: 'hidden',
+  overflowWrap: 'anywhere',
+  fontSize: fontSize.sm,
+  lineHeight: lineHeight.sm,
 });
 
 // ---------- friends ----------
 
-/** The accepted-friends total next to the panel title; the rows below are only the first slice. */
-export const friendsCount = style({
-  marginInlineStart: '8px',
-  padding: '1px 7px',
-  borderRadius: vars.radius.pill,
-  backgroundColor: vars.color.bgTertiary,
-  color: vars.color.textMuted,
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  lineHeight: 1.4,
-  verticalAlign: 'middle',
+export const friends = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+  margin: '0 -8px',
+  padding: 0,
+  listStyle: 'none',
+  '@container': {
+    '(max-width: 520px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
+  },
 });
 
-/** Search box over the whole accepted list; shown only once the bounded slice hides someone. */
-export const friendsSearchWrap = style({
-  padding: '2px 16px 10px',
+/** Always a single row: a narrow pane shows fewer people, not more height. */
+export const friend = style({
+  minWidth: 0,
+  '@container': {
+    '(max-width: 520px)': { selectors: { '&:nth-child(n + 5)': { display: 'none' } } },
+  },
 });
 
-export const friendsSearch = style({
-  width: '100%',
-  minHeight: '40px',
-  padding: '8px 12px',
-  borderRadius: vars.radius.sm,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgInput,
-  color: vars.color.textPrimary,
-  font: 'inherit',
+export const friendTile = style({
+  ...rowBase,
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '8px 4px',
+});
+
+export const friendName = style({
+  ...oneLine,
+  maxWidth: '100%',
   fontSize: fontSize.sm,
-  outline: 'none',
-  transition: 'border-color 150ms',
-  '::placeholder': { color: vars.color.textMuted },
-  ':focus': { borderColor: vars.color.accent },
-  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
+  lineHeight: lineHeight.sm,
 });
 
-/** Loading, empty and no-match rows: plain text, apart from any list. */
-export const friendsStatus = style({
-  margin: 0,
-  padding: '14px 16px 16px',
-  fontSize: fontSize.sm,
-  lineHeight: 1.4,
-  color: vars.color.textMuted,
-});
-
-/** A friend's Matrix ID under their name: wraps whole on a narrow pane instead of ellipsising. */
-export const friendId = style([
-  rowSub,
-  { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' },
-]);
-
-/** One-click way to the full list (and to sent requests) in Inbox → Friends. */
-export const friendsFooter = style({
+export const noFriends = style({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
-  gap: '4px 8px',
-  padding: '6px 8px',
-  borderTop: `1px solid ${vars.color.border}`,
+  justifyContent: 'space-between',
+  gap: '12px',
+});
+
+export const noFriendsText = style({
+  flex: '1 1 260px',
+  margin: 0,
+  fontSize: fontSize.sm,
+  lineHeight: lineHeight.sm,
+  color: vars.color.textMuted,
 });
 
 // ---------- jump back in ----------
 
-export const roomGrid = style({
+export const recentGrid = style({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: '12px',
-  margin: 0,
+  columnGap: '16px',
+  margin: '0 -8px',
   padding: 0,
   listStyle: 'none',
   '@container': {
-    '(min-width: 480px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+    '(min-width: 600px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   },
 });
 
-export const roomCard = style({
-  flex: 1,
-  minWidth: 0,
+export const recentMeta = style({
+  flexShrink: 0,
   display: 'flex',
   alignItems: 'center',
-  gap: '12px',
-  minHeight: '64px',
-  padding: '10px 16px',
-  borderRadius: vars.radius.lg,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgPrimary,
-  color: vars.color.textPrimary,
-  font: 'inherit',
-  textAlign: 'start',
-  cursor: 'pointer',
-  transition: 'border-color 150ms, box-shadow 150ms, transform 150ms',
-  ':hover': {
-    borderColor: `rgba(${vars.color.accentRgb}, 0.55)`,
-    boxShadow: vars.shadow.lift,
-  },
-  ':active': { transform: 'translateY(1px)' },
-  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
+  gap: '8px',
 });
 
-const badgeBase = {
-  flexShrink: 0,
-  minWidth: '22px',
-  padding: '2px 8px',
-  borderRadius: vars.radius.pill,
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  lineHeight: 1.4,
-  textAlign: 'center',
-} as const;
-
-/** Something new to read, no mention */
 export const unreadDot = style({
-  flexShrink: 0,
   width: '8px',
   height: '8px',
   borderRadius: '50%',
@@ -554,52 +292,86 @@ export const unreadDot = style({
 });
 
 export const badgeMention = style({
-  ...badgeBase,
+  minWidth: '20px',
+  padding: '1px 6px',
+  borderRadius: vars.radius.pill,
+  fontSize: fontSize.xs,
+  fontWeight: 600,
+  lineHeight: 1.5,
+  textAlign: 'center',
   color: '#fff',
   backgroundColor: vars.color.danger,
 });
 
-// ---------- quick actions once there are rooms ----------
+// ---------- setup and first steps ----------
 
-export const chips = style({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))',
-  gap: '8px',
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
+export const actionItem = style({ position: 'relative' });
+
+export const actionRow = style([row, { paddingInlineEnd: '12px' }]);
+
+export const actionIcon = style({
+  flexShrink: 0,
+  display: 'flex',
+  justifyContent: 'center',
+  width: '40px',
+  color: vars.color.textMuted,
 });
 
-// Equal tiles: icon above its label, so three of them fit a phone in one row.
-export const chip = style({
+export const actionIconWarning = style([actionIcon, { color: vars.color.warning }]);
+
+export const actionDesc = style({
+  fontSize: fontSize.sm,
+  lineHeight: lineHeight.sm,
+  color: vars.color.textMuted,
+});
+
+export const chevron = style({ flexShrink: 0, color: vars.color.textMuted });
+
+export const dismiss = style({
+  position: 'absolute',
+  top: '50%',
+  insetInlineEnd: '36px',
+  transform: 'translateY(-50%)',
   display: 'flex',
-  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: '6px',
-  width: '100%',
-  height: '100%',
-  minHeight: '76px',
-  padding: '10px 8px',
-  borderRadius: vars.radius.lg,
+  width: '28px',
+  height: '28px',
+  padding: 0,
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'none',
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  ':hover': { backgroundColor: vars.color.bgActive, color: vars.color.textPrimary },
+  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '-2px' },
+});
+
+/** Room for the dismiss button beside the text it would otherwise cover. */
+globalStyle(`${actionItem}:has(${dismiss}) ${rowText}`, { paddingInlineEnd: '36px' });
+
+export const startBar = style({ display: 'flex', flexWrap: 'wrap', gap: '8px' });
+
+export const startButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '8px',
+  minHeight: '36px',
+  padding: '6px 12px',
   border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgPrimary,
+  borderRadius: vars.radius.md,
+  background: 'none',
   color: vars.color.textPrimary,
   font: 'inherit',
   fontSize: fontSize.sm,
-  fontWeight: 600,
-  lineHeight: 1.25,
-  textAlign: 'center',
+  textAlign: 'start',
   cursor: 'pointer',
-  transition: 'border-color 150ms, background-color 150ms',
-  ':hover': {
-    borderColor: `rgba(${vars.color.accentRgb}, 0.55)`,
-    backgroundColor: vars.color.bgHover,
-  },
-  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
+  ':hover': { backgroundColor: vars.color.bgHover },
+  ...focusRing,
+  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
 });
 
-globalStyle(`${chip} > svg`, { color: vars.color.accent, flexShrink: 0 });
+globalStyle(`${startButton} > svg`, { flexShrink: 0, color: vars.color.textMuted });
 
 // ---------- live now ----------
 
@@ -612,34 +384,22 @@ export const liveRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '12px',
-  minHeight: '60px',
-  padding: '10px 16px',
+  minHeight: '56px',
+  padding: '8px',
 });
 
-export const avatarStack = style({
-  display: 'flex',
-  alignItems: 'center',
-  marginTop: '4px',
-});
+export const avatarStack = style({ display: 'flex', flexShrink: 0 });
 
 export const stackItem = style({
   display: 'flex',
   borderRadius: '50%',
-  boxShadow: `0 0 0 2px ${vars.color.bgPrimary}`,
+  boxShadow: `0 0 0 2px ${vars.color.bgSecondary}`,
   selectors: { '& + &': { marginInlineStart: '-8px' } },
-});
-
-export const stackMore = style({
-  marginInlineStart: '6px',
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  color: vars.color.textMuted,
 });
 
 // ---------- keyboard tip ----------
 
 export const hint = style({
-  textAlign: 'center',
   fontSize: fontSize.sm,
   lineHeight: 1.6,
   color: vars.color.textMuted,

@@ -19,11 +19,26 @@ test('highlights take the first section bullets, stripped, capped at four', () =
     '- A fix, not a highlight',
   ].join('\n');
   assert.deepEqual(noteHighlights(markdown), [
-    'Fast rooms now',
-    'code and emphasis',
-    'Three',
-    'Four',
+    { title: null, text: 'Fast rooms now' },
+    { title: null, text: 'code and emphasis' },
+    { title: null, text: 'Three' },
+    { title: null, text: 'Four' },
   ]);
+});
+
+test('a bold lead becomes the title of its note', () => {
+  const [web, flatpak, code, android] = noteHighlights(
+    [
+      '- **Direct messages (web and desktop):** filter chats by `Unread`.',
+      '- **Flatpak**: checks for updates.',
+      '- **Links:** `fxtwitter.com` works.',
+      '- **Calls (Android):** louder.',
+    ].join('\n')
+  );
+  assert.deepEqual(web, { title: 'Direct messages', text: 'Filter chats by Unread.' });
+  assert.deepEqual(flatpak, { title: 'Flatpak', text: 'Checks for updates.' });
+  assert.deepEqual(code, { title: 'Links', text: 'fxtwitter.com works.' });
+  assert.deepEqual(android, { title: 'Calls (Android)', text: 'Louder.' });
 });
 
 test('a stored choice for this version is kept; a new version opens once', () => {

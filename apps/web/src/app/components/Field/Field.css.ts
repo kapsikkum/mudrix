@@ -10,6 +10,8 @@ export const field = style({
   minWidth: 0,
 });
 
+export const labelRow = style({ display: 'flex', alignItems: 'center' });
+
 export const label = style({
   display: 'block',
   fontSize: fontSize.sm,

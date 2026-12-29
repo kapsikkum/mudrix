@@ -18,6 +18,9 @@ export const heroInfo = style({
   minWidth: 0,
   flexDirection: 'column',
   alignItems: 'flex-start',
+  // As tall as the logo, so the name sits beside its middle when there are no buttons below it
+  justifyContent: 'center',
+  minHeight: '64px',
   gap: '12px',
 });
 
@@ -49,6 +52,7 @@ export const heroActions = style({
   alignItems: 'center',
   flexWrap: 'wrap',
   gap: '8px',
+  ':empty': { display: 'none' },
 });
 
 /** A row of link buttons under a section heading. */

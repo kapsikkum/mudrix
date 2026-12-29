@@ -77,14 +77,11 @@ export const title = style({
   whiteSpace: 'nowrap',
 });
 
-export const versionPill = style({
+export const version = style({
   flexShrink: 0,
-  padding: '2px 10px',
-  borderRadius: vars.radius.pill,
   fontSize: fontSize.xs,
-  fontWeight: 600,
-  color: vars.color.accent,
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.16)`,
+  fontWeight: 400,
+  color: vars.color.textMuted,
 });
 
 /** The one accent in the panel: a version not seen yet. */
@@ -96,55 +93,93 @@ export const unreadDot = style({
   backgroundColor: vars.color.accent,
 });
 
+const OPEN_MS = 240;
+const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
+const still = { 'html.reduce-motion &': { transition: 'none' } };
+
 export const chevron = style({
   flexShrink: 0,
   color: vars.color.textMuted,
+  transition: `transform ${OPEN_MS}ms ${EASE}`,
+  selectors: still,
 });
 
-/** Footer body scrolls inside itself; capped at half the column height, 50vh where that is indefinite. */
-export const footerBody = style({
+export const chevronUp = style([chevron, { transform: 'rotate(180deg)' }]);
+
+/**
+ * Slides open: a grid row goes from 0fr to the height of the notes, or to what the column has left.
+ * Closed it is also `visibility: hidden`, so nothing in it can be focused or read out.
+ */
+export const body = style({
+  display: 'grid',
+  gridTemplateRows: '0fr',
+  minHeight: 0,
+  opacity: 0,
+  visibility: 'hidden',
+  transition: `grid-template-rows ${OPEN_MS}ms ${EASE}, opacity ${OPEN_MS}ms ${EASE}, visibility 0s linear ${OPEN_MS}ms`,
+  selectors: still,
+});
+
+export const bodyOpen = style([
+  body,
+  {
+    gridTemplateRows: '1fr',
+    opacity: 1,
+    visibility: 'visible',
+    transition: `grid-template-rows ${OPEN_MS}ms ${EASE}, opacity ${OPEN_MS}ms ${EASE}, visibility 0s`,
+    selectors: still,
+  },
+]);
+
+export const clip = style({
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
-  maxHeight: '50vh',
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
-  padding: '0 12px 12px',
-  selectors: { '&[hidden]': { display: 'none' } },
+  overflow: 'hidden',
 });
 
-export const homeBody = style({
-  display: 'flex',
-  flexDirection: 'column',
-  padding: '0 16px 16px',
-  selectors: { '&[hidden]': { display: 'none' } },
-});
-
+/** Scrolls when the column is short. Not while it slides, or a scrollbar would flash by. */
 export const notes = style({
   display: 'flex',
   flexDirection: 'column',
-  gap: '8px',
+  gap: '12px',
+  minHeight: 0,
+  maxHeight: '50vh',
   margin: 0,
-  padding: '0 0 12px',
+  padding: '4px 12px 12px',
   listStyle: 'none',
+  overflowY: 'hidden',
+  overscrollBehavior: 'contain',
 });
+
+export const notesOpen = style([
+  notes,
+  {
+    overflowY: 'auto',
+    transition: `overflow-y 0s linear ${OPEN_MS}ms`,
+    transitionBehavior: 'allow-discrete',
+    selectors: still,
+  },
+]);
 
 export const note = style({
-  position: 'relative',
-  paddingInlineStart: '16px',
+  display: 'flex',
+  flexDirection: 'column',
+  flexShrink: 0,
+  gap: '2px',
   fontSize: fontSize.sm,
   lineHeight: 1.45,
-  color: vars.color.textSecondary,
-  '::before': {
-    content: '""',
-    position: 'absolute',
-    insetInlineStart: '2px',
-    top: '0.55em',
-    width: '6px',
-    height: '6px',
-    borderRadius: '50%',
-    backgroundColor: vars.color.textMuted,
-  },
 });
 
-export const readAll = style({ alignSelf: 'flex-start' });
+export const noteTitle = style({ fontWeight: 600, color: vars.color.textPrimary });
+
+/** The start of the note; "Read all" has the rest. */
+export const noteText = style({
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflow: 'hidden',
+  color: vars.color.textSecondary,
+});
+
+export const readAll = style({ alignSelf: 'flex-start', flexShrink: 0, margin: '0 12px 12px' });
