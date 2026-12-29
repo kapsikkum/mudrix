@@ -28,10 +28,8 @@ class FakeEl {
   }
 
   closest(selector: string): FakeEl | null {
-    for (let el: FakeEl | null = this; el; el = el.parent) {
-      if (selector === '[role="combobox"]' && el.role === 'combobox') return el;
-    }
-    return null;
+    if (selector === '[role="combobox"]' && this.role === 'combobox') return this;
+    return this.parent?.closest(selector) ?? null;
   }
 }
 

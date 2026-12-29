@@ -144,6 +144,8 @@ import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
 import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
+import { friendList, useFriendsState } from '@/app/features/inbox/useFriends';
+import { DM_FILTER_MODES, filterDms, isDmFilterActive, type DmFilterMode } from './dmFilter';
 
 const LIST_OVERSCAN = 5;
 
@@ -154,6 +156,14 @@ const HOME_ROOMS_CATEGORY = 'home-rooms';
 const HOME_LOW_PRIORITY_CATEGORY = 'home-lowpriority';
 /** The direct chats in no section, when they are listed in Home */
 const HOME_DMS_CATEGORY = 'home-dms';
+
+/** Chip labels for the DM filter, reusing the translations those lists already carry. */
+const DM_FILTER_LABEL_KEYS: Record<DmFilterMode, string> = {
+  all: 'explore.filterAll',
+  unread: 'whatsNew.unread',
+  friends: 'inbox.tabFriends',
+  favourites: 'nav.favourites',
+};
 
 type HomeListItem =
   | {
@@ -617,10 +627,55 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     () => splitArchived(homeRooms, (entry) => entry.room.isArchived),
     [homeRooms]
   );
-  const { active: activeDms, archived: archivedDms } = useMemo(
-    () => splitArchived(dms, (entry) => entry.room.isArchived),
-    [dms]
+  // DM filter (standalone view, and merged into Home where it narrows DMs only and leaves
+  // every room in place). Filtering before the archived split keeps that split — and the
+  // sort, virtualisation and keyboard list built from the rows — intact.
+  const [dmFilter, setDmFilter] = useState<DmFilterMode>('all');
+  const [dmQuery, setDmQuery] = useState('');
+  const showDmFilter = isDmView || (mergeHomeAndDms && !isSpaceView);
+  const { friends, loaded: friendsLoaded } = useFriendsState(
+    showDmFilter && dmFilter === 'friends' ? client : null
   );
+  const loadingDmFriends = dmFilter === 'friends' && !friendsLoaded;
+  const acceptedFriendIds = useMemo(
+    () => new Set(friendList(friends).map((friend) => friend.userId)),
+    [friends]
+  );
+  const dmFilterActive = isDmFilterActive(dmFilter, dmQuery);
+  const filteredDms = useMemo(
+    () =>
+      filterDms(dms, dmFilter, dmQuery, {
+        favouriteRoomIds: favouriteRooms,
+        acceptedFriendIds,
+      }),
+    [dms, dmFilter, dmQuery, favouriteRooms, acceptedFriendIds]
+  );
+  const { active: filteredActiveDms, archived: filteredArchivedDms } = useMemo(
+    () => splitArchived(filteredDms, (entry) => entry.room.isArchived),
+    [filteredDms]
+  );
+  const resetDmFilter = useCallback(() => {
+    setDmFilter('all');
+    setDmQuery('');
+  }, []);
+  // The filter is scoped to the account signed in when it was set: another account
+  // starts from the unfiltered list.
+  const dmFilterAccountId = client?.userId() ?? null;
+  const dmFilterAccountRef = useRef(dmFilterAccountId);
+  useEffect(() => {
+    if (dmFilterAccountRef.current === dmFilterAccountId) return;
+    dmFilterAccountRef.current = dmFilterAccountId;
+    resetDmFilter();
+  }, [dmFilterAccountId, resetDmFilter]);
+  // The bar belongs to the DM heading standalone; merged into Home it filters the DMs
+  // wherever Home has put them, so it sits above the list there.
+  const mergedDmFilterEmpty =
+    showDmFilter && !isDmView && dmFilterActive && dms.length > 0 && filteredDms.length === 0;
+  // A filtered merged Home shows a fragment: saving its order would write only the
+  // visible ids (favourite/home order, section anchors) and drop the hidden DMs from
+  // it, so drag-reordering stays off until the filter clears. Moving a single room
+  // between groups writes no order and stays available.
+  const dmFilterBlocksReorder = !isDmView && !isSpaceView && mergeHomeAndDms && dmFilterActive;
 
   // Modern keeps categories that are still empty, so channels can be put in them
   const rawHierarchyItems = useSpaceHierarchy(
@@ -694,7 +749,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       const anchors = visibleAnchorsRef.current;
       const index = anchors.indexOf(anchor);
       const move = (direction: -1 | 1) => {
-        if (!client) return;
+        if (!client || dmFilterBlocksReorder) return;
         const next = [...anchors];
         [next[index], next[index + direction]] = [next[index + direction], next[index]];
         client.setRoomSectionOrder(next).catch(sectionError);
@@ -703,18 +758,18 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         {
           label: t('room.sections.moveUp'),
           icon: <ArrowUpIcon size={14} />,
-          disabled: index <= 0,
+          disabled: dmFilterBlocksReorder || index <= 0,
           onClick: () => move(-1),
         },
         {
           label: t('room.sections.moveDown'),
           icon: <ArrowDownIcon size={14} />,
-          disabled: index === -1 || index >= anchors.length - 1,
+          disabled: dmFilterBlocksReorder || index === -1 || index >= anchors.length - 1,
           onClick: () => move(1),
         },
       ];
     },
-    [client, t, sectionError]
+    [client, t, sectionError, dmFilterBlocksReorder]
   );
 
   const openRoomsMenu = useCallback(
@@ -765,7 +820,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   );
 
   const renderSectionHeader = (item: SectionListItem) => (
-    <SortableHeaderRow id={`sec:${item.section.tag}`} draggable={!timeSorted}>
+    <SortableHeaderRow
+      id={`sec:${item.section.tag}`}
+      draggable={!timeSorted && !dmFilterBlocksReorder}
+    >
       <HomeCategoryHeader
         label={item.section.name}
         isClosed={isCollapsed(item.key)}
@@ -998,15 +1056,15 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     [homeRooms]
   );
   const dmRows = useMemo((): DmListRow[] => {
-    const rows: DmListRow[] = activeDms.map((entry) => ({ kind: 'dm', entry }));
-    if (archivedDms.length > 0) {
-      rows.push({ kind: 'archived', count: archivedDms.length });
+    const rows: DmListRow[] = filteredActiveDms.map((entry) => ({ kind: 'dm', entry }));
+    if (filteredArchivedDms.length > 0) {
+      rows.push({ kind: 'archived', count: filteredArchivedDms.length });
       if (archivedOpen) {
-        for (const entry of archivedDms) rows.push({ kind: 'dm', entry });
+        for (const entry of filteredArchivedDms) rows.push({ kind: 'dm', entry });
       }
     }
     return rows;
-  }, [activeDms, archivedDms, archivedOpen]);
+  }, [filteredActiveDms, filteredArchivedDms, archivedOpen]);
   const voiceRoomIds = isSpaceView ? spaceVoiceRoomIds : homeVoiceRoomIds;
 
   const listedRoomIds = useMemo(() => {
@@ -1019,8 +1077,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         .map((i) => i.item.roomId);
     }
     const ids = homeRooms.map((r) => r.roomId);
-    return mergeHomeAndDms ? [...ids, ...dms.map((d) => d.roomId)] : ids;
-  }, [isDmView, isSpaceView, spaceItemsBase, dmRows, homeRooms, mergeHomeAndDms, dms]);
+    return mergeHomeAndDms ? [...ids, ...filteredDms.map((d) => d.roomId)] : ids;
+  }, [isDmView, isSpaceView, spaceItemsBase, dmRows, homeRooms, mergeHomeAndDms, filteredDms]);
 
   const pendingCallRoomId = useAtomValue(pendingCallRoomIdAtom);
   const joiningRoomId = pendingCallRoomId ?? (callUi.phase !== 'idle' ? callUi.roomId : null);
@@ -1090,10 +1148,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         : rows;
 
     const active: HomeRow[] = mergeHomeAndDms
-      ? [...roomRows(homeMainRooms), ...dmRowsOf(activeDms)]
+      ? [...roomRows(homeMainRooms), ...dmRowsOf(filteredActiveDms)]
       : roomRows(homeMainRooms);
     const archived: HomeRow[] = mergeHomeAndDms
-      ? [...roomRows(archivedHomeRooms), ...dmRowsOf(archivedDms)]
+      ? [...roomRows(archivedHomeRooms), ...dmRowsOf(filteredArchivedDms)]
       : roomRows(archivedHomeRooms);
 
     const favRows = active.filter((row) => favSet.has(rowId(row)));
@@ -1168,10 +1226,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           ];
       for (const anchor of order) {
         if (anchor === PEOPLE_ANCHOR) {
-          pushSection(
-            HOME_DMS_CATEGORY,
-            grouped.rest.filter((row) => row.kind === 'dm')
-          );
+          const dmSectionRows = grouped.rest.filter((row) => row.kind === 'dm');
+          // A filtered-out DM section leaves no empty heading behind; unfiltered keeps it.
+          if (dmSectionRows.length > 0 || !dmFilterActive) {
+            pushSection(HOME_DMS_CATEGORY, dmSectionRows);
+          }
         } else if (anchor === ROOMS_ANCHOR) {
           pushSection(
             HOME_ROOMS_CATEGORY,
@@ -1216,8 +1275,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     timeSorted,
     t,
     mergeHomeAndDms,
-    activeDms,
-    archivedDms,
+    filteredActiveDms,
+    filteredArchivedDms,
+    dmFilterActive,
     sectionOrder,
     sortMode,
   ]);
@@ -1443,9 +1503,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           id: it.entry.roomId,
           kind: 'room',
           group,
-          // The direct chats in no section keep their activity order
+          // The direct chats in no section keep their activity order; a filtered
+          // fragment (see dmFilterBlocksReorder) is not reorderable either.
           section:
-            closed || headerKey === HOME_LOW_PRIORITY_CATEGORY || headerKey === HOME_DMS_CATEGORY
+            dmFilterBlocksReorder ||
+            closed ||
+            headerKey === HOME_LOW_PRIORITY_CATEGORY ||
+            headerKey === HOME_DMS_CATEGORY
               ? null
               : headerKey === HOME_FAVOURITES_CATEGORY
                 ? 'fav'
@@ -1457,7 +1521,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       }
       return rows;
     },
-    [closedCategories]
+    [closedCategories, dmFilterBlocksReorder]
   );
 
   const [pendingOrder, setPendingOrder] = useState<{ section: string; ids: string[] } | null>(null);
@@ -1530,6 +1594,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const handleReorder = useCallback(
     (section: string, orderedIds: string[], movedId: string) => {
       if (!client) return;
+      // Defence in depth for dmFilterBlocksReorder: a fragment's ids must never be
+      // saved as a whole section's order (space sections are not DM-filtered).
+      if (dmFilterBlocksReorder && (section === 'fav' || section === 'home')) return;
       setPendingOrder({ section, ids: orderedIds });
       let save: Promise<void>;
       if (section === 'fav') {
@@ -1546,7 +1613,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
       });
     },
-    [client, spaceGraph, toast, t]
+    [client, spaceGraph, toast, t, dmFilterBlocksReorder]
   );
 
   const handleMoveRoom = useCallback(
@@ -1673,9 +1740,12 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
   const handleReorderSections = useCallback(
     (anchors: string[]) => {
+      // A filtered fragment may be missing the PEOPLE anchor; writing it would drop
+      // the DM section's place in the saved order.
+      if (dmFilterBlocksReorder) return;
       if (client) client.setRoomSectionOrder(anchors).catch(sectionError);
     },
-    [client, sectionError]
+    [client, sectionError, dmFilterBlocksReorder]
   );
 
   const renderDropBlock = (virtualizer: {
@@ -2374,6 +2444,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                       id={`hdr:${item.itemKey}`}
                       draggable={
                         !timeSorted &&
+                        !dmFilterBlocksReorder &&
                         (item.itemKey === HOME_ROOMS_CATEGORY || item.itemKey === HOME_DMS_CATEGORY)
                       }
                     >
@@ -2447,7 +2518,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (dmRows.length === 0) {
       return (
         <div ref={roomListRef} className={css.roomList}>
-          <div className={css.emptyList}>{t('nav.noDms')}</div>
+          <div className={css.emptyList}>
+            {loadingDmFriends
+              ? t('common.loading')
+              : dmFilterActive && dms.length > 0
+                ? t('nav.noMatches')
+                : t('nav.noDms')}
+          </div>
         </div>
       );
     }
@@ -2563,6 +2640,43 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           <HouseIcon size={18} weight={currentRoomId === null ? 'fill' : 'regular'} />
           <span className={css.homeLinkLabel}>{t('nav.home')}</span>
         </button>
+      )}
+
+      {showDmFilter && (
+        <div className={css.dmFilterBar}>
+          {!isDmView && <span className={css.dmFilterEmpty}>{t('room.dm.directMessages')}</span>}
+          <div className={css.dmFilterChips} role="group" aria-label={t('room.dm.directMessages')}>
+            {DM_FILTER_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={mode === dmFilter ? css.dmFilterChipActive : css.dmFilterChip}
+                aria-pressed={mode === dmFilter}
+                onClick={() => setDmFilter(mode)}
+              >
+                {t(DM_FILTER_LABEL_KEYS[mode])}
+              </button>
+            ))}
+            {dmFilterActive && (
+              <button type="button" className={css.dmFilterClear} onClick={resetDmFilter}>
+                {t('common.clear')}
+              </button>
+            )}
+          </div>
+          <input
+            type="search"
+            className={css.dmFilterSearch}
+            value={dmQuery}
+            onChange={(e) => setDmQuery(e.target.value)}
+            placeholder={t('room.settings.members.searchMembersPlaceholder')}
+            aria-label={t('room.members.searchHint')}
+          />
+          {mergedDmFilterEmpty && (
+            <p className={css.dmFilterEmpty}>
+              {loadingDmFriends ? t('common.loading') : t('nav.noMatches')}
+            </p>
+          )}
+        </div>
       )}
 
       {isDmView ? renderDmList() : isSpaceView ? renderSpaceList() : renderHomeList()}

@@ -330,6 +330,90 @@ export const subspaceAddButton = style({
   },
 });
 
+/** DM filter bar under the heading: chips wrap onto as many lines as a narrow drawer needs. */
+export const dmFilterBar = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+  padding: '8px 12px 4px',
+  flexShrink: 0,
+});
+
+export const dmFilterChips = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '6px',
+});
+
+const dmFilterChipBase = style({
+  padding: '3px 10px',
+  borderRadius: vars.radius.pill,
+  border: `1px solid ${vars.color.border}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  font: 'inherit',
+  fontSize: fontSize.rem80,
+  cursor: 'pointer',
+  transition: `background-color ${fast}, color ${fast}, border-color ${fast}`,
+  selectors: {
+    '&:hover': { color: vars.color.textPrimary },
+    '&:focus-visible': {
+      outline: `2px solid ${vars.color.accent}`,
+      outlineOffset: '1px',
+    },
+  },
+  '@media': { '(pointer: coarse)': { minHeight: '36px', padding: '6px 12px' } },
+});
+
+export const dmFilterChip = style([dmFilterChipBase]);
+
+/** The active DM filter: accent tint and border, so the choice reads at a glance. */
+export const dmFilterChipActive = style([
+  dmFilterChipBase,
+  {
+    borderColor: vars.color.accent,
+    color: vars.color.textPrimary,
+    backgroundColor: `rgba(${vars.color.accentRgb}, 0.14)`,
+  },
+]);
+
+export const dmFilterClear = style([
+  dmFilterChipBase,
+  { color: vars.color.accent, borderColor: 'transparent' },
+]);
+
+export const dmFilterSearch = style({
+  width: '100%',
+  minHeight: '36px',
+  padding: '6px 10px',
+  borderRadius: vars.radius.sm,
+  border: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgInput,
+  color: vars.color.textPrimary,
+  font: 'inherit',
+  fontSize: fontSize.rem92,
+  outline: 'none',
+  boxSizing: 'border-box',
+  transition: 'border-color 150ms',
+  '::placeholder': { color: vars.color.textMuted },
+  selectors: {
+    '&:focus-visible': {
+      borderColor: vars.color.accent,
+      outline: `2px solid ${vars.color.accent}`,
+      outlineOffset: '-1px',
+    },
+  },
+  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
+});
+
+/** Merged Home with no matching DMs: the rooms stay, this says the DM filter matched none. */
+export const dmFilterEmpty = style({
+  margin: 0,
+  color: vars.color.textMuted,
+  fontSize: fontSize.rem85,
+});
+
 export const bottomDock = style({
   position: 'relative',
   zIndex: zIndex.raised,
