@@ -3,6 +3,7 @@
 
 use crate::{settings, shell, MAIN_WINDOW};
 use serde::Deserialize;
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::image::Image;
@@ -180,25 +181,57 @@ pub fn sync_mute(app: &AppHandle, muted: bool) {
     }
 }
 
-/// The tray icon for these counts: mention/unread variants win, then the themed icon, then plain
-fn set_tray_icon(app: &AppHandle, total: u32, highlight: u32) {
-    let mention = highlight > 0;
-    let unread = total > 0 || mention;
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let themed = THEMED_ICON.lock().ok().and_then(|t| t.clone());
-        let bytes: &[u8] = if mention {
-            ICON_MENTION
-        } else if unread {
-            ICON_UNREAD
-        } else if let Some(t) = themed.as_deref() {
-            t
-        } else {
-            ICON_NORMAL
-        };
-        let unchanged = matches!(SHOWN_ICON.lock(), Ok(last) if last.as_deref() == Some(bytes));
-        if unchanged {
+/// Runs a redraw, and once more when another one is asked for while it runs
+#[derive(Default)]
+struct Redraw {
+    running: Cell<bool>,
+    again: Cell<bool>,
+}
+
+impl Redraw {
+    fn run(&self, draw: impl Fn()) {
+        if self.running.replace(true) {
+            self.again.set(true);
             return;
         }
+        loop {
+            self.again.set(false);
+            draw();
+            if !self.again.get() {
+                break;
+            }
+        }
+        self.running.set(false);
+    }
+}
+
+thread_local! {
+    static REDRAW: Redraw = Redraw::default();
+}
+
+/// Brings the tray's icon and tooltip in line with the state above. `tray-icon` panics when it is changed while a
+/// change is still running, which happened during a page reload, so every change goes through [`Redraw`].
+fn refresh(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || REDRAW.with(|redraw| redraw.run(|| draw(&handle))));
+}
+
+/// Mention and unread icons win, then the themed icon, then the plain one
+fn draw(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let (total, highlight) = UNREAD.lock().map(|state| *state).unwrap_or((0, 0));
+    let themed = THEMED_ICON.lock().ok().and_then(|t| t.clone());
+    let bytes: &[u8] = if highlight > 0 {
+        ICON_MENTION
+    } else if total > 0 {
+        ICON_UNREAD
+    } else {
+        themed.as_deref().unwrap_or(ICON_NORMAL)
+    };
+    let unchanged = matches!(SHOWN_ICON.lock(), Ok(last) if last.as_deref() == Some(bytes));
+    if !unchanged {
         if let Ok(icon) = Image::from_bytes(bytes) {
             if tray.set_icon(Some(icon)).is_ok() {
                 if let Ok(mut shown) = SHOWN_ICON.lock() {
@@ -207,6 +240,11 @@ fn set_tray_icon(app: &AppHandle, total: u32, highlight: u32) {
             }
         }
     }
+    let _ = tray.set_tooltip(Some(labels().tooltip(
+        &crate::dev::name(app),
+        total,
+        highlight,
+    )));
 }
 
 /// Update every unread indicator. `total` is the unread message count, `highlight` the
@@ -219,11 +257,7 @@ pub fn set_unread(app: &AppHandle, total: u32, highlight: u32) {
     let unread = total > 0 || mention;
     let shown = if total > 0 { total } else { highlight };
 
-    set_tray_icon(app, total, highlight);
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let name = crate::dev::name(app);
-        let _ = tray.set_tooltip(Some(labels().tooltip(&name, total, highlight)));
-    }
+    refresh(app);
 
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
@@ -261,8 +295,7 @@ pub fn set_themed_icon(app: &AppHandle, png: Option<Vec<u8>>) {
         *themed = png.filter(|_| image.is_some());
     }
     // Re-derive from the last unread counts: an unread/mention icon must survive an icon change
-    let (total, highlight) = UNREAD.lock().map(|state| *state).unwrap_or((0, 0));
-    set_tray_icon(app, total, highlight);
+    refresh(app);
 }
 
 #[tauri::command]
@@ -279,18 +312,34 @@ pub fn set_tray_labels(app: AppHandle, labels: TrayLabels) {
         let _ = menu.mute.set_text(&labels.mute);
         let _ = menu.quit.set_text(labels.quit.replace("{name}", &name));
     }
-    let (total, highlight) = UNREAD.lock().map(|state| *state).unwrap_or((0, 0));
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_tooltip(Some(labels.tooltip(&name, total, highlight)));
-    }
     if let Ok(mut current) = LABELS.lock() {
         *current = Some(labels);
     }
+    refresh(&app);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::TrayLabels;
+    use super::{Redraw, TrayLabels};
+    use std::cell::Cell;
+
+    #[test]
+    fn a_redraw_asked_for_during_a_redraw_runs_after_it() {
+        let redraw = Redraw::default();
+        let (depth, rounds) = (Cell::new(0), Cell::new(0));
+        redraw.run(|| {
+            depth.set(depth.get() + 1);
+            assert_eq!(depth.get(), 1);
+            rounds.set(rounds.get() + 1);
+            if rounds.get() == 1 {
+                redraw.run(|| panic!("ran inside the first one"));
+            }
+            depth.set(depth.get() - 1);
+        });
+        assert_eq!(rounds.get(), 2);
+        redraw.run(|| rounds.set(rounds.get() + 1));
+        assert_eq!(rounds.get(), 3);
+    }
 
     #[test]
     fn the_tooltip_names_only_what_is_there() {
