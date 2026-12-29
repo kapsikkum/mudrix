@@ -1,5 +1,5 @@
 // Turns docs/help/*.md into the help pages at <site>/help/. Usage: node tools/help/build.mjs <out folder>
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ const PAGES = [
   { source: 'index', file: 'index.html', nav: 'Help' },
   { source: 'discord', file: 'discord.html', nav: 'From Discord' },
   { source: 'matrix', file: 'matrix.html', nav: 'From other Matrix apps' },
+  { source: 'cosmetics', file: 'cosmetics.html', nav: 'Cosmetics' },
   { source: 'privacy', file: 'privacy.html', nav: 'Privacy policy' },
 ];
 
@@ -37,7 +38,8 @@ export function renderPage(markdown) {
       },
       link({ href, tokens }) {
         const target = PAGES.reduce((url, p) => url.replace(`${p.source}.md`, p.file), href);
-        return `<a href="${escape(target)}">${this.parser.parseInline(tokens)}</a>`;
+        const download = target.startsWith('templates/') ? ' download' : '';
+        return `<a href="${escape(target)}"${download}>${this.parser.parseInline(tokens)}</a>`;
       },
       table(token) {
         const cell = (tag) => (c) => `<${tag}>${this.parser.parseInline(c.tokens)}</${tag}>`;
@@ -94,6 +96,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const file of ['help.css', 'help.js']) {
     copyFileSync(path.join(root, 'tools/help', file), path.join(out, file));
   }
+  cpSync(path.join(root, 'docs/help/templates'), path.join(out, 'templates'), { recursive: true });
   copyFileSync(
     path.join(root, 'apps/web/public/assets/images/logo.svg'),
     path.join(out, 'logo.svg')

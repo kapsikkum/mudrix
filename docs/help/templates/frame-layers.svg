@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 704 398" width="704" height="398" role="img" aria-labelledby="title desc">
+  <title id="title">A three-piece garden frame on short and tall cards</title>
+  <desc id="desc">The same top and bottom artwork on two cards of different heights. Only the side rails get longer. Dashed lines mark the card edges.</desc>
+  <defs>
+    <g id="flower">
+      <path d="M0 0Q-4 -15 -14 -13Q-16 -3 0 0M0 0Q3 -13 13 -11Q12 -2 0 0" fill="#81cea1"/>
+      <g transform="translate(0 -15)" fill="currentColor">
+        <circle cy="-7" r="5"/><circle cx="7" cy="-2" r="5"/><circle cx="4" cy="6" r="5"/>
+        <circle cx="-4" cy="6" r="5"/><circle cx="-7" cy="-2" r="5"/><circle fill="#f5b74d" r="5"/>
+      </g>
+    </g>
+    <g id="top">
+      <path d="M-5 15Q-6 -12 20 -7Q92 -40 164 -7Q190 -12 189 15" stroke="#80d1ad" stroke-width="5" fill="none"/>
+      <use href="#flower" x="16" y="-2" color="#ffbec3"/>
+      <use href="#flower" x="53" y="-11" color="#fff8cb"/>
+      <use href="#flower" x="92" y="-16" color="#ffbec3"/>
+      <use href="#flower" x="131" y="-11" color="#fff8cb"/>
+      <use href="#flower" x="168" y="-2" color="#ffbec3"/>
+      <path d="M-14 0H198" stroke="#a7d8ff" stroke-dasharray="4 4"/>
+      <rect x="0" y="1" width="184" height="52" rx="8" fill="#45597a"/>
+      <circle cx="39" cy="54" r="23" fill="#99afcc" stroke="#27344a" stroke-width="4"/>
+      <path d="M18 94H105M18 110H72" stroke="#99afcc" stroke-width="7" stroke-linecap="round"/>
+    </g>
+    <g id="bottom">
+      <path d="M-5 -17Q-5 7 12 7Q56 32 92 8Q128 32 172 7Q189 7 189 -17" fill="none" stroke="#80d1ad" stroke-width="5"/>
+      <path d="M-14 0H198" stroke="#a7d8ff" stroke-dasharray="4 4"/>
+      <circle cx="52" cy="19" r="5" fill="#ffbec3"/><circle cx="92" cy="9" r="6" fill="#fff8cb"/>
+      <circle cx="132" cy="19" r="5" fill="#ffbec3"/>
+    </g>
+  </defs>
+  <rect width="704" height="398" rx="14" fill="#171e2c"/>
+  <g fill="#27344a" stroke="#63ad90" stroke-width="5">
+    <rect x="36" y="65" width="194" height="182" rx="8"/>
+    <rect x="282" y="65" width="194" height="258" rx="8"/>
+  </g>
+  <use href="#top" x="41" y="65"/><use href="#top" x="287" y="65"/>
+  <use href="#bottom" x="41" y="247"/><use href="#bottom" x="287" y="323"/>
+  <path d="M305 209H452M305 231H425M305 253H438M305 275H372" fill="none" stroke="#5e7698" stroke-width="6" stroke-linecap="round"/>
+  <g fill="none" stroke="#a6b9d5" stroke-width="1.5">
+    <path d="M455 35H504V52H516M478 192H516M439 342H504V324H516"/>
+    <path d="M254 252V319M249 258L254 252L259 258M249 313L254 319L259 313"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="16" fill="#f8faff">
+    <g font-weight="bold"><text x="526" y="56">Top</text><text x="526" y="197">Centre</text><text x="526" y="329">Bottom</text></g>
+    <g fill="#c8d8f0"><text x="526" y="79">Keeps its shape</text><text x="526" y="220">Stretches vertically</text><text x="526" y="352">Keeps its shape</text></g>
+    <g text-anchor="middle"><text x="133" y="307">Short card</text><text x="379" y="378">Tall card</text></g>
+  </g>
+</svg>

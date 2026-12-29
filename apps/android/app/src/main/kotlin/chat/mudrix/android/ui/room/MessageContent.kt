@@ -1,5 +1,9 @@
 package chat.mudrix.android.ui.room
 
+import android.graphics.Matrix
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import chat.mudrix.android.ui.DialogSystemBars
 import chat.mudrix.android.ui.touchTarget
 import chat.mudrix.android.ui.rememberReducedMotion
@@ -114,6 +118,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -342,12 +347,57 @@ internal suspend fun saveFile(context: Context, file: File, mimetype: String?) {
     if (type.startsWith("image/")) saveToPhotos(context, file, type) else saveToDownloads(context, file, mimetype)
 }
 
+/** An [ImageView] that scales and places its picture the way Compose's `Image` does */
+private class ScaledImageView(context: Context) : ImageView(context) {
+    init {
+        scaleType = ScaleType.MATRIX
+    }
+
+    private var contentScale: ContentScale = ContentScale.Fit
+    private var alignment: Alignment = Alignment.Center
+    private var direction = LayoutDirection.Ltr
+
+    fun place(contentScale: ContentScale, alignment: Alignment, direction: LayoutDirection) {
+        this.contentScale = contentScale
+        this.alignment = alignment
+        this.direction = direction
+        place()
+    }
+
+    override fun setFrame(l: Int, t: Int, r: Int, b: Int): Boolean = super.setFrame(l, t, r, b).also { place() }
+
+    private fun place() {
+        val picture = drawable ?: return
+        if (width == 0 || height == 0 || picture.intrinsicWidth <= 0 || picture.intrinsicHeight <= 0) return
+        val factor = contentScale.computeScaleFactor(
+            Size(picture.intrinsicWidth.toFloat(), picture.intrinsicHeight.toFloat()),
+            Size(width.toFloat(), height.toFloat()),
+        )
+        val scaled = IntSize(
+            (picture.intrinsicWidth * factor.scaleX).roundToInt(),
+            (picture.intrinsicHeight * factor.scaleY).roundToInt(),
+        )
+        val offset = alignment.align(scaled, IntSize(width, height), direction)
+        imageMatrix = Matrix().apply {
+            setScale(factor.scaleX, factor.scaleY)
+            postTranslate(offset.x.toFloat(), offset.y.toFloat())
+        }
+    }
+}
+
 /** Shows a playing GIF/WebP drawable */
 @Composable
-internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifier = Modifier) {
+internal fun AnimatedDrawable(
+    drawable: Drawable,
+    fit: Boolean,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
+) {
+    val direction = LocalLayoutDirection.current
     AndroidView(
         factory = { context ->
-            ImageView(context).apply {
+            ScaledImageView(context).apply {
                 // A view that scrolls back into the list starts its animation again
                 addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(view: View) {
@@ -358,13 +408,14 @@ internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifi
                 })
             }
         },
-        modifier = modifier,
+        // A view may draw past its edges, and a picture that fills its box is larger than it
+        modifier = modifier.clipToBounds(),
         update = { view ->
-            view.scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
             if (view.drawable !== drawable) {
                 view.setImageDrawable(drawable)
                 (drawable as? Animatable)?.start()
             }
+            view.place(contentScale, alignment, direction)
         },
     )
 }

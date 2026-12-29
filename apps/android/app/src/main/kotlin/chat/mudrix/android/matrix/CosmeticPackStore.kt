@@ -115,7 +115,7 @@ object CosmeticPackStore {
     }
 
     /** What a new upload got: the `mxc://` URL for the profile field, its shortcode in the pack and the name it shows */
-    class Uploaded(val url: String, val shortcode: String, val body: String)
+    class Uploaded(val url: String, val shortcode: String, val body: String, val content: JsonObject)
 
     /**
      * Uploads a file as a custom cosmetic of [kind]: the original bytes go to the media repo, and the personal pack
@@ -128,27 +128,28 @@ object CosmeticPackStore {
         bytes: ByteArray,
         mimetype: String,
         fileName: String,
+        numbered: Boolean = false,
     ): Uploaded {
         val client = session.client ?: error("not signed in")
         val url = client.uploadMedia(bytes, mimetype)
         var shortcode = ""
-        updatePersonal(session) { existing ->
-            CosmeticUploads.withUpload(existing, kind, url, mimetype, bytes.size.toLong(), fileName)
-                .also { shortcode = it.shortcode }
-                .content
+        var body = ""
+        val content = updatePersonal(session) { existing ->
+            val added = CosmeticUploads.withUpload(existing, kind, url, mimetype, bytes.size.toLong(), fileName, numbered)
+            shortcode = added.shortcode
+            body = added.body
+            added.content
         }
-        return Uploaded(url, shortcode, CosmeticUploads.bodyOf(fileName, kind.name))
+        return Uploaded(url, shortcode, body, content)
     }
 
-    /** Changes the name an upload is shown under */
-    suspend fun renamePersonal(session: MatrixSession, shortcode: String, body: String) {
+    /** Changes the name an upload is shown under; returns the pack as it is now */
+    suspend fun renamePersonal(session: MatrixSession, shortcode: String, body: String): JsonObject =
         updatePersonal(session) { CosmeticUploads.renamed(it, shortcode, body) }
-    }
 
-    /** Removes one upload from the personal pack */
-    suspend fun deletePersonal(session: MatrixSession, shortcode: String) {
+    /** Removes one upload from the personal pack; returns the pack as it is now */
+    suspend fun deletePersonal(session: MatrixSession, shortcode: String): JsonObject =
         updatePersonal(session) { CosmeticUploads.without(it, shortcode) }
-    }
 
     /**
      * Reads the personal pack from the server, changes it and writes it back. One change runs at a time, and a read
@@ -176,7 +177,7 @@ object CosmeticPackStore {
 
     /** The account's own uploaded cosmetics, of every kind; a failed read throws instead of looking like none */
     suspend fun uploads(session: MatrixSession): List<CosmeticPacks.Item> =
-        CosmeticPacks.parsePack(null, "personal", listOf(readPersonal(session)))?.items.orEmpty()
+        CosmeticUploads.itemsOf(readPersonal(session))
 
     /** The one-shot image a pack effect opens with, looked up among the packs this account can see */
     suspend fun effectIntro(session: MatrixSession, mxc: String): String? {

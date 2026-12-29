@@ -99,6 +99,13 @@ export const ytCard = style({
   backgroundColor: vars.color.bgSecondary,
 });
 
+// YouTube's volume slider needs a player 600px wide; in a smaller one the seek bar covers it
+export const ytCardPlaying = style({
+  width: '632px',
+  maxWidth: '100%',
+  boxSizing: 'border-box',
+});
+
 export const ytPromptCard = style({
   maxWidth: '360px',
   gap: '8px',
@@ -156,12 +163,23 @@ export const ytThumb = style({
   objectFit: 'cover',
 });
 
-export const ytFrame = style({
+export const ytFrameHost = style({
   position: 'absolute',
   inset: 0,
+});
+globalStyle(`${ytFrameHost} iframe`, {
   width: '100%',
   height: '100%',
   border: 'none',
+});
+
+export const ytNotLoaded = style({
+  position: 'absolute',
+  insetInline: '12px',
+  bottom: '12px',
+  textAlign: 'center',
+  fontSize: '12px',
+  color: vars.color.textMuted,
 });
 
 export const ytPlay = style({

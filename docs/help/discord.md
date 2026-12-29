@@ -49,22 +49,22 @@ The [privacy policy](privacy.md) lists who sees what.
 
 ## How they compare
 
-| Feature                                             | Discord                  | Mudrix                                      |
-| --------------------------------------------------- | ------------------------ | ------------------------------------------- |
-| Text, replies, reactions, threads, polls, pins      | Yes                      | Yes                                         |
-| Voice messages, GIFs, stickers, custom emoji        | Yes, some need Nitro     | Yes                                         |
-| Voice and video calls, voice rooms                  | Yes                      | Yes, if your server offers calls            |
-| Screen sharing                                      | Best quality needs Nitro | Up to 60 fps at the screen's own resolution |
-| Soundboard, noise suppression, push to talk         | Yes                      | Yes                                         |
-| Watching videos together                            | Yes                      | Yes, YouTube with a shared queue            |
-| Showing your game and music                         | Yes                      | Yes, on Windows and Linux                   |
-| Avatar decorations, profile effects, nameplates     | Bought in the shop       | Free, from packs anyone can make            |
-| Private text messages                               | Not end-to-end encrypted | End-to-end encrypted                        |
-| Several accounts at once                            | Switch between them      | Switch between them                         |
-| Saved messages and reminders, sending later         | Partly                   | Yes                                         |
-| Personas: another name and picture for each message | Only with a bot          | Built in                                    |
-| Your own server                                     | No                       | Yes                                         |
-| Other apps for the same account                     | Not allowed              | Any Matrix app                              |
+| Feature                                             | Discord                  | Mudrix                                          |
+| --------------------------------------------------- | ------------------------ | ----------------------------------------------- |
+| Text, replies, reactions, threads, polls, pins      | Yes                      | Yes                                             |
+| Voice messages, GIFs, stickers, custom emoji        | Yes, some need Nitro     | Yes                                             |
+| Voice and video calls, voice rooms                  | Yes                      | Yes, if your server offers calls                |
+| Screen sharing                                      | Best quality needs Nitro | Up to 60 fps at the screen's own resolution     |
+| Soundboard, noise suppression, push to talk         | Yes                      | Yes                                             |
+| Watching videos together                            | Yes                      | Yes, YouTube with a shared queue                |
+| Showing your game and music                         | Yes                      | Yes, on Windows and Linux                       |
+| Avatar decorations, profile effects, nameplates     | Bought in the shop       | Free, and you can [make your own](cosmetics.md) |
+| Private text messages                               | Not end-to-end encrypted | End-to-end encrypted                            |
+| Several accounts at once                            | Switch between them      | Switch between them                             |
+| Saved messages and reminders, sending later         | Partly                   | Yes                                             |
+| Personas: another name and picture for each message | Only with a bot          | Built in                                        |
+| Your own server                                     | No                       | Yes                                             |
+| Other apps for the same account                     | Not allowed              | Any Matrix app                                  |
 
 ## What you may miss
 

@@ -1,16 +1,14 @@
 import MudrixCore
 import SwiftUI
 
-/// The top of a profile sheet: the person's banner flush under the drag handle (the sheet rounds its top corners), the
-/// `menu` button inside it, and their picture overlapping its lower edge. The area below it is the plain sheet surface.
+/// The top of a profile card: the person's banner flush under the drag handle (the sheet rounds its top corners), the
+/// `menu` button inside it, and their picture overlapping its lower edge. The area below it is the plain card surface.
 struct ProfileBannerHeader<MenuButton: View>: View {
     let userId: String
     let name: String
     let avatarUrl: String?
     let accent: String?
     let decoration: CosmeticValue?
-    let profileFrame: CosmeticValue?
-    let effect: CosmeticValue?
     @ViewBuilder let menu: () -> MenuButton
 
     @EnvironmentObject private var session: MatrixSession
@@ -24,7 +22,7 @@ struct ProfileBannerHeader<MenuButton: View>: View {
                 banner
                 Color.clear.frame(height: WZ.SizeAvatar.xl / 2)
             }
-            AccentAvatar(userId: userId, name: name, url: avatarUrl, accent: accent, decoration: decoration, frame: profileFrame)
+            AccentAvatar(userId: userId, name: name, url: avatarUrl, accent: accent, decoration: decoration)
                 .padding(.leading, WZ.Space.space6)
         }
         .task(id: userId) { await load() }
@@ -42,7 +40,6 @@ struct ProfileBannerHeader<MenuButton: View>: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay { CosmeticEffect(value: effect) }
             .clipped()
             .overlay(alignment: .topTrailing) {
                 // Inside the banner, clear of the sheet's rounded top corner

@@ -209,7 +209,7 @@ struct SpaceRolesView: View {
             }
         }
         if failed > 0 {
-            error = L10n.format("room.settings.roles.deletePartial", failed, holders.count, first ?? "")
+            error = L10n.format("room.settings.roles.deletePartial", "\(failed)", "\(holders.count)", first ?? "")
         }
     }
 }

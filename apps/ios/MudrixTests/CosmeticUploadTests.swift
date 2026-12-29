@@ -89,6 +89,9 @@ final class CosmeticUploadTests: XCTestCase {
     }
 
     func testAFileNameWithNothingUsableFallsBackToTheKind() {
+        let numbered = try! CosmeticUpload.adding(to: ["images": ["a": ["body": "Frame"], "b": ["body": "Frame 2"]]], kind: .profileFrame,
+                                                  fileName: "Frame", numbered: true, url: "mxc://s/a", mimetype: "image/png")
+        XCTAssertEqual(numbered.name, "Frame 3")
         let added = try! CosmeticUpload.adding(to: nil, kind: .profileFrame, fileName: "???.png", url: "mxc://s/a",
                                                mimetype: "image/png")
         XCTAssertEqual(added.shortcode, "frame")

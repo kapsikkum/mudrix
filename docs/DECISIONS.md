@@ -167,9 +167,13 @@ Things that stay undone on purpose, with the reason a user would be given:
 
 - **Cosmetic packs have a switch.** Settings > Cosmetics keeps `showCosmeticPacks` (default on) so people who do not
   want pack art can turn it off; the old app had no switch. The choice syncs.
-- **Built-in decorations moved to Account > Profile cosmetics.** The built-in decorations, nameplates, frames and
-  effects live in Account > Profile cosmetics (`ProfileStyle` inside `ExtendedProfile`), not in a separate dialog, so
-  there is one place to edit the profile.
+- **Settings > Cosmetics is the one place to change cosmetics.** Uploads, packs from rooms and spaces, and built-ins
+  are listed together by kind. Pressing one wears it at once, pressing it again takes it off, and there is no Save
+  button. A single upload is worn right away; several are not. Packs that aren't added yet are listed last and can be
+  worn without adding them, since a worn item carries everything others need to draw it. The preview is the real
+  profile card (`ProfilePopoverCard`, shared with the popup) and a member list row, floating beside the settings window
+  when there is room. The kinds are tabs that wrap; they never scroll sideways. Account > Profile cosmetics
+  keeps the status, accent colour and badges, and links to the page.
 - **Account > Status is its own page**, using the core-backed status and expiry, instead of only the profile modal.
 - **Voice & Video is a page**, not a section inside Voice & Audio: device/processing toggles and the per-event sounds
   stay together, while sound packs and the soundboard keep their Mudrix page. Superseded: the two pages are one

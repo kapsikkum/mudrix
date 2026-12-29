@@ -45,6 +45,8 @@ interface PlayerOptions {
   autoplay: boolean;
   /** Asked for when the player is told what to play, which is after it has finished loading. */
   start: () => number;
+  /** YouTube's own controls. Off by default: watch together draws its own, which know the room. */
+  controls?: boolean;
   onReady: () => void;
   /** The video the change is about, when the page says (an old video's last events can come late). */
   onStateChange: (state: number, videoId?: string) => void;
@@ -93,8 +95,7 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
         videoId: options.videoId,
         autoplay: options.autoplay,
         start,
-        // The app draws its own controls, which know about the room
-        controls: false,
+        controls: options.controls ?? false,
       });
     } else if (data.type === 'ready') {
       options.onReady();

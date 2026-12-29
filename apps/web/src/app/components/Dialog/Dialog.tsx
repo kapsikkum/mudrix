@@ -41,6 +41,8 @@ interface DialogProps {
   footerClassName?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Floats beside the panel, for something to look at while using it; takes no room while empty */
+  aside?: React.ReactNode;
 }
 
 export function Dialog({
@@ -63,6 +65,7 @@ export function Dialog({
   ariaLabel,
   children,
   footer,
+  aside,
 }: DialogProps) {
   const { t } = useTranslation();
   const generatedTitleId = useId();
@@ -181,6 +184,70 @@ export function Dialog({
   if (maxWidth) panelStyle.maxWidth = maxWidth;
   if (height) panelStyle.height = height;
 
+  const panel = (
+    <div
+      ref={panelRef}
+      className={[css.panel, sizeClass, surfaceClass, fullscreenClass, className]
+        .filter(Boolean)
+        .join(' ')}
+      style={panelStyle}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-label={title ? undefined : ariaLabel}
+      tabIndex={-1}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {title && (
+        <div className={css.header}>
+          {subtitle ? (
+            <div className={css.titleGroup}>
+              {titleEl}
+              <span className={css.subtitle}>{subtitle}</span>
+            </div>
+          ) : (
+            titleEl
+          )}
+          {onClose && (
+            <IconButton size="sm" onClick={onClose} aria-label={t('common.close')}>
+              <XIcon size={16} />
+            </IconButton>
+          )}
+        </div>
+      )}
+
+      <div className={css.bodyWrap}>
+        <div ref={bodyRef} className={`${css.body}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
+          {children}
+        </div>
+        {moreBelow && (
+          <>
+            <div
+              className={css.scrollFade}
+              style={{
+                background: `linear-gradient(to bottom, transparent, ${
+                  surface === 'primary' ? vars.color.bgPrimary : vars.color.bgSecondary
+                })`,
+              }}
+              aria-hidden="true"
+            >
+              <CaretDownIcon size={16} />
+            </div>
+            <span className={css.visuallyHidden} role="status">
+              {t('common.scrollForMore')}
+            </span>
+          </>
+        )}
+      </div>
+
+      {footer && (
+        <div className={`${css.footer}${footerClassName ? ` ${footerClassName}` : ''}`}>
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+
   const overlay = (
     <div
       className={`${css.overlay}${overlayClassName ? ` ${overlayClassName}` : ''}`}
@@ -212,67 +279,14 @@ export function Dialog({
           allowOutsideClick: true,
         }}
       >
-        <div
-          ref={panelRef}
-          className={[css.panel, sizeClass, surfaceClass, fullscreenClass, className]
-            .filter(Boolean)
-            .join(' ')}
-          style={panelStyle}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-label={title ? undefined : ariaLabel}
-          tabIndex={-1}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {title && (
-            <div className={css.header}>
-              {subtitle ? (
-                <div className={css.titleGroup}>
-                  {titleEl}
-                  <span className={css.subtitle}>{subtitle}</span>
-                </div>
-              ) : (
-                titleEl
-              )}
-              {onClose && (
-                <IconButton size="sm" onClick={onClose} aria-label={t('common.close')}>
-                  <XIcon size={16} />
-                </IconButton>
-              )}
-            </div>
-          )}
-
-          <div className={css.bodyWrap}>
-            <div ref={bodyRef} className={`${css.body}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
-              {children}
-            </div>
-            {moreBelow && (
-              <>
-                <div
-                  className={css.scrollFade}
-                  style={{
-                    background: `linear-gradient(to bottom, transparent, ${
-                      surface === 'primary' ? vars.color.bgPrimary : vars.color.bgSecondary
-                    })`,
-                  }}
-                  aria-hidden="true"
-                >
-                  <CaretDownIcon size={16} />
-                </div>
-                <span className={css.visuallyHidden} role="status">
-                  {t('common.scrollForMore')}
-                </span>
-              </>
-            )}
+        {aside === undefined ? (
+          panel
+        ) : (
+          <div className={css.withAside}>
+            {panel}
+            {aside}
           </div>
-
-          {footer && (
-            <div className={`${css.footer}${footerClassName ? ` ${footerClassName}` : ''}`}>
-              {footer}
-            </div>
-          )}
-        </div>
+        )}
       </FocusTrap>
     </div>
   );

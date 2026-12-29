@@ -247,6 +247,23 @@ code {
   border-radius: 8px;
 }
 
+main img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+pre {
+  background: var(--raised);
+  padding: 16px;
+  overflow-x: auto;
+  border-radius: 8px;
+}
+
+pre code {
+  padding: 0;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -274,10 +291,10 @@ td:first-child {
 
 @media (max-width: 832px) {
   html {
-    scroll-padding-top: 112px;
+    scroll-padding-top: 152px;
   }
 
-  /* The pages get a row of their own, which scrolls when they don't fit */
+  /* The pages get rows of their own */
   header {
     flex-wrap: wrap;
     gap: 0;
@@ -289,8 +306,7 @@ td:first-child {
     flex-basis: 100%;
     margin-inline: -16px;
     padding: 8px 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
   }
 
   .layout {

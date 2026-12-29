@@ -263,8 +263,10 @@ private struct EntryRow: View {
     }
 }
 
-private struct MemberRow: View {
+/// A person in the members list. With `worn`, a preview of your own row: it draws those cosmetics, and no role.
+struct MemberRow: View {
     let member: Member
+    var worn: ExtendedProfile? = nil
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
@@ -287,9 +289,9 @@ private struct MemberRow: View {
             CosmeticAvatar(userId: member.userId, name: member.displayName ?? member.userId,
                            url: member.avatarUrl, size: WZ.SizeAvatar.md,
                            presence: presence, presenceRingColor: theme.groupedRow,
-                           dot: StatusFields.dot(presence, mode: statusMode))
+                           dot: StatusFields.dot(presence, mode: statusMode), worn: worn)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                CosmeticName(userId: member.userId) {
+                CosmeticName(userId: member.userId, worn: worn) {
                     Text(member.displayName ?? member.userId)
                         .font(.wizard(WZ.FontSize.lg, .medium))
                         .foregroundStyle(roomRoles.color(of: member.userId) ?? theme.textPrimary)
@@ -312,10 +314,12 @@ private struct MemberRow: View {
             }
             .lineLimit(1)
             Spacer()
-            if let role = member.isInvite ? nil : roomRoles.tagRole(of: member.userId) {
-                RoleTagBadge(role: role)
-            } else {
-                RoleBadge(level: member.level)
+            if worn == nil {
+                if let role = member.isInvite ? nil : roomRoles.tagRole(of: member.userId) {
+                    RoleTagBadge(role: role)
+                } else {
+                    RoleBadge(level: member.level)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -529,33 +533,21 @@ struct UserProfileSheet: View {
         .accessibilityLabel(String(localized: "common.more"))
     }
 
-    /// Name, handle, role, status, mutual rooms and the main buttons, on the plain sheet surface under the banner
-    private var identity: some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space3) {
-            Text(name ?? userId)
-                .font(.wizard(WZ.FontSize.xxl, .bold))
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(2)
-            HStack(spacing: WZ.Space.space3) {
-                Text(userId)
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textMuted)
-                    .lineLimit(1)
-                    .textSelection(.enabled)
-                if isMember || isNonMember {
-                    if let role = roleTags.named(in: roomId)?.role(of: userId) {
-                        RoleTagBadge(role: role)
-                    } else {
-                        RoleBadge(level: level)
-                    }
-                }
+    /// The role next to the handle
+    @ViewBuilder
+    private var roleBadge: some View {
+        if isMember || isNonMember {
+            if let role = roleTags.named(in: roomId)?.role(of: userId) {
+                RoleTagBadge(role: role)
+            } else {
+                RoleBadge(level: level)
             }
-            if let statusText {
-                Text(statusText)
-                    .font(StatusEmoji.isEmojiOnly(statusText) ? .system(size: 32) : .wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textSecondary)
-            }
-            ProfileBadges(isMudrixUser: extended.isMudrixUser, software: software)
+        }
+    }
+
+    /// Mutual rooms and the main buttons, then the details, still on the card
+    private var cardDetails: some View {
+        VStack(spacing: WZ.Space.space3) {
             if let mutualLine {
                 Button { tab = .mutual } label: {
                     Text(mutualLine)
@@ -578,7 +570,15 @@ struct UserProfileSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, WZ.Space.space6)
         .padding(.top, WZ.Space.space3)
-        .padding(.bottom, WZ.Space.space4)
+    }
+
+    /// The profile with cosmetic packs left out when they are switched off
+    private var shown: ExtendedProfile {
+        var profile = extended
+        profile.avatarDecoration = CosmeticPacks.resolve(extended.avatarDecoration, showPacks: prefs.showCosmeticPacks)
+        profile.profileFrame = CosmeticPacks.resolve(extended.profileFrame, showPacks: prefs.showCosmeticPacks)
+        profile.profileEffect = CosmeticPacks.resolve(extended.profileEffect, showPacks: prefs.showCosmeticPacks)
+        return profile
     }
 
     private var isMe: Bool { userId == session.userId }
@@ -587,15 +587,9 @@ struct UserProfileSheet: View {
         NavigationStack {
             ThemedList {
                 Section {
-                    VStack(spacing: 0) {
-                        ProfileBannerHeader(
-                            userId: userId, name: name ?? userId, avatarUrl: avatarUrl, accent: extended.accent,
-                            decoration: CosmeticPacks.resolve(extended.avatarDecoration, showPacks: prefs.showCosmeticPacks),
-                            profileFrame: CosmeticPacks.resolve(extended.profileFrame, showPacks: prefs.showCosmeticPacks),
-                            effect: CosmeticPacks.resolve(extended.profileEffect, showPacks: prefs.showCosmeticPacks)
-                        ) { profileMenu }
-                        identity
-                    }
+                    ProfileCardView(userId: userId, name: name ?? userId, avatarUrl: avatarUrl, status: statusText,
+                                    profile: shown, software: software,
+                                    menu: { profileMenu }, handleBadge: { roleBadge }, below: { cardDetails })
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -698,9 +692,8 @@ struct UserProfileSheet: View {
 
     private func loadSoftware() async {
         software = nil
-        let server = ProfileFields.serverName(of: userId)
-        guard prefs.showHomeserverSoftware, !server.isEmpty, let client = session.client else { return }
-        software = (try? await client.homeserverSoftware(serverName: server)) ?? nil
+        guard prefs.showHomeserverSoftware else { return }
+        software = await session.homeserverSoftware(of: userId)
     }
 
     private var alertTitle: String {

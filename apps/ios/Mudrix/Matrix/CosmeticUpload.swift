@@ -64,8 +64,8 @@ enum CosmeticUpload {
     }
 
     /// The pack with one more image, and the shortcode it got. `pack` is the stored content, or nil when there is
-    /// no personal pack yet; everything else in it is kept as it is.
-    static func adding(to pack: [String: Any]?, kind: CosmeticKind, fileName: String, url: String,
+    /// no personal pack yet; everything else in it is kept as it is. With `numbered`, a name that is taken gets a number.
+    static func adding(to pack: [String: Any]?, kind: CosmeticKind, fileName: String, numbered: Bool = false, url: String,
                        mimetype: String) throws -> (content: [String: Any], shortcode: String, name: String) {
         var content = pack ?? [:]
         if content["pack"] as? [String: Any] == nil {
@@ -81,6 +81,15 @@ enum CosmeticUpload {
         }
         var name = fileName
         if let dot = name.lastIndex(of: "."), dot != name.startIndex { name = String(name[..<dot]) }
+        if numbered {
+            let taken = Set(images.values.compactMap { ($0 as? [String: Any])?["body"] as? String })
+            let plain = name
+            var number = 2
+            while taken.contains(name) {
+                name = "\(plain) \(number)"
+                number += 1
+            }
+        }
         images[shortcode] = ["url": url, "usage": [usage(of: kind)], "body": name, "mimetype": mimetype] as [String: Any]
         content["images"] = images
         return (content, shortcode, name)

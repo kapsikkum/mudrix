@@ -1,4 +1,5 @@
 import type { MudrixClient } from '@mudrix/core';
+import { applyAccountData } from '@/app/data/accountData';
 import { USER_PACK } from '@/app/features/settings/emojis/imagePackTypes';
 import { cosmeticKindOf, type CosmeticKind } from '@/util/cosmeticPacks';
 
@@ -201,7 +202,9 @@ export function changePersonalPack(
     if (pack !== null && (!isObject(pack) || !isObject(pack.images ?? {}))) {
       throw new PersonalPackUnreadable('not a pack');
     }
-    await client.setAccountData(USER_PACK, change(pack));
+    const next = change(pack);
+    await client.setAccountData(USER_PACK, next);
+    applyAccountData(client, USER_PACK, next);
   };
   const next = (queues.get(client) ?? Promise.resolve()).then(run, run);
   queues.set(client, next);

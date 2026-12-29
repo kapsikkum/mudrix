@@ -84,13 +84,6 @@ export const headerRow = style({
   flexWrap: 'wrap',
 });
 
-export const nestedTitle = style({
-  margin: 0,
-  fontSize: fontSize.sm,
-  fontWeight: 600,
-  color: vars.color.textPrimary,
-});
-
 export const headerButton = style({
   flexShrink: 0,
 });

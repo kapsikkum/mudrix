@@ -17,9 +17,7 @@ import {
   XIcon,
   EraserIcon,
   ProhibitInsetIcon,
-  FlagIcon,
   GearIcon,
-  LinkSimpleIcon,
   DotsThreeVerticalIcon,
   ClockIcon,
   PhoneIcon,
@@ -61,8 +59,7 @@ import {
   useExtendedProfile,
   useLiveActivities,
 } from '@/app/hooks/useExtendedProfile';
-import { accentGradient, effectiveDotPresence } from '@/util/profileCosmetics';
-import { formatPronouns } from '@/util/profileFields';
+import { effectiveDotPresence } from '@/util/profileCosmetics';
 import { useToast } from '@/app/hooks/useToast';
 import { useIgnoredUsers, useUnignoreUser } from '@/app/hooks/useIgnoredUsers';
 import { startDm } from '@/app/hooks/useDms';
@@ -72,20 +69,14 @@ import { fetchMediaBlobUrl, useAvatarBlobUrl } from '@/app/components/Avatar';
 import { getErrorMessage } from '@/util/error';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { Avatar } from '@/app/components/Avatar';
-import { Button, CopyButton, IconButton } from '@/app/components/Button';
-import { SoundboardMuteButton } from '@/app/features/soundboard/SoundboardPersonUi';
+import { Button, IconButton } from '@/app/components/Button';
 import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { vars } from '@/theme/vars.css';
 import * as css from './UserProfilePopup.css';
 import * as cardCss from './ProfileCard.css';
-import {
-  DecoratedAvatar,
-  ProfileBadges,
-  StatusPill,
-  useHomeserverSoftware,
-} from './ProfileCosmetics';
+import { DecoratedAvatar, useHomeserverSoftware } from './ProfileCosmetics';
 import {
   ExpandableBio,
   LocalTime,
@@ -97,11 +88,15 @@ import {
   NotesSection,
   ActivityPanel,
 } from './ProfileExtras';
-import { ProfileEffect } from './ProfileEffect';
 import { ActivityCards } from './ActivityCards';
-import { ProfileFrame } from './ProfileFrame';
+import {
+  ProfileAvatarActions,
+  ProfileCardCosmetics,
+  ProfileCover,
+  ProfileNameSection,
+  ProfilePopoverCard,
+} from './ProfilePopoverCard';
 
-import { makeUserPermalink } from '@/util/matrix';
 import {
   powerLevelOf,
   queryKeys,
@@ -158,7 +153,6 @@ export function UserProfilePopup() {
   const liveActivities = useLiveActivities(extFields?.activities);
   const activeStatus = useActiveStatus(extFields?.status);
   const software = useHomeserverSoftware(client, profileState?.userId ?? '');
-  const badgeCount = (extFields?.isMudrixUser ? 1 : 0) + (software ? 1 : 0);
   const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarMxc, client);
   const bannerGradient = useBannerGradient(
     client,
@@ -824,81 +818,28 @@ export function UserProfilePopup() {
     : [...levelChoices, { value: String(localPowerLevel), label: roleLabel }];
 
   const avatarActions = (
-    <div className={css.avatarActions}>
-      <CopyButton
-        text={makeUserPermalink(profile.userId)}
-        size="xs"
-        copyLabel={t('common.copyLink')}
-        icon={<LinkSimpleIcon size={12} />}
-      />
-
-      {!isOwn && <SoundboardMuteButton userId={profile.userId} />}
-      {!isOwn && (
-        <Tooltip content={isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser')}>
-          <IconButton
-            size="xs"
-            danger={!isIgnored}
-            onClick={handleIgnore}
-            aria-label={isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser')}
-          >
-            <ProhibitInsetIcon size={14} />
-          </IconButton>
-        </Tooltip>
-      )}
-      {!isOwn && (
-        <Tooltip content={t('settings.account.reportUser')}>
-          <IconButton
-            size="xs"
-            danger
-            onClick={handleReport}
-            aria-label={t('settings.account.reportUser')}
-          >
-            <FlagIcon size={14} />
-          </IconButton>
-        </Tooltip>
-      )}
-    </div>
+    <ProfileAvatarActions
+      userId={profile.userId}
+      isOwn={isOwn}
+      isIgnored={isIgnored}
+      onIgnore={handleIgnore}
+      onReport={handleReport}
+    />
   );
 
   const cover = (
-    <>
-      {banner?.mxc && bannerSrc ? (
-        <img src={bannerSrc} alt="" className={css.cover} />
-      ) : banner?.mxc ? (
-        <div className={css.coverNeutral} />
-      ) : (
-        <div
-          className={css.coverFallback}
-          style={{ background: accent ? accentGradient(accent) : bannerGradient }}
-        />
-      )}
-      {accent && <div className={cardCss.coverTint} />}
-    </>
+    <ProfileCover mxc={banner?.mxc} src={bannerSrc} accent={accent} gradient={bannerGradient} />
   );
 
   const nameSection = (titleId?: string) => (
-    <div
-      className={css.nameSection}
-      style={
-        {
-          '--badge-room': badgeCount ? `${badgeCount * 30 + 6}px` : '0px',
-        } as React.CSSProperties
-      }
-    >
-      <span id={titleId} className={css.displayName}>
-        <bdi>{profile.displayName}</bdi>
-      </span>
-
-      <div className={css.userIdRow}>
-        <span className={css.userId}>{profile.userId.split(':')[0]}</span>
-        <CopyButton text={profile.userId} size="xs" />
-      </div>
-      {extFields && extFields.pronouns.length > 0 && (
-        <span className={css.pronouns}>{formatPronouns(extFields.pronouns)}</span>
-      )}
-      {activeStatus && <StatusPill status={activeStatus} />}
-      <ProfileBadges showMudrix={!!extFields?.isMudrixUser} software={software} floating />
-    </div>
+    <ProfileNameSection
+      titleId={titleId}
+      name={profile.displayName}
+      userId={profile.userId}
+      fields={extFields}
+      status={activeStatus}
+      software={software}
+    />
   );
 
   const friendEntry = friendForUser(friends, profileState?.userId);
@@ -1129,12 +1070,7 @@ export function UserProfilePopup() {
   );
 
   // On phones the two panes stack into one card, so the frame and effect wrap the whole card.
-  const cosmetics = (
-    <>
-      {extFields?.profileEffect && <ProfileEffect effect={extFields.profileEffect} />}
-      {extFields?.profileFrame && <ProfileFrame frame={extFields.profileFrame} client={client} />}
-    </>
-  );
+  const cosmetics = <ProfileCardCosmetics fields={extFields} client={client} />;
 
   const memberActions = (
     <>
@@ -1223,9 +1159,6 @@ export function UserProfilePopup() {
       onClose={() => setBioOpen(false)}
     />
   );
-  const popoverStyle = washColor
-    ? ({ '--card-accent': washColor } as React.CSSProperties)
-    : undefined;
   const mutualCount = mutualRooms.length + mutualSpaces.length;
   const mutualSummary = [
     mutualSpaces.length > 0 && t('profile.mutualSpaces', { count: mutualSpaces.length }),
@@ -1258,86 +1191,85 @@ export function UserProfilePopup() {
           className={css.popoverCard}
           maxHeight={720}
         >
-          {cosmetics}
-          <div className={css.popoverInner} style={popoverStyle}>
-            <div className={css.popoverCoverWrap}>
-              <button
-                type="button"
-                className={css.popoverBanner}
-                disabled={!bannerClickable}
-                aria-label={t('settings.account.banner')}
-                onClick={handleBannerClick}
-              >
-                {cover}
-              </button>
-              <button
-                type="button"
-                className={css.popoverExpandBtn}
-                onClick={() => setExpanded(true)}
-                aria-label={t('profile.viewFullScreen')}
-                title={t('profile.viewFullScreen')}
-              >
-                <ArrowsOutSimpleIcon size={16} />
-              </button>
-            </div>
-            <div className={css.popoverBody}>
-              <div className={css.popoverTopRow}>
-                <div className={css.popoverAvatarRow}>
-                  <DecoratedAvatar decoration={extFields?.avatarDecoration ?? null} client={client}>
-                    <button
-                      type="button"
-                      className={`${css.popoverAvatarWrap}${isOwn ? ` ${css.avatarWrapEditable}` : ''}`}
-                      aria-label={isOwn ? t('presence.editProfile') : t('profile.viewFullScreen')}
-                      onClick={isOwn ? openAccountSettings : () => setExpanded(true)}
-                    >
-                      <Avatar
-                        name={profile.displayName}
-                        id={profile.userId}
-                        mxcUrl={ownAvatarMxc}
-                        client={client ?? undefined}
-                        size="xl"
-                        placeholder="logo"
-                        presence={dotPresence}
-                      />
-                      {isOwn && (
-                        <div className={css.avatarEdit}>
-                          <GearIcon size={20} />
-                        </div>
-                      )}
-                    </button>
-                  </DecoratedAvatar>
-                  {avatarActions}
-                </div>
-                {nameSection(popoverTitleId)}
-              </div>
-              {!isOwn && mutualCount > 0 && (
+          <ProfilePopoverCard
+            client={client}
+            fields={extFields}
+            washColor={washColor}
+            banner={
+              <>
                 <button
                   type="button"
-                  className={cardCss.viewBioButton}
-                  onClick={() => {
-                    setFullTab('mutual');
-                    setExpanded(true);
-                  }}
+                  className={css.popoverBanner}
+                  disabled={!bannerClickable}
+                  aria-label={t('settings.account.banner')}
+                  onClick={handleBannerClick}
                 >
-                  {mutualSummary}
+                  {cover}
                 </button>
-              )}
-              <ActivityCards activities={liveActivities} />
-              {bio && <strong className={css.notesLabel}>{t('profile.cosmetics.aboutMe')}</strong>}
-              {bio}
-              {detailRows}
-              {!isOwn && <NotesSection client={client} userId={profile.userId} />}
-              {memberActions}
-              {primaryActions}
+                <button
+                  type="button"
+                  className={css.popoverExpandBtn}
+                  onClick={() => setExpanded(true)}
+                  aria-label={t('profile.viewFullScreen')}
+                  title={t('profile.viewFullScreen')}
+                >
+                  <ArrowsOutSimpleIcon size={16} />
+                </button>
+              </>
+            }
+            avatar={
               <button
                 type="button"
-                className={cardCss.viewProfileButton}
-                onClick={() => setExpanded(true)}
+                className={`${css.popoverAvatarWrap}${isOwn ? ` ${css.avatarWrapEditable}` : ''}`}
+                aria-label={isOwn ? t('presence.editProfile') : t('profile.viewFullScreen')}
+                onClick={isOwn ? openAccountSettings : () => setExpanded(true)}
               >
-                {t('profile.viewFullProfile')}
+                <Avatar
+                  name={profile.displayName}
+                  id={profile.userId}
+                  mxcUrl={ownAvatarMxc}
+                  client={client ?? undefined}
+                  size="xl"
+                  placeholder="logo"
+                  presence={dotPresence}
+                />
+                {isOwn && (
+                  <div className={css.avatarEdit}>
+                    <GearIcon size={20} />
+                  </div>
+                )}
               </button>
-            </div>
-          </div>
+            }
+            avatarActions={avatarActions}
+            name={nameSection(popoverTitleId)}
+          >
+            {!isOwn && mutualCount > 0 && (
+              <button
+                type="button"
+                className={cardCss.viewBioButton}
+                onClick={() => {
+                  setFullTab('mutual');
+                  setExpanded(true);
+                }}
+              >
+                {mutualSummary}
+              </button>
+            )}
+            <ActivityCards activities={liveActivities} />
+            {bio && <strong className={css.notesLabel}>{t('profile.cosmetics.aboutMe')}</strong>}
+            {bio}
+            {detailRows}
+            {!isOwn && <NotesSection client={client} userId={profile.userId} />}
+            {memberActions}
+            {primaryActions}
+            <button
+              type="button"
+              className={cardCss.viewProfileButton}
+              onClick={() => setExpanded(true)}
+            >
+              {t('profile.viewFullProfile')}
+            </button>
+          </ProfilePopoverCard>
         </Popover>
         {bannerMedia}
       </>

@@ -49,6 +49,7 @@ import { DesktopSettings } from './desktop/DesktopSettings';
 import { Permissions } from './permissions/Permissions';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
 import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
+import { SettingsAsideContext } from '@/app/components/Settings/SettingsAside';
 import { useSubSections, type SubSection } from './useSubSections';
 import { useHighlightSetting } from '@/app/components/Settings/SettingsSearch';
 import { useSettingsNav } from './useSettingsNav';
@@ -250,6 +251,7 @@ export function Settings() {
   const [targetPage, setTargetPage] = useAtom(settingsPageAtom);
   const [activePage, setActivePage] = useState<SettingsPage>('account');
   const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
+  const [asideEl, setAsideEl] = useState<HTMLDivElement | null>(null);
   // Settings is the page the person asked for; never leave a profile card on top of it.
   useEffect(() => {
     if (open) setProfile(null);
@@ -291,7 +293,9 @@ export function Settings() {
   };
   const page = (
     <div ref={pageRef}>
-      <PageContent page={shownPage} />
+      <SettingsAsideContext value={asideEl}>
+        <PageContent page={shownPage} />
+      </SettingsAsideContext>
     </div>
   );
 
@@ -326,6 +330,7 @@ export function Settings() {
       fullscreenOnMobile
       bodyClassName={isNarrow ? `${css.dialogBody} ${css.dialogBodyColumn}` : css.dialogBody}
       ariaLabel={t('settings.title')}
+      aside={<div ref={setAsideEl} className={css.aside} />}
     >
       {isNarrow ? (
         showPage ? (

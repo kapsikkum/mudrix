@@ -37,6 +37,14 @@ struct ProfileSettings: View {
                 BannerSection { status = ($0, true) }
             }
 
+            SettingsSection(note: "settings.cosmetics.changeNote") {
+                NavigationLink {
+                    CosmeticSettings()
+                } label: {
+                    Label(String(localized: "settings.cosmetics.change"), image: "ph-sparkle-regular")
+                }
+            }
+
             AboutMeSection()
         }
         .textEntryAlert("settings.account.displayName", isPresented: $editingName, text: $displayName,

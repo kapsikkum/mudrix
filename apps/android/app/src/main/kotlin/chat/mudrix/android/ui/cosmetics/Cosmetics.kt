@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.cosmetics
 
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import chat.mudrix.android.ui.rememberReducedMotion
@@ -47,8 +48,10 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.DotPresence
 import chat.mudrix.android.matrix.ExtendedProfile
 import chat.mudrix.android.matrix.ProfileFields
+import chat.mudrix.android.matrix.CosmeticStills
 import chat.mudrix.android.matrix.ProfileStatus
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Cosmetics
 import chat.mudrix.android.ui.cosmetics.CosmeticCatalog.FrameArt
 import chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Image as CosmeticImageSource
@@ -56,6 +59,7 @@ import chat.mudrix.android.ui.cosmetics.CosmeticCatalog.NameplateArt
 import chat.mudrix.android.ui.room.AnimatedDrawable
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.core.MudrixClient
+import chat.mudrix.tokens.WZ
 
 /** Other people's profiles, asked once per person for a few minutes (one request each) */
 object ProfileCosmeticsCache {
@@ -183,8 +187,20 @@ fun CosmeticAvatar(
     modifier: Modifier = Modifier,
     animateDecoration: Boolean = false,
     presence: String? = null,
+) = CosmeticAvatarOf(rememberCosmetics(userId), userId, name, url, size, modifier, animateDecoration, presence)
+
+/** [CosmeticAvatar] for cosmetics that are already known */
+@Composable
+fun CosmeticAvatarOf(
+    cosmetics: CosmeticCatalog.Cosmetics?,
+    userId: String?,
+    name: String,
+    url: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    animateDecoration: Boolean = false,
+    presence: String? = null,
 ) {
-    val cosmetics = rememberCosmetics(userId)
     val prefs = LocalPrefs.current
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Avatar(name, url, size, id = userId)
@@ -225,7 +241,11 @@ fun PresenceDot(dot: DotPresence?, size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
-/** The picture of a cosmetic, through the app's authenticated media loading; animated pictures play when asked */
+/**
+ * The picture of a cosmetic, through the app's authenticated media loading; animated pictures play when asked.
+ * A [forTile] picture is one of a choice: it shows a small progress indicator while it loads, and when its still is
+ * empty (many animations start on an empty first frame) it plays the real file instead.
+ */
 @Composable
 fun CosmeticImage(
     image: CosmeticImageSource?,
@@ -233,33 +253,65 @@ fun CosmeticImage(
     contentScale: ContentScale = ContentScale.Fit,
     animate: Boolean = false,
     width: Int = ART_WIDTH,
+    forTile: Boolean = false,
+    alignment: Alignment = Alignment.Center,
 ) {
     val media = LocalMedia.current
     val prefs = LocalPrefs.current
     val reduceMotion = rememberReducedMotion()
     var drawable by remember(image, animate) { mutableStateOf<Drawable?>(null) }
+    var settled by remember(image, animate, width) { mutableStateOf(false) }
     var bitmap by remember(image, width) {
         mutableStateOf((image as? CosmeticImageSource.Asset)?.path?.let { CosmeticArt.cached(it, width) })
     }
     LaunchedEffect(image, animate, media, reduceMotion) {
         when (image) {
-            is CosmeticImageSource.Asset -> if (bitmap == null) bitmap = CosmeticArt.bitmap(image.path, width)
+            is CosmeticImageSource.Asset -> {
+                if (bitmap == null) bitmap = CosmeticArt.bitmap(image.path, width)
+                settled = true
+            }
             is CosmeticImageSource.Media -> if (media != null) {
+                val file = JsonObject(mapOf("url" to JsonPrimitive(image.mxc)))
                 if (animate && !reduceMotion) {
-                    drawable = media.animated(JsonObject(mapOf("url" to JsonPrimitive(image.mxc))))
+                    drawable = media.animated(file)
                     (drawable as? android.graphics.drawable.AnimatedImageDrawable)?.start()
                 }
                 if (drawable == null) bitmap = media.thumbnail(image.mxc, width)
+                if (forTile && drawable == null && !reduceMotion && bitmap?.isBlank() == true) {
+                    drawable = media.animated(file)
+                    (drawable as? android.graphics.drawable.AnimatedImageDrawable)?.start()
+                }
+                settled = true
             }
-            is CosmeticImageSource.Builtin -> Unit
-            null -> Unit
+            is CosmeticImageSource.Builtin, null -> settled = true
         }
     }
     when {
         image is CosmeticImageSource.Builtin -> BuiltinEffect(image.id, modifier, animate = false)
-        drawable != null -> AnimatedDrawable(drawable!!, fit = true, modifier = modifier)
-        bitmap != null -> Image(bitmap!!.asImageBitmap(), null, modifier, contentScale = contentScale)
+        drawable != null -> {
+            val picture = drawable!!
+            // A still that only fills the width takes the height that goes with it; a view needs to be told
+            val sized = if (contentScale == ContentScale.FillWidth && picture.intrinsicWidth > 0 && picture.intrinsicHeight > 0) {
+                modifier.aspectRatio(picture.intrinsicWidth.toFloat() / picture.intrinsicHeight)
+            } else {
+                modifier
+            }
+            AnimatedDrawable(picture, fit = true, modifier = sized, contentScale = contentScale, alignment = alignment)
+        }
+        bitmap != null -> Image(bitmap!!.asImageBitmap(), null, modifier, alignment, contentScale)
+        forTile && image != null && !settled -> Box(modifier, contentAlignment = Alignment.Center) { Spinner(size = WZ.SizeIcon.sm) }
     }
+}
+
+/** Whether nothing can be seen in the picture; a bitmap that cannot be read counts as seen */
+private fun Bitmap.isBlank(): Boolean {
+    if (!hasAlpha()) return false
+    return runCatching {
+        val side = 24
+        val pixels = IntArray(side * side)
+        Bitmap.createScaledBitmap(this, side, side, true).getPixels(pixels, 0, side, 0, 0, side, side)
+        CosmeticStills.isBlank(pixels)
+    }.getOrDefault(false)
 }
 
 /**
@@ -267,11 +319,11 @@ fun CosmeticImage(
  * It sits in an avatar-sized box, so the caller's layout is the avatar's and the art may reach past that box.
  */
 @Composable
-fun DecorationOverlay(image: CosmeticImageSource?, size: Dp, animate: Boolean = false) {
+fun DecorationOverlay(image: CosmeticImageSource?, size: Dp, animate: Boolean = false, forTile: Boolean = false) {
     if (image == null) return
     val px = with(LocalDensity.current) { (size * DECORATION_SCALE).roundToPx() }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        CosmeticImage(image, Modifier.requiredSize(size * DECORATION_SCALE), animate = animate, width = px)
+        CosmeticImage(image, Modifier.requiredSize(size * DECORATION_SCALE), animate = animate, width = px, forTile = forTile)
     }
 }
 
@@ -289,6 +341,9 @@ fun NameplateBox(
     modifier: Modifier = Modifier,
     fullBleed: Boolean = false,
     shape: Shape = RectangleShape,
+    animate: Boolean = true,
+    artWidth: Int = ART_WIDTH,
+    forTile: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tint = numberList(CosmeticCatalog.PALETTES[nameplate?.palette] ?: "0, 0, 0").let { Color(it[0] / 255f, it[1] / 255f, it[2] / 255f) }
@@ -313,7 +368,7 @@ fun NameplateBox(
                         },
                 ) {
                     if (fullBleed) Box(Modifier.matchParentSize().background(tintBrush))
-                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = true)
+                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = animate, width = artWidth, forTile = forTile, alignment = Alignment.CenterEnd)
                     if (fullBleed) {
                         // A quiet dim that carries a long name's last characters over a bright patch of art
                         Box(
@@ -338,23 +393,30 @@ private fun numberList(rgb: String): List<Float> =
 
 /** Content inside a profile frame: the back pieces behind it, the top and bottom ones over its edges */
 @Composable
-fun FrameBox(pieces: List<FrameArt>, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun FrameBox(
+    pieces: List<FrameArt>,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    artWidth: Int = ART_WIDTH,
+    forTile: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
+) {
     Box(modifier) {
-        pieces.filter { it.layer == "back" }.forEach { piece(it) }
+        pieces.filter { it.layer == "back" }.forEach { piece(it, animate, artWidth, forTile) }
         content()
-        pieces.filter { it.layer != "back" }.forEach { piece(it) }
+        pieces.filter { it.layer != "back" }.forEach { piece(it, animate, artWidth, forTile) }
     }
 }
 
 @Composable
-private fun BoxScope.piece(piece: FrameArt) {
+private fun BoxScope.piece(piece: FrameArt, animate: Boolean, artWidth: Int, forTile: Boolean) {
     val alignment = when (piece.pos) {
         "top" -> Alignment.TopCenter
         "bottom" -> Alignment.BottomCenter
         else -> Alignment.Center
     }
     val fit = if (piece.pos == "center") Modifier.matchParentSize() else Modifier.fillMaxWidth().align(alignment)
-    CosmeticImage(piece.image, fit, contentScale = if (piece.pos == "center") ContentScale.FillBounds else ContentScale.FillWidth, animate = true)
+    CosmeticImage(piece.image, fit, contentScale = if (piece.pos == "center") ContentScale.FillBounds else ContentScale.FillWidth, animate = animate, width = artWidth, forTile = forTile)
 }
 
 /** How long a pack effect's intro plays before its loop, when the intro cannot say */
@@ -389,5 +451,5 @@ fun EffectOverlay(effect: CosmeticImageSource?, intro: String?, modifier: Modifi
         }
     }
     val source = if (introDone) media else introMedia ?: media
-    CosmeticImage(source, modifier, contentScale = ContentScale.Crop, animate = true)
+    CosmeticImage(source, modifier, contentScale = ContentScale.Crop, animate = true, alignment = Alignment.TopCenter)
 }

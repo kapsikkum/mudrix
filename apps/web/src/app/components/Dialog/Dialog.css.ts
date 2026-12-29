@@ -1,5 +1,5 @@
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
-import { style, styleVariants } from '@vanilla-extract/css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fadeIn, scaleIn, med } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
@@ -45,6 +45,18 @@ const panelBase = style({
 });
 
 export const panel = style([panelBase, { outline: 'none' }]);
+
+// Clicks between the panel and what floats beside it still reach the overlay
+export const withAside = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '100%',
+  maxHeight: '100%',
+  minHeight: 0,
+  pointerEvents: 'none',
+});
+globalStyle(`${withAside} > *`, { pointerEvents: 'auto' });
 
 export const panelPrimary = style({
   backgroundColor: vars.color.bgPrimary,

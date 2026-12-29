@@ -86,6 +86,18 @@ function startGuardTextsPlugin(): Plugin {
   };
 }
 
+// The running app keeps its texts in memory, so an edited or new one shows only after a reload
+function reloadOnTextsPlugin(): Plugin {
+  return {
+    name: 'reload-on-texts',
+    handleHotUpdate({ file, server }) {
+      if (!file.includes('/packages/i18n/locales/')) return undefined;
+      server.ws.send({ type: 'full-reload' });
+      return [];
+    },
+  };
+}
+
 // The shared sounds (packages/sounds/raw) at /assets/sounds/<name>.<wav|mp3|ogg>: served in dev, copied into builds
 const soundsDir = fileURLToPath(new URL('../../packages/sounds/raw/', import.meta.url));
 const SOUND_TYPES: Record<string, string> = {
@@ -271,6 +283,7 @@ export default defineConfig(({ mode }) => {
       vanillaExtractPlugin(),
       versionFilePlugin(),
       startGuardTextsPlugin(),
+      reloadOnTextsPlugin(),
       soundsPlugin(),
       spellcheckDictionariesPlugin(),
       denoisePlugin(),

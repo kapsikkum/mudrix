@@ -169,6 +169,15 @@ class CosmeticUploadsTest {
     }
 
     @Test
+    fun aNamelessUploadGetsANumberWhenItsNameIsTaken() {
+        fun add(existing: JsonObject?) =
+            CosmeticUploads.withUpload(existing, CosmeticKind.nameplate, "mxc://example.org/new", "image/png", 1L, "Nameplate", numbered = true)
+        val first = add(null)
+        val second = add(first.content)
+        assertEquals(listOf("Nameplate", "Nameplate 2", "Nameplate 3"), listOf(first, second, add(second.content)).map { it.body })
+    }
+
+    @Test
     fun theBodyIsTheFileNameWithoutItsEnding() {
         assertEquals("Sunset", CosmeticUploads.bodyOf("Sunset.png", "x"))
         assertEquals("my.halo", CosmeticUploads.bodyOf("my.halo.gif", "x"))

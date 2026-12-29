@@ -230,11 +230,11 @@ struct PackBatchControls: View {
                 Button(String(localized: "common.cancel")) { uploader.cancel() }
                     .buttonStyle(.borderless)
             }
-            Text(L10n.format("room.settings.emojis.uploadingProgress", uploader.completed, uploader.total))
+            Text(L10n.format("room.settings.emojis.uploadingProgress", "\(uploader.completed)", "\(uploader.total)"))
                 .font(.wizard(WZ.FontSize.sm))
                 .foregroundStyle(theme.textMuted)
         case .cancelled:
-            Text(L10n.format("room.settings.emojis.uploadCancelled", uploader.completed - uploader.failed, uploader.total))
+            Text(L10n.format("room.settings.emojis.uploadCancelled", "\(uploader.completed - uploader.failed)", "\(uploader.total)"))
                 .font(.wizard(WZ.FontSize.sm))
                 .foregroundStyle(theme.textMuted)
             Button(String(localized: "room.settings.emojis.resumeUpload")) { uploader.retryOrResume() }
@@ -333,7 +333,7 @@ struct NewPackFromImagesSheet: View {
                                                 in: roomId)
             }
             ImagePacks.forget(roomId: roomId)
-            CopyToast.shared.show(L10n.format("room.settings.emojis.uploadPackDone", cleanName, results.count, parts.count, target))
+            CopyToast.shared.show(L10n.format("room.settings.emojis.uploadPackDone", cleanName, results.count, "\(parts.count)", target))
             await onCreated()
             uploader.reset()
             dismiss()

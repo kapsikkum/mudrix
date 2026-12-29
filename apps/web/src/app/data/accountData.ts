@@ -72,3 +72,11 @@ export function watchAccountData(
 export function currentAccountData(client: AccountDataSource, eventType: string): unknown {
   return watches.get(client)?.get(eventType)?.content ?? null;
 }
+
+/** Shows content that was just written straight away; its echo in a sync can take a while */
+export function applyAccountData(client: object, eventType: string, content: unknown): void {
+  const watch = watches.get(client as AccountDataSource)?.get(eventType);
+  if (!watch) return;
+  watch.content = content;
+  [...watch.listeners].forEach((listener) => listener(content));
+}

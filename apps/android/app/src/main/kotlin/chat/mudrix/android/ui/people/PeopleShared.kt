@@ -482,8 +482,31 @@ internal fun PersonRow(
     /** Shown under the name in place of the Matrix ID, when there is no activity to show */
     subtitle: String? = null,
     trailing: @Composable () -> Unit = {},
+) = PersonRowOf(
+    chat.mudrix.android.ui.cosmetics.rememberCosmetics(userId),
+    name,
+    userId,
+    avatarUrl,
+    onClick,
+    enabled,
+    nameColor,
+    subtitle,
+    trailing,
+)
+
+/** [PersonRow] for cosmetics that are already known, such as a preview of ones not saved yet */
+@Composable
+internal fun PersonRowOf(
+    cosmetics: chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Cosmetics?,
+    name: String?,
+    userId: String,
+    avatarUrl: String?,
+    onClick: (() -> Unit)?,
+    enabled: Boolean = true,
+    nameColor: Color? = null,
+    subtitle: String? = null,
+    trailing: @Composable () -> Unit = {},
 ) {
-    val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(userId)
     chat.mudrix.android.ui.cosmetics.NameplateBox(cosmetics?.nameplate, Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -493,7 +516,7 @@ internal fun PersonRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
-            chat.mudrix.android.ui.cosmetics.CosmeticAvatar(userId, name ?: userId, avatarUrl, WZ.SizeAvatar.md)
+            chat.mudrix.android.ui.cosmetics.CosmeticAvatarOf(cosmetics, userId, name ?: userId, avatarUrl, WZ.SizeAvatar.md)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space0)) {
                 Text(
                     name ?: userId,
