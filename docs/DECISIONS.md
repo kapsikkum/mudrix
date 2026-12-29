@@ -95,6 +95,10 @@ iOS delivered for the same event, so there is only ever one entry.
 - **Device checks use the local test server** (`tools/test-server`) with its seeded accounts, never a real account.
 - **Cosmetic packs are ported everywhere.** Settings > Cosmetics lists them, with an option to turn packs off, and
   pack cosmetics render on web, desktop, Android and iOS.
+- **Everyone can upload cosmetics for themselves**, next to room and space packs. They live in the personal pack
+  (`im.ponies.user_emotes`) with the person's own emoji and stickers. Files go up as they are, so animations stay. A
+  change reads the pack from the server, changes one image and writes it back; when the read fails, nothing is
+  written. Uploads stay manageable while packs are switched off, and deleting one that is worn takes it off first.
 - **Game detection stays and should be built upon** (`games.json`, desktop activity detection).
 - **Sound packs** came from each chat app respectively (Element, Cinny, FluffyChat, Commet, ...); credit each in
   `packages/sounds/LICENSES.md`.

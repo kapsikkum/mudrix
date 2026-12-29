@@ -26,9 +26,11 @@ interface Props {
   title?: string;
   note?: string | null;
   empty?: string;
+  /** Inside a section that has its own heading: a smaller title, and one plain line when empty */
+  nested?: boolean;
 }
 
-export function FavoritePacks({ client, kind = 'emoji', title, note, empty }: Props) {
+export function FavoritePacks({ client, kind = 'emoji', title, note, empty, nested }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
   const favoriteList = useFavoritePackList(client);
@@ -110,9 +112,13 @@ export function FavoritePacks({ client, kind = 'emoji', title, note, empty }: Pr
     <div>
       <div className={css.headerRow}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 className={panelCss.sectionTitle}>
-            {title ?? t('settings.emojisStickers.favoritePacks')}
-          </h3>
+          {nested ? (
+            <h4 className={css.nestedTitle}>{title}</h4>
+          ) : (
+            <h3 className={panelCss.sectionTitle}>
+              {title ?? t('settings.emojisStickers.favoritePacks')}
+            </h3>
+          )}
           {note !== null && (
             <p className={panelCss.settingNote} style={{ marginBottom: 4 }}>
               {note ?? t('settings.emojisStickers.favoritePacksNote')}
@@ -129,7 +135,7 @@ export function FavoritePacks({ client, kind = 'emoji', title, note, empty }: Pr
         </div>
       </div>
 
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: nested ? 8 : 12 }}>
         {favoriteList.error ? (
           <div
             className={css.emptyPacks}
@@ -141,7 +147,7 @@ export function FavoritePacks({ client, kind = 'emoji', title, note, empty }: Pr
             </Button>
           </div>
         ) : favoritePacks.length === 0 ? (
-          <div className={css.emptyPacks}>
+          <div className={nested ? panelCss.settingNote : css.emptyPacks}>
             {favoriteList.loading
               ? t('common.loading')
               : (empty ?? t('settings.emojisStickers.noFavoritePacks'))}

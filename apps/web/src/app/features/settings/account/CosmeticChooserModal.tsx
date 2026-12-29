@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useRef } from 'react';
 import type React from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useTranslation } from 'react-i18next';
@@ -7,84 +7,35 @@ import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
 import { Select } from '@/app/components/Select';
-import { useToast } from '@/app/hooks/useToast';
-import { getErrorMessage } from '@/util/error';
+import { COSMETIC_FILE_ACCEPT, useCosmeticUploads } from '@/app/hooks/useCosmeticUploads';
 import type { RoomPackSummary } from '@/app/hooks/useUserPacks';
 import { FavoritePacksSelect } from '@/app/features/settings/emojis/SelectFavoritePacksModal';
+import type { CosmeticKind } from '@/util/cosmeticPacks';
 import * as css from './ProfileStyle.css';
 
-export interface CosmeticActionsOptions<T> {
-  client: MatrixClient | null;
-  uploadFn: (client: MatrixClient, file: File) => Promise<{ url: string; name: string }>;
-  deleteFn: (client: MatrixClient, id: string) => Promise<void>;
-  current: T;
-  onSelect: (val: T) => void;
-  maxSizeMb?: number;
-  uploadedToast: (name: string) => string;
-  deletedToast?: string;
-}
-
-export function useCosmeticActions<T>({
-  client,
-  uploadFn,
-  deleteFn,
-  current,
-  onSelect,
-  maxSizeMb = 15,
-  uploadedToast,
-  deletedToast,
-}: CosmeticActionsOptions<T>) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [uploading, setUploading] = useState(false);
+/** Uploading in the chooser selects what was uploaded; deleting takes it off everywhere */
+export function useCosmeticActions<T extends string | { url: string }>(
+  client: MatrixClient | null,
+  kind: CosmeticKind,
+  current: T | string | null,
+  onSelect: (value: string | null) => void,
+  saved: { value: T | string | null | undefined; clear: () => Promise<unknown> }
+) {
+  const { uploading, upload, remove } = useCosmeticUploads(client, kind);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !client) return;
-    const allowed = ['image/png', 'image/gif', 'image/webp', 'image/apng'];
-    if (!allowed.includes(file.type)) {
-      toast.error(t('profile.cosmetics.unsupportedFormat'));
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    if (file.size > maxSizeMb * 1024 * 1024) {
-      toast.error(t('profile.cosmetics.sizeLimit', { mb: maxSizeMb }));
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    setUploading(true);
-    try {
-      const res = await uploadFn(client, file);
-      onSelect(res.url as unknown as T);
-      toast.success(uploadedToast(res.name));
-    } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    const [url] = (await upload(files)).slice(-1);
+    if (url) onSelect(url);
   };
 
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!client) return;
-    try {
-      await deleteFn(client, id);
-      const currentId =
-        typeof current === 'object' && current !== null
-          ? (current as unknown as { url: string }).url
-          : current;
-      if (currentId === id) {
-        onSelect(null as unknown as T);
-      }
-      toast.success(
-        deletedToast ??
-          t('profile.cosmetics.deletedCustom', { defaultValue: 'Deleted custom cosmetic' })
-      );
-    } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
-    }
+  const handleDelete = async (url: string, name: string) => {
+    const isAt = (value: T | string | null | undefined) =>
+      (typeof value === 'object' ? value?.url : value) === url;
+    if (!(await remove(url, name, isAt(saved.value) ? saved.clear : undefined))) return;
+    if (isAt(current)) onSelect(null);
   };
 
   return { uploading, fileInputRef, handleUpload, handleDelete };
@@ -127,7 +78,7 @@ export interface CosmeticChooserModalProps {
   client: MatrixClient | null;
   favoritePacks: RoomPackSummary[];
   onSaveFavoritePacks: (packs: RoomPackSummary[]) => void;
-  kind: 'decoration' | 'effect' | 'nameplate' | 'profile_frame';
+  kind: CosmeticKind;
   hasOrphan?: boolean;
   gridClassName: string;
   children: React.ReactNode;
@@ -192,7 +143,7 @@ export function CosmeticChooserModal({
             type="file"
             ref={fileInputRef}
             onChange={onUploadFile}
-            accept="image/png,image/gif,image/webp,image/apng"
+            accept={COSMETIC_FILE_ACCEPT}
             style={{ display: 'none' }}
           />
           <Button

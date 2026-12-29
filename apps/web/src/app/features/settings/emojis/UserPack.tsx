@@ -2,15 +2,12 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PencilSimpleIcon, StickerIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import {
-  useUserPack,
-  saveUserPack,
-  type UserPackImage,
-  type UserPackData,
-  type PackUsage,
-} from '@/app/hooks/useUserPacks';
+import { useUserPack, type UserPackImage, type UserPackData } from '@/app/hooks/useUserPacks';
+import { useAccountData } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
+import { cosmeticKindOf } from '@/util/cosmeticPacks';
 import { getErrorMessage } from '@/util/error';
+import { PersonalPackUnreadable, changePersonalPack, replaceEmoji } from '@/util/personalPack';
 import { Button } from '@/app/components/Button';
 import {
   PackEditor,
@@ -19,7 +16,7 @@ import {
 } from '@/app/features/room/roomsettings/PackEditor';
 import * as css from './EmojisStickers.css';
 import * as panelCss from '@/app/components/Settings/Settings.css';
-import { USER_PACK } from '@/app/features/settings/emojis/imagePackTypes';
+import { USER_PACK, parsePackInfo } from '@/app/features/settings/emojis/imagePackTypes';
 import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 
 interface Props {
@@ -49,24 +46,31 @@ function toImageEntry(
   };
 }
 
-function packDataToContent(pack: PackData): UserPackData {
-  const imagesContent: Record<string, UserPackImage> = {};
-  for (const [key, img] of Object.entries(pack.images)) {
-    imagesContent[key] = {
-      url: img.url,
-      // Keep each image's own usage (a decoration stays a decoration); an image without one
-      // inherits the pack's.
-      usage: img.usage.length > 0 ? (img.usage as PackUsage[]) : (pack.usage as PackUsage[]),
-      body: img.body ?? key,
-      mimetype: img.mimetype,
-      info: img.info,
-    };
+/** The emoji and stickers of the personal pack; its cosmetics have their own page */
+function emojiEntries(pack: UserPackData): Record<string, ImageEntry> {
+  const entries: Record<string, ImageEntry> = {};
+  for (const [shortcode, img] of Object.entries(pack.images)) {
+    if (cosmeticKindOf(img.usage)) continue;
+    // One that is used like the rest of the pack follows it when that changes
+    const usage = img.usage.join() === pack.usage.join() ? [] : img.usage;
+    entries[shortcode] = toImageEntry(shortcode, { ...img, usage });
   }
-  return {
-    displayName: pack.displayName,
-    usage: pack.usage as PackUsage[],
-    images: imagesContent,
-  };
+  return entries;
+}
+
+function toContentImages(images: Record<string, ImageEntry>): Record<string, UserPackImage> {
+  return Object.fromEntries(
+    Object.entries(images).map(([key, img]) => [
+      key,
+      {
+        url: img.url,
+        usage: img.usage,
+        body: img.body ?? key,
+        mimetype: img.mimetype,
+        info: img.info,
+      },
+    ])
+  );
 }
 
 export function UserPack({ client, editing, onEdit, onBack }: Props) {
@@ -75,43 +79,36 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
   const userPack = useUserPack(client);
   const [saving, setSaving] = useState(false);
 
-  const firstImage = useMemo(
-    () => (userPack ? Object.values(userPack.images)[0] : undefined),
-    [userPack]
-  );
-
-  const packData: PackData = useMemo(
-    () =>
-      userPack
-        ? {
-            stateKey: USER_PACK,
-            displayName: userPack.displayName,
-            usage: userPack.usage,
-            images: Object.fromEntries(
-              Object.entries(userPack.images).map(([shortcode, img]) => [
-                shortcode,
-                toImageEntry(shortcode, img),
-              ])
-            ),
-          }
-        : {
-            stateKey: USER_PACK,
-            displayName: 'personal',
-            usage: ['emoticon', 'sticker'] as PackUsage[],
-            images: {},
-          },
-    [userPack]
-  );
+  const content = useAccountData(USER_PACK);
+  const packData: PackData = useMemo(() => {
+    const { avatarUrl, attribution } = parsePackInfo(content ?? undefined);
+    return {
+      stateKey: USER_PACK,
+      displayName: userPack?.displayName ?? 'personal',
+      usage: userPack?.usage ?? ['emoticon', 'sticker'],
+      images: userPack ? emojiEntries(userPack) : {},
+      avatarUrl,
+      attribution,
+    };
+  }, [userPack, content]);
+  const previewUrl = packData.avatarUrl ?? Object.values(packData.images)[0]?.url;
 
   const handleSave = useCallback(
     async (updated: PackData) => {
       setSaving(true);
       try {
-        const next = packDataToContent(updated);
-        await saveUserPack(client, next);
+        const { displayName, usage, avatarUrl, attribution } = updated;
+        const images = toContentImages(updated.images);
+        await changePersonalPack(client, (pack) =>
+          replaceEmoji(pack, { displayName, usage, images, avatarUrl, attribution })
+        );
         onBack();
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(
+          err instanceof PersonalPackUnreadable
+            ? t('settings.cosmetics.unreadable')
+            : t('common.saveFailed', { error: getErrorMessage(err) })
+        );
       } finally {
         setSaving(false);
       }
@@ -121,7 +118,14 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
 
   if (editing) {
     return (
-      <PackEditor client={client} roomId="" pack={packData} onSave={handleSave} onBack={onBack} />
+      <PackEditor
+        client={client}
+        roomId=""
+        pack={packData}
+        onSave={handleSave}
+        onBack={onBack}
+        emojiOnly
+      />
     );
   }
 
@@ -134,10 +138,10 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
 
       <div className={css.packCard}>
         <div className={css.packCardPreview}>
-          {firstImage ? (
+          {previewUrl ? (
             <AuthMediaImg
               client={client}
-              mxcUrl={firstImage.url}
+              mxcUrl={previewUrl}
               width={64}
               height={64}
               alt=""
