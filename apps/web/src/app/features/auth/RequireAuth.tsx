@@ -17,6 +17,7 @@ import { AppLoading, FADE_OUT_MS } from '@/app/components/AppLoading';
 import { DataSync } from '@/app/data';
 import { fetchServerUploadLimit } from '@/util/serverCapabilities';
 import { getErrorMessage } from '@/util/error';
+import { errorCode } from '@/core/client';
 import { SessionError } from './SessionError';
 import { OtherTab } from './OtherTab';
 
@@ -133,10 +134,18 @@ export function RequireAuth({ children }: Props) {
         }, FADE_OUT_MS);
       } catch (err) {
         console.error('[RequireAuth] Failed to resume session:', err);
-        if (!cancelled) {
-          setError(getErrorMessage(err));
-          setStatus('error');
+        if (cancelled) return;
+        // This device lost the account's encryption store. Restoring over a new one would publish
+        // other device keys than the session's own, so the account is signed out like an ended one.
+        if (errorCode(err) === 'storeMissing') {
+          logout(creds.userId).catch((signOutError) => {
+            setError(getErrorMessage(signOutError));
+            setStatus('error');
+          });
+          return;
         }
+        setError(getErrorMessage(err));
+        setStatus('error');
       }
     };
 

@@ -52,6 +52,9 @@ struct MudrixApp: App {
                         Button("common.retry") { Task { await session.retryRestore() } }
                             .buttonStyle(PrimaryButtonStyle())
                             .frame(maxWidth: WZ.Size.sidebar)
+                        Button("auth.signOut") { Task { await session.signOutUnrestored() } }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .frame(maxWidth: WZ.Size.sidebar)
                     }
                     .padding(WZ.Space.space9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -159,9 +162,10 @@ enum AppServices {
     private static var started = false
     private static var presenceShown = false
 
-    /// Signs in and starts the account when no screen has done so yet
+    /// Signs in and starts the account when no screen has done so yet. Only background work calls
+    /// this, so it never signs an account out.
     static func wake() async {
-        await session.restore()
+        await session.restore(allowSignOut: false)
         await loginChanged()
     }
 

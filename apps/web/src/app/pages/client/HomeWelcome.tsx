@@ -20,9 +20,11 @@ import {
   newDmOpenAtom,
   openRoomThreadAtom,
   pendingEventJumpAtom,
+  sessionKeysBrokenAtom,
   sessionVerificationAtom,
   settingsOpenAtom,
   settingsPageAtom,
+  signInAgainOpenAtom,
   verifySkippedDeviceAtom,
   type SettingsPage,
 } from '@/app/store/atoms';
@@ -167,6 +169,8 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const setOpenRoomThread = useSetAtom(openRoomThreadAtom);
   const openRoomPreview = useOpenRoomPreview();
   const { status: verification } = useAtomValue(sessionVerificationAtom);
+  const keysBroken = useAtomValue(sessionKeysBrokenAtom);
+  const setSignInAgainOpen = useSetAtom(signInAgainOpenAtom);
   const [skippedDevice, setSkippedDevice] = useAtom(verifySkippedDeviceAtom);
   const deviceId = client.session().deviceId;
   const { data: profile } = useProfile(client.userId());
@@ -310,7 +314,16 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   ];
 
   const setup: Action[] = [];
-  if (verification === 'no-identity' || verification === 'unverified') {
+  if (keysBroken) {
+    setup.push({
+      id: 'encryption',
+      icon: <ShieldWarningIcon size={20} />,
+      title: t('verification.signInAgain.title'),
+      description: t('verification.signInAgain.short'),
+      onClick: () => setSignInAgainOpen(true),
+      warning: true,
+    });
+  } else if (verification === 'no-identity' || verification === 'unverified') {
     // An ordinary row the person can leave alone: no dialog, and it stays away once dismissed for
     // this session's device.
     if (!deviceId || skippedDevice !== deviceId)

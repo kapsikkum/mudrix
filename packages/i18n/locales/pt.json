@@ -3243,6 +3243,19 @@
       "verifiedReset": "A identidade verificada de {{name}} foi redefinida. Não é possível enviar mensagens até você retirar a verificação.",
       "withdraw": "Retirar verificação",
       "failed": "Não foi possível atualizar a identidade: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Entre novamente para corrigir a criptografia",
+      "short": "Seus outros dispositivos não conseguem mais verificar esta sessão.",
+      "why": "As chaves de criptografia deste dispositivo não são mais as que o servidor tem para ele, por isso seus outros dispositivos não conseguem verificá-lo. Sair e entrar de novo resolve.",
+      "enterKey": "Depois você vai precisar da sua chave de recuperação para ler as mensagens antigas. Digite-a agora: o Mudrix confere se ela funciona e se todas as chaves das mensagens estão salvas antes de sair da conta.",
+      "noKey": "Depois você vai precisar de uma chave de recuperação para ler as mensagens antigas e ainda não tem uma. Configure uma primeiro.",
+      "noWay": "Você não tem uma chave de recuperação e não é possível configurar uma neste dispositivo. Depois, só vai conseguir ler as mensagens criptografadas antigas se ainda estiver conectado em outro dispositivo.",
+      "check": "Conferir e sair",
+      "skip": "Sair sem conferir",
+      "skipTitle": "Sair sem conferir?",
+      "skipBody": "Se a sua chave de recuperação não funcionar e você não estiver conectado em nenhum outro dispositivo, não vai mais conseguir ler suas mensagens criptografadas antigas.",
+      "noBackup": "A chave está certa, mas as chaves das suas mensagens não estão salvas com ela. Se você sair agora, pode perder mensagens antigas."
     }
   },
   "titleBar": {

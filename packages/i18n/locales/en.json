@@ -3243,6 +3243,19 @@
       "verifiedReset": "{{name}}'s verified identity was reset. Messages can't be sent until you withdraw the verification.",
       "withdraw": "Withdraw verification",
       "failed": "Couldn't update the identity: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Sign in again to fix encryption",
+      "short": "Your other devices can't verify this session any more.",
+      "why": "The encryption keys on this device are no longer the ones the server has for it, so your other devices can't verify it. Signing out and in again fixes that.",
+      "enterKey": "You need your recovery key afterwards to read your older messages. Enter it now, and Mudrix makes sure it works and that all your message keys are backed up before it signs you out.",
+      "noKey": "You need a recovery key to read your older messages afterwards, and you don't have one yet. Set one up first.",
+      "noWay": "You don't have a recovery key, and one can't be set up on this device. Afterwards you can only read your older encrypted messages if another of your devices is still signed in.",
+      "check": "Check and sign out",
+      "skip": "Sign out without checking",
+      "skipTitle": "Sign out without checking?",
+      "skipBody": "If your recovery key doesn't work and none of your other devices are signed in, you can't read your older encrypted messages any more.",
+      "noBackup": "This key is right, but your message keys aren't backed up with it. If you sign out now, you might lose older messages."
     }
   },
   "titleBar": {

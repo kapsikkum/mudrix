@@ -169,6 +169,7 @@ export const body = style({
 
 export const footer = style({
   display: 'flex',
+  flexWrap: 'wrap',
   justifyContent: 'flex-end',
   gap: '8px',
   padding: '12px 24px 20px',

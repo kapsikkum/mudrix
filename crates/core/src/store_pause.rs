@@ -156,6 +156,7 @@ mod tests {
             refresh_token: None,
             oauth_client_id: None,
         };
+        MudrixClient::create_store_for_tests(&session, &store(&dir)).await;
         let client = MudrixClient::restore(session, store(&dir)).await.unwrap();
         TestClient {
             client: Arc::new(client),

@@ -5529,6 +5529,19 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.encryptionStatus", [])
     }
 
+    /// Whether the server publishes other keys for this session than its own crypto store
+    /// holds (other devices then refuse to verify it). False before the first key upload.
+    public func sessionKeysMismatch() async throws -> Bool {
+        try await call("MudrixClient.sessionKeysMismatch", [])
+    }
+
+    /// Makes sure signing out loses no messages: the recovery key works, and every room key
+    /// of this session is in the key backup (waits for the upload). Errors:
+    /// `wrongRecoveryKey`, `noKeyBackup`.
+    public func checkRecoveryKey(recoveryKey: String) async throws {
+        _ = try await call("MudrixClient.checkRecoveryKey", [.value(recoveryKey)]) as Empty
+    }
+
     @discardableResult
     public func watchEncryptionStatus(listener: @escaping @Sendable (EncryptionStatus) -> Void) -> Subscription {
         watch("MudrixClient.watchEncryptionStatus", [.listener(EncryptionStatus.self, listener)])

@@ -3243,6 +3243,19 @@
       "verifiedReset": "De geverifieerde identiteit van {{name}} is gereset. Er kunnen geen berichten worden verstuurd totdat je de verificatie intrekt.",
       "withdraw": "Verificatie intrekken",
       "failed": "Kon de identiteit niet bijwerken: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Meld je opnieuw aan om de versleuteling te herstellen",
+      "short": "Je andere apparaten kunnen deze sessie niet meer verifiëren.",
+      "why": "De sleutels op dit apparaat zijn niet meer die welke de server ervoor heeft, dus je andere apparaten kunnen het niet verifiëren. Afmelden en weer aanmelden lost dat op.",
+      "enterKey": "Daarna heb je je herstelsleutel nodig om oudere berichten te lezen. Vul hem nu in: Mudrix controleert of hij werkt en of al je berichtsleutels zijn opgeslagen voordat je wordt afgemeld.",
+      "noKey": "Daarna heb je een herstelsleutel nodig om oudere berichten te lezen, en die heb je nog niet. Stel er eerst een in.",
+      "noWay": "Je hebt geen herstelsleutel en op dit apparaat kun je er geen instellen. Je oudere versleutelde berichten kun je daarna alleen lezen als je nog op een ander apparaat bent aangemeld.",
+      "check": "Controleren en afmelden",
+      "skip": "Afmelden zonder controle",
+      "skipTitle": "Afmelden zonder controle?",
+      "skipBody": "Als je herstelsleutel niet werkt en je op geen ander apparaat bent aangemeld, kun je je oudere versleutelde berichten niet meer lezen.",
+      "noBackup": "De sleutel klopt, maar je berichtsleutels zijn er niet mee opgeslagen. Als je je nu afmeldt, raak je misschien oudere berichten kwijt."
     }
   },
   "titleBar": {

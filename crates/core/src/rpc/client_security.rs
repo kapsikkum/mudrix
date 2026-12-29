@@ -24,6 +24,19 @@ rpc_methods! {
             Ok(this.encryption_status().await)
         }
 
+        /// Whether the server publishes other keys for this session than its own crypto store
+        /// holds (other devices then refuse to verify it). False before the first key upload.
+        call fn sessionKeysMismatch() -> bool {
+            this.session_keys_mismatch().await
+        }
+
+        /// Makes sure signing out loses no messages: the recovery key works, and every room key
+        /// of this session is in the key backup (waits for the upload). Errors:
+        /// `wrongRecoveryKey`, `noKeyBackup`.
+        call fn checkRecoveryKey(recovery_key: String) -> () {
+            this.check_recovery_key(&recovery_key).await
+        }
+
         watch fn watchEncryptionStatus(listener: Listener<EncryptionStatus>) -> Subscription {
             Ok(listener.clone().watch(async move {
                 this.watch_encryption_status(|status| listener.emit(&status)).await

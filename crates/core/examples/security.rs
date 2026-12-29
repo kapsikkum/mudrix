@@ -75,7 +75,7 @@ async fn main() -> Result<(), BoxError> {
         &user,
         &password,
         "security test setup",
-        None,
+        std::env::var("WZ_REGISTRATION_TOKEN").ok().as_deref(),
         store("setup"),
     )
     .await?
@@ -113,6 +113,14 @@ async fn main() -> Result<(), BoxError> {
         key
     };
     println!("recovery key set up on device A (was {})", status.recovery);
+    a.check_recovery_key(&key).await?;
+    let other_key = "EsTj qaTo qNVq rBcv XWjV Yjuk nGHC 5UJL 6Dg9 4oxB aYBZ Bx2D";
+    assert!(matches!(
+        a.check_recovery_key(other_key).await,
+        Err(mudrix_core::Error::WrongRecoveryKey)
+    ));
+    assert!(!a.session_keys_mismatch().await?);
+    println!("the recovery key checks out, another one doesn't");
 
     let (b, session_b) =
         MudrixClient::login_password(&server, &user, &password, "security test B", store("b"))

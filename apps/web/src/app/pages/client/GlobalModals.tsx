@@ -6,7 +6,11 @@ import { ImageCropModal } from '@/app/components/ImageCropModal';
 import { CreateRoomModal, InviteModal } from '@/app/features/room';
 import { EmojiPicker, ReportMessageModal } from '@/app/features/timeline';
 import { NewDmModal } from '@/app/features/dm/NewDmModal';
-import { VerificationBanner, EmojiVerificationModal } from '@/app/features/device';
+import {
+  VerificationBanner,
+  EmojiVerificationModal,
+  SignInAgainModal,
+} from '@/app/features/device';
 import {
   RecoveryKeyModal,
   EnterRecoveryKeyModal,
@@ -92,6 +96,7 @@ export function GlobalModals() {
       <WhatsNewModal />
       <DesktopSourcePicker />
       <EmojiVerificationModal />
+      <SignInAgainModal />
       <RecoveryKeyModal />
       <EnterRecoveryKeyModal />
       <CrossSigningUiaModal />

@@ -3365,6 +3365,19 @@
       "verifiedReset": "Zweryfikowana tożsamość użytkownika {{name}} została zresetowana. Nie można wysyłać wiadomości, dopóki nie wycofasz weryfikacji.",
       "withdraw": "Wycofaj weryfikację",
       "failed": "Nie udało się zaktualizować tożsamości: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Zaloguj się ponownie, aby naprawić szyfrowanie",
+      "short": "Twoje inne urządzenia nie mogą już zweryfikować tej sesji.",
+      "why": "Klucze szyfrowania na tym urządzeniu nie są już tymi, które zna serwer, więc twoje inne urządzenia nie mogą go zweryfikować. Wystarczy wylogować się i zalogować ponownie.",
+      "enterKey": "Potem będzie potrzebny klucz odzyskiwania, aby odczytać starsze wiadomości. Wpisz go teraz: zanim nastąpi wylogowanie, Mudrix sprawdzi, czy działa i czy wszystkie klucze wiadomości mają kopię zapasową.",
+      "noKey": "Potem będzie potrzebny klucz odzyskiwania, aby odczytać starsze wiadomości, a jeszcze go nie masz. Najpierw go skonfiguruj.",
+      "noWay": "Nie masz klucza odzyskiwania i nie da się go skonfigurować na tym urządzeniu. Starsze zaszyfrowane wiadomości odczytasz potem tylko wtedy, gdy masz jeszcze zalogowane inne urządzenie.",
+      "check": "Sprawdź i wyloguj",
+      "skip": "Wyloguj bez sprawdzania",
+      "skipTitle": "Wylogować bez sprawdzania?",
+      "skipBody": "Jeśli klucz odzyskiwania nie działa i nie masz zalogowanego innego urządzenia, nie odczytasz już starszych zaszyfrowanych wiadomości.",
+      "noBackup": "Klucz jest prawidłowy, ale klucze wiadomości nie mają nim zabezpieczonej kopii. Jeśli wylogujesz się teraz, możesz stracić starsze wiadomości."
     }
   },
   "titleBar": {

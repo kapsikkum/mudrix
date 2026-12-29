@@ -37,6 +37,10 @@ pub enum Error {
     /// The app cancelled the call (a media download)
     #[error("cancelled")]
     Cancelled,
+    /// A restored session's crypto store is gone from the device. Restoring over a new, empty
+    /// one would create another Olm account and publish its keys over the session's own.
+    #[error("this device's encryption data is missing")]
+    StoreMissing,
     /// The key backup can't be read on this device: there is none, or its key isn't here yet
     #[error("this device has no key backup it can read")]
     NoKeyBackup,

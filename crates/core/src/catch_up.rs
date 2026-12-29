@@ -262,6 +262,7 @@ mod tests {
             cache_location: None,
             push_room: None,
         };
+        MudrixClient::create_store_for_tests(&session, &store).await;
         let client = MudrixClient::restore(session, store).await.unwrap();
         (Arc::new(client), dir)
     }

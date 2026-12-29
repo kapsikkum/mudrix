@@ -14,8 +14,10 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import {
   emojiVerificationAtom,
+  sessionKeysBrokenAtom,
   sessionVerificationAtom,
   settingsPageAtom,
+  signInAgainOpenAtom,
 } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { startSasVerification } from '@/app/features/device/startSasVerification';
@@ -64,6 +66,8 @@ export function Sessions() {
     verifyWithRecoveryKey,
   } = useSessionVerificationActions(client);
   const setSettingsPage = useSetAtom(settingsPageAtom);
+  const keysBroken = useAtomValue(sessionKeysBrokenAtom);
+  const setSignInAgainOpen = useSetAtom(signInAgainOpenAtom);
   const [qrLinkAvailable, setQrLinkAvailable] = useState(false);
   const [linkingDevice, setLinkingDevice] = useState(false);
   useEffect(() => {
@@ -368,7 +372,20 @@ export function Sessions() {
                   onRemove={handleRemove}
                   onRename={handleRename}
                   footer={
-                    currentDevice.isVerified === false ? (
+                    keysBroken ? (
+                      <div className={css.verifyFooter}>
+                        <p className={css.verifyHint}>{t('verification.signInAgain.short')}</p>
+                        <div className={css.verifyActions}>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setSignInAgainOpen(true)}
+                          >
+                            {t('verification.signInAgain.title')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : currentDevice.isVerified === false ? (
                       <div className={css.verifyFooter}>
                         <p className={css.verifyHint}>
                           {sessionStatus === 'no-identity'

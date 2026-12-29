@@ -3243,6 +3243,19 @@
       "verifiedReset": "Die verifizierte Identität von {{name}} wurde zurückgesetzt. Nachrichten können erst gesendet werden, wenn du die Verifizierung zurückziehst.",
       "withdraw": "Verifizierung zurückziehen",
       "failed": "Identität konnte nicht aktualisiert werden: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Neu anmelden, um die Verschlüsselung zu reparieren",
+      "short": "Deine anderen Geräte können diese Sitzung nicht mehr verifizieren.",
+      "why": "Die Schlüssel auf diesem Gerät sind nicht mehr die, die der Server dafür kennt. Deine anderen Geräte können es deshalb nicht verifizieren. Ab- und wieder anmelden behebt das.",
+      "enterKey": "Danach brauchst du deinen Wiederherstellungsschlüssel, um ältere Nachrichten zu lesen. Gib ihn jetzt ein: Mudrix prüft, ob er funktioniert und ob alle Nachrichtenschlüssel gesichert sind, bevor du abgemeldet wirst.",
+      "noKey": "Um danach ältere Nachrichten zu lesen, brauchst du einen Wiederherstellungsschlüssel, und du hast noch keinen. Richte zuerst einen ein.",
+      "noWay": "Du hast keinen Wiederherstellungsschlüssel, und auf diesem Gerät lässt sich keiner einrichten. Ältere verschlüsselte Nachrichten kannst du danach nur lesen, wenn du noch auf einem anderen Gerät angemeldet bist.",
+      "check": "Prüfen und abmelden",
+      "skip": "Ohne Prüfung abmelden",
+      "skipTitle": "Ohne Prüfung abmelden?",
+      "skipBody": "Wenn dein Wiederherstellungsschlüssel nicht funktioniert und du auf keinem anderen Gerät angemeldet bist, kannst du ältere verschlüsselte Nachrichten nicht mehr lesen.",
+      "noBackup": "Der Schlüssel stimmt, aber deine Nachrichtenschlüssel sind damit nicht gesichert. Wenn du dich jetzt abmeldest, verlierst du vielleicht ältere Nachrichten."
     }
   },
   "titleBar": {

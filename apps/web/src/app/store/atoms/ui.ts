@@ -292,6 +292,10 @@ export const sessionVerificationAtom = atom<SessionVerificationState>({
   hasRecoveryKey: false,
 });
 
+/** The server has other keys for this session than it uses: only signing in again helps */
+export const sessionKeysBrokenAtom = atom(false);
+export const signInAgainOpenAtom = atom(false);
+
 export const verifySkippedDeviceAtom = atomWithAccountStorage<string | null>(
   STORAGE_KEY_VERIFY_SKIPPED_DEVICE,
   null

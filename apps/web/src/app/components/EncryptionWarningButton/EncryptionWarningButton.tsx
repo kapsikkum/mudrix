@@ -2,7 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { WarningIcon } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
-import { sessionVerificationAtom, settingsOpenAtom, settingsPageAtom } from '@/app/store/atoms';
+import {
+  sessionKeysBrokenAtom,
+  sessionVerificationAtom,
+  settingsOpenAtom,
+  settingsPageAtom,
+  signInAgainOpenAtom,
+} from '@/app/store/atoms';
 import * as css from './EncryptionWarningButton.css';
 
 export function EncryptionWarningButton() {
@@ -11,12 +17,23 @@ export function EncryptionWarningButton() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsPage = useSetAtom(settingsPageAtom);
 
-  if (status !== 'no-identity' && status !== 'unverified') return null;
+  const broken = useAtomValue(sessionKeysBrokenAtom);
+  const setSignInAgain = useSetAtom(signInAgainOpenAtom);
+
+  if (!broken && status !== 'no-identity' && status !== 'unverified') return null;
 
   const notSetUp = status === 'no-identity';
-  const label = notSetUp ? t('verification.session.setupButton') : t('verification.session.title');
+  const label = broken
+    ? t('verification.signInAgain.title')
+    : notSetUp
+      ? t('verification.session.setupButton')
+      : t('verification.session.title');
 
   const handleClick = () => {
+    if (broken) {
+      setSignInAgain(true);
+      return;
+    }
     setSettingsPage(notSetUp ? 'encryption' : 'sessions');
     setSettingsOpen(true);
   };
