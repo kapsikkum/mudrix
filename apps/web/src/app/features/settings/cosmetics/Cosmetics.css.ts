@@ -66,6 +66,7 @@ export const tab = style({
   minHeight: '36px',
   paddingBlock: '6px',
   paddingInline: '10px',
+  '@media': { '(max-width: 768px)': { paddingInline: '6px' } },
   border: 'none',
   borderRadius: vars.radius.sm,
   background: 'transparent',

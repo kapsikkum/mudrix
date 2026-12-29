@@ -3153,7 +3153,7 @@
       "uploadsDone": "Yüklemelerin hazır",
       "unreadable": "Yüklemelerin sunucudan okunamadı, bu yüzden hiçbir şey değiştirilmedi. Tekrar dene.",
       "change": "Kozmetikleri değiştir",
-      "changeNote": "Avatar süsleri, efektler, isim plakaları ve çerçeveler.",
+      "changeNote": "Avatar dekorasyonları, efektler, isim plakaları ve çerçeveler.",
       "more": "Odalarınızdan ve alanlarınızdan daha fazlası",
       "addPack": "{{name}} paketini paketlerinize ekleyin",
       "removePack": "{{name}} paketini paketlerinizden kaldırın",
@@ -3162,13 +3162,13 @@
       "showAll": "Tümünü göster ({{total}})",
       "search": "Kozmetik ara…",
       "tab": {
-        "decoration": "Süsler",
+        "decoration": "Dekorasyonlar",
         "effect": "Efektler",
         "nameplate": "İsim plakaları",
         "profile_frame": "Çerçeveler"
       },
       "kind": {
-        "decoration": "Süs",
+        "decoration": "Dekorasyon",
         "effect": "Efekt",
         "nameplate": "İsim plakası",
         "profile_frame": "Çerçeve"

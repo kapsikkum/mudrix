@@ -3152,7 +3152,7 @@
       "deleteBody": "Es wird aus deinen Uploads entfernt. Wenn du es gerade trägst, verschwindet es auch aus deinem Profil.",
       "uploadsDone": "Deine Uploads sind bereit",
       "unreadable": "Deine Uploads konnten nicht vom Server gelesen werden, daher wurde nichts geändert. Versuche es erneut.",
-      "change": "Cosmetics ändern",
+      "change": "Kosmetik ändern",
       "changeNote": "Avatar-Dekorationen, Effekte, Namensschilder und Rahmen.",
       "more": "Mehr aus deinen Räumen und Spaces",
       "addPack": "{{name}} zu deinen Packs hinzufügen",
@@ -3160,7 +3160,7 @@
       "dropHere": "Zum Hochladen ablegen",
       "uploadLimit": "PNG, GIF oder WebP, bis {{mb}} MB",
       "showAll": "Alle anzeigen ({{total}})",
-      "search": "Cosmetics suchen…",
+      "search": "Kosmetik suchen…",
       "tab": {
         "decoration": "Dekorationen",
         "effect": "Effekte",
