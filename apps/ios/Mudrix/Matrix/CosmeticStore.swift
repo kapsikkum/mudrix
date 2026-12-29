@@ -251,7 +251,7 @@ final class CosmeticStore: ObservableObject {
     private func show(_ problem: CosmeticUpload.Problem, kind: CosmeticKind) {
         switch problem {
         case .unsupported: message = String(localized: "profile.cosmetics.unsupportedFormat")
-        case .tooLarge: message = L10n.format("profile.cosmetics.sizeLimit", CosmeticUpload.maxMegabytes(of: kind))
+        case .tooLarge: message = L10n.format("profile.cosmetics.sizeLimit", "\(CosmeticUpload.maxMegabytes(of: kind))")
         }
     }
 

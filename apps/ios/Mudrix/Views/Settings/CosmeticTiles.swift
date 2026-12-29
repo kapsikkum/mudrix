@@ -31,7 +31,7 @@ struct CosmeticItemGrid<First: View, Tile: View>: View {
             }
             if shown.count < items.count {
                 Button { showingAll = true } label: {
-                    Text(L10n.format("settings.cosmetics.showAll", items.count))
+                    Text(L10n.format("settings.cosmetics.showAll", "\(items.count)"))
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.control)
                         .padding(.horizontal, WZ.Space.space5)
@@ -74,7 +74,7 @@ struct CosmeticUploadTile: View {
             }
             Text(String(localized: "settings.emojisStickers.upload"))
                 .font(.wizard(WZ.FontSize.md, .semibold))
-            Text(L10n.format("settings.cosmetics.uploadLimit", CosmeticUpload.maxMegabytes(of: kind)))
+            Text(L10n.format("settings.cosmetics.uploadLimit", "\(CosmeticUpload.maxMegabytes(of: kind))"))
                 .font(.wizard(WZ.FontSize.xs))
                 .foregroundStyle(theme.textMuted)
                 .multilineTextAlignment(.center)
