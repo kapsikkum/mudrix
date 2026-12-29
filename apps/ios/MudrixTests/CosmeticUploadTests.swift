@@ -163,4 +163,81 @@ final class CosmeticUploadTests: XCTestCase {
         XCTAssertNil(try CosmeticUpload.removing(shortcode: "none", from: fullPack))
         XCTAssertNil(try CosmeticUpload.removing(shortcode: "cat", from: nil))
     }
+
+    // MARK: Emoji and stickers in the same pack
+
+    func testOnlyEmojiAndStickersAreListed() {
+        let listed = CosmeticUpload.emojiImages(of: fullPack)
+        XCTAssertEqual(listed.map(\.shortcode), ["smile"])
+        XCTAssertEqual(listed.first?.url, "mxc://s/smile")
+        XCTAssertTrue(CosmeticUpload.emojiImages(of: nil).isEmpty)
+    }
+
+    func testAnImageWithoutUsageFollowsThePackUsage() {
+        let cosmeticPack: [String: Any] = [
+            "pack": ["usage": ["nameplate"]] as [String: Any],
+            "images": [
+                "plate": ["url": "mxc://s/plate"] as [String: Any],
+                "face": ["url": "mxc://s/face", "usage": ["emoticon"]] as [String: Any],
+            ] as [String: Any],
+        ]
+        XCTAssertEqual(CosmeticUpload.emojiImages(of: cosmeticPack).map(\.shortcode), ["face"])
+        let noUsage: [String: Any] = ["images": ["a": ["url": "mxc://s/a"] as [String: Any]] as [String: Any]]
+        XCTAssertEqual(CosmeticUpload.emojiImages(of: noUsage).map(\.shortcode), ["a"])
+    }
+
+    func testEveryCosmeticUsageIsLeftOut() {
+        for usage in ["profile_decoration", "avatar_decoration", "profile_effect", "nameplate", "profile_frame"] {
+            let pack: [String: Any] = ["images": ["a": ["url": "mxc://s/a", "usage": [usage]] as [String: Any]] as [String: Any]]
+            XCTAssertTrue(CosmeticUpload.emojiImages(of: pack).isEmpty, usage)
+        }
+    }
+
+    func testAnEmojiNeverReplacesACosmeticWithTheSameShortcode() throws {
+        let added = try CosmeticUpload.addingEmoji(to: fullPack, shortcode: "cat", url: "mxc://s/new", mimetype: "image/png")
+        XCTAssertEqual(added.shortcode, "cat_1")
+        XCTAssertEqual(entry(added.content, "cat_1")?["url"] as? String, "mxc://s/new")
+        XCTAssertEqual(NSDictionary(dictionary: entry(added.content, "cat") ?? [:]),
+                       NSDictionary(dictionary: entry(fullPack, "cat") ?? [:]))
+        XCTAssertEqual(CosmeticUpload.emojiImages(of: added.content).map(\.shortcode), ["cat_1", "smile"])
+    }
+
+    func testTheFreeShortcodeSkipsTakenOnes() throws {
+        var pack = fullPack
+        var images = try XCTUnwrap(pack["images"] as? [String: Any])
+        images["cat_1"] = ["url": "mxc://s/other", "usage": ["nameplate"]] as [String: Any]
+        pack["images"] = images
+        let added = try CosmeticUpload.addingEmoji(to: pack, shortcode: "cat", url: "mxc://s/new", mimetype: "image/png")
+        XCTAssertEqual(added.shortcode, "cat_2")
+        XCTAssertEqual(entry(added.content, "cat_1")?["url"] as? String, "mxc://s/other")
+    }
+
+    func testAnEmojiWithTheSameShortcodeAsAnEmojiIsReplacedAndTheRestIsKept() throws {
+        let added = try CosmeticUpload.addingEmoji(to: fullPack, shortcode: "smile", url: "mxc://s/new", mimetype: "image/gif")
+        XCTAssertEqual(added.shortcode, "smile")
+        XCTAssertEqual(entry(added.content, "smile")?["url"] as? String, "mxc://s/new")
+        XCTAssertEqual(NSDictionary(dictionary: entry(added.content, "cat") ?? [:]),
+                       NSDictionary(dictionary: entry(fullPack, "cat") ?? [:]))
+        XCTAssertNotNil(added.content["org.example.extra"])
+        XCTAssertEqual((added.content["pack"] as? [String: Any])?["avatar_url"] as? String, "mxc://s/pack")
+    }
+
+    func testAnEmojiInANewPackMakesTheEmojiPack() throws {
+        let added = try CosmeticUpload.addingEmoji(to: nil, shortcode: "hi", url: "mxc://s/hi", mimetype: "image/png")
+        XCTAssertEqual((added.content["pack"] as? [String: Any])?["usage"] as? [String], ["emoticon", "sticker"])
+        XCTAssertNil(entry(added.content, "hi")?["usage"])
+    }
+
+    func testAnEmojiInAPackOfACosmeticUsageStaysAnEmoji() throws {
+        let pack: [String: Any] = ["pack": ["usage": ["nameplate"]] as [String: Any], "images": [String: Any]()]
+        let added = try CosmeticUpload.addingEmoji(to: pack, shortcode: "hi", url: "mxc://s/hi", mimetype: "image/png")
+        XCTAssertEqual(CosmeticUpload.emojiImages(of: added.content).map(\.shortcode), ["hi"])
+    }
+
+    func testRemovingAnEmojiNeverRemovesACosmetic() throws {
+        XCTAssertNil(try CosmeticUpload.removingEmoji(shortcode: "cat", from: fullPack))
+        let after = try XCTUnwrap(try CosmeticUpload.removingEmoji(shortcode: "smile", from: fullPack))
+        XCTAssertEqual((after["images"] as? [String: Any])?.keys.sorted(), ["cat"])
+        XCTAssertNil(try CosmeticUpload.removingEmoji(shortcode: "none", from: fullPack))
+    }
 }

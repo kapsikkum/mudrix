@@ -104,4 +104,56 @@ enum CosmeticUpload {
         content["images"] = images
         return content
     }
+
+    // MARK: Emoji and stickers in the same pack
+
+    /// What a pack image is used for: its own `usage`, else the pack's, else emoji and stickers (as `parsePack` reads it)
+    private static func effectiveUsage(of image: [String: Any], in content: [String: Any]) -> [String] {
+        func list(_ value: Any?) -> [String] { (value as? [Any])?.compactMap { $0 as? String } ?? [] }
+        let packUsage = list((content["pack"] as? [String: Any])?["usage"])
+        let own = list(image["usage"])
+        if !own.isEmpty { return own }
+        return packUsage.isEmpty ? CosmeticPacks.defaultUsage : packUsage
+    }
+
+    private static func isCosmetic(_ image: [String: Any], in content: [String: Any]) -> Bool {
+        CosmeticPacks.kind(of: effectiveUsage(of: image, in: content)) != nil
+    }
+
+    /// The emoji and stickers of the personal pack, by shortcode; the cosmetics in it are left out
+    static func emojiImages(of pack: [String: Any]?) -> [(shortcode: String, url: String)] {
+        guard let content = pack, let images = content["images"] as? [String: Any] else { return [] }
+        return images.compactMap { shortcode, raw -> (shortcode: String, url: String)? in
+            guard let image = raw as? [String: Any], let url = image["url"] as? String,
+                  !isCosmetic(image, in: content) else { return nil }
+            return (shortcode, url)
+        }.sorted { $0.shortcode < $1.shortcode }
+    }
+
+    /// The pack with one more emoji. A shortcode that a cosmetic holds is never taken over: the emoji gets the next
+    /// free one (`name_1`, ...). An emoji with the same shortcode is replaced, as before.
+    static func addingEmoji(to pack: [String: Any]?, shortcode: String, url: String,
+                            mimetype: String) throws -> (content: [String: Any], shortcode: String) {
+        var content = pack ?? [:]
+        var images = try storedImages(of: content) ?? [:]
+        var code = shortcode
+        var counter = 1
+        while let existing = images[code], (existing as? [String: Any]).map({ isCosmetic($0, in: content) }) ?? true {
+            code = "\(shortcode)_\(counter)"
+            counter += 1
+        }
+        var entry: [String: Any] = ["url": url, "body": shortcode, "info": ["mimetype": mimetype] as [String: Any]]
+        if content["pack"] == nil { content["pack"] = ["usage": CosmeticPacks.defaultUsage] as [String: Any] }
+        if CosmeticPacks.kind(of: effectiveUsage(of: entry, in: content)) != nil { entry["usage"] = CosmeticPacks.defaultUsage }
+        images[code] = entry
+        content["images"] = images
+        return (content, code)
+    }
+
+    /// The pack without the emoji `shortcode`; nil when there is none, and a cosmetic is never removed this way
+    static func removingEmoji(shortcode: String, from pack: [String: Any]?) throws -> [String: Any]? {
+        guard let content = pack, let images = try storedImages(of: content),
+              let image = images[shortcode] as? [String: Any], !isCosmetic(image, in: content) else { return nil }
+        return try removing(shortcode: shortcode, from: content)
+    }
 }

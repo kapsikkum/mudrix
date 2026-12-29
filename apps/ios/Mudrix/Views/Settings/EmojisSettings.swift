@@ -19,9 +19,7 @@ struct EmojisSettings: View {
     @State private var error: String?
 
     private var images: [(shortcode: String, url: String)] {
-        (pack["images"] as? [String: [String: Any]] ?? [:])
-            .compactMap { key, value in (value["url"] as? String).map { (key, $0) } }
-            .sorted { $0.shortcode < $1.shortcode }
+        CosmeticUpload.emojiImages(of: pack)
     }
 
     var body: some View {
@@ -179,27 +177,17 @@ struct EmojisSettings: View {
         let code = shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
             .replacingOccurrences(of: " ", with: "_")
         await save { current in
-            var content = current ?? [:]
-            var images = content["images"] as? [String: Any] ?? [:]
-            images[code] = ["url": pendingImage.url, "body": code, "info": ["mimetype": pendingImage.mime]]
-            content["images"] = images
-            if content["pack"] == nil { content["pack"] = ["usage": ["emoticon", "sticker"]] }
-            return content
+            try CosmeticUpload.addingEmoji(to: current, shortcode: code, url: pendingImage.url, mimetype: pendingImage.mime).content
         }
         self.pendingImage = nil
     }
 
     private func removeImage(_ code: String) async {
-        await save { current in
-            guard var content = current, var images = content["images"] as? [String: Any] else { return nil }
-            images.removeValue(forKey: code)
-            content["images"] = images
-            return content
-        }
+        await save { current in try CosmeticUpload.removingEmoji(shortcode: code, from: current) }
     }
 
     /// Reads the pack again, changes it and writes it, so what other devices added meanwhile is kept
-    private func save(_ change: @escaping @MainActor ([String: Any]?) -> [String: Any]?) async {
+    private func save(_ change: @escaping @MainActor ([String: Any]?) throws -> [String: Any]?) async {
         do {
             if let content = try await session.changePersonalPack(change) { pack = content }
         } catch {
