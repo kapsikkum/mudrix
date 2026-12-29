@@ -832,7 +832,7 @@ mod tests {
                     .unwrap()
                     .pop_front()
                     .unwrap_or_else(|| Ok(Vec::new()));
-                async move { result.map_err(|e| Error::Sdk(e)) }
+                async move { result.map_err(Error::Sdk) }
             },
             receiver,
             move |widgets| seen.lock().unwrap().push(widgets),

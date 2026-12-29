@@ -165,6 +165,16 @@ pub fn get_if_ready<R: tauri::Runtime>(app: &AppHandle<R>) -> Option<DesktopSett
     Some(settings)
 }
 
+/// Apply a patch, persist it and return the new settings. Side effects (autostart
+/// entry, tray check mark) are the caller's business, see `shell::apply_settings`.
+pub fn update(app: &crate::rt::AppHandle, patch: &SettingsPatch) -> DesktopSettings {
+    let state = app.state::<SettingsState>();
+    let mut guard = state.0.lock().unwrap();
+    guard.apply(patch);
+    save(app, &guard);
+    guard.clone()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DesktopSettings, SettingsPatch};
@@ -197,14 +207,4 @@ mod tests {
             serde_json::from_str(r#"{"includePrereleases":true}"#).unwrap();
         assert!(settings.include_prereleases);
     }
-}
-
-/// Apply a patch, persist it and return the new settings. Side effects (autostart
-/// entry, tray check mark) are the caller's business, see `shell::apply_settings`.
-pub fn update(app: &crate::rt::AppHandle, patch: &SettingsPatch) -> DesktopSettings {
-    let state = app.state::<SettingsState>();
-    let mut guard = state.0.lock().unwrap();
-    guard.apply(patch);
-    save(app, &guard);
-    guard.clone()
 }
