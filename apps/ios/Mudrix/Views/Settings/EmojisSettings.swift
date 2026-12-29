@@ -128,7 +128,11 @@ struct EmojisSettings: View {
     }
 
     private func reload() async {
-        pack = await session.accountDataJSON(Self.userPackType) ?? [:]
+        do {
+            pack = try await session.readAccountData(Self.userPackType) ?? [:]
+        } catch {
+            self.error = error.localizedDescription
+        }
         var result: [(String, String)] = []
         for type in Self.emoteRoomsTypes {
             let rooms = (await session.accountDataJSON(type))?["rooms"] as? [String: [String: Any]] ?? [:]
@@ -174,27 +178,30 @@ struct EmojisSettings: View {
         guard let pendingImage else { return }
         let code = shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
             .replacingOccurrences(of: " ", with: "_")
-        var content = pack
-        var images = content["images"] as? [String: Any] ?? [:]
-        images[code] = ["url": pendingImage.url, "body": code, "info": ["mimetype": pendingImage.mime]]
-        content["images"] = images
-        if content["pack"] == nil { content["pack"] = ["usage": ["emoticon", "sticker"]] }
-        await save(content)
+        await save { current in
+            var content = current ?? [:]
+            var images = content["images"] as? [String: Any] ?? [:]
+            images[code] = ["url": pendingImage.url, "body": code, "info": ["mimetype": pendingImage.mime]]
+            content["images"] = images
+            if content["pack"] == nil { content["pack"] = ["usage": ["emoticon", "sticker"]] }
+            return content
+        }
         self.pendingImage = nil
     }
 
     private func removeImage(_ code: String) async {
-        var content = pack
-        var images = content["images"] as? [String: Any] ?? [:]
-        images.removeValue(forKey: code)
-        content["images"] = images
-        await save(content)
+        await save { current in
+            guard var content = current, var images = content["images"] as? [String: Any] else { return nil }
+            images.removeValue(forKey: code)
+            content["images"] = images
+            return content
+        }
     }
 
-    private func save(_ content: [String: Any]) async {
+    /// Reads the pack again, changes it and writes it, so what other devices added meanwhile is kept
+    private func save(_ change: @escaping @MainActor ([String: Any]?) -> [String: Any]?) async {
         do {
-            try await session.setAccountDataJSON(Self.userPackType, content)
-            pack = content
+            if let content = try await session.changePersonalPack(change) { pack = content }
         } catch {
             self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)")
         }
@@ -203,13 +210,15 @@ struct EmojisSettings: View {
     private func setFavorite(_ roomId: String, _ stateKey: String, _ on: Bool) async {
         do {
             for type in Self.emoteRoomsTypes {
-                var content = await session.accountDataJSON(type) ?? [:]
-                var rooms = content["rooms"] as? [String: [String: Any]] ?? [:]
-                var keys = rooms[roomId] ?? [:]
-                if on { keys[stateKey] = [String: Any]() } else { keys.removeValue(forKey: stateKey) }
-                rooms[roomId] = keys.isEmpty ? nil : keys
-                content["rooms"] = rooms
-                try await session.setAccountDataJSON(type, content)
+                try await session.changeAccountData(type) { current in
+                    var content = current ?? [:]
+                    var rooms = content["rooms"] as? [String: [String: Any]] ?? [:]
+                    var keys = rooms[roomId] ?? [:]
+                    if on { keys[stateKey] = [String: Any]() } else { keys.removeValue(forKey: stateKey) }
+                    rooms[roomId] = keys.isEmpty ? nil : keys
+                    content["rooms"] = rooms
+                    return content
+                }
             }
             await reload()
         } catch {
