@@ -14,7 +14,7 @@ import {
   sanitizeBio,
   type ExtendedProfileFields,
 } from './profileFields';
-import { normalizeHex, type MudrixCosmetics } from './profileCosmetics';
+import { normalizeHex } from './profileCosmetics';
 
 export interface ExtendedProfileDraft {
   bio: string;
@@ -46,24 +46,6 @@ export function mergeExtendedDraft(
   };
 }
 
-export interface ProfileStyleDraft {
-  accent: string;
-  decoration: MudrixCosmetics['avatarDecoration'];
-  effect: MudrixCosmetics['profileEffect'];
-  nameplate: MudrixCosmetics['nameplate'];
-  profileFrame: MudrixCosmetics['profileFrame'];
-}
-
-export function styleDraftFromFields(fields: MudrixCosmetics): ProfileStyleDraft {
-  return {
-    accent: fields.accent ?? '',
-    decoration: fields.avatarDecoration,
-    effect: fields.profileEffect,
-    nameplate: fields.nameplate,
-    profileFrame: fields.profileFrame,
-  };
-}
-
 function accentIsDirty(draftAccent: string, serverAccent: string | null): boolean {
   // An invalid colour is still an edit: it normalises to null, which must not read as "clean"
   // just because the server value is also null.
@@ -73,27 +55,11 @@ function accentIsDirty(draftAccent: string, serverAccent: string | null): boolea
   return normalizeHex(draftAccent) !== serverAccent;
 }
 
-export function mergeStyleDraft(
-  prevFields: MudrixCosmetics,
-  nextFields: MudrixCosmetics,
-  draft: ProfileStyleDraft
-): ProfileStyleDraft {
-  return {
-    accent: accentIsDirty(draft.accent, prevFields.accent)
-      ? draft.accent
-      : (nextFields.accent ?? ''),
-    decoration:
-      draft.decoration !== prevFields.avatarDecoration
-        ? draft.decoration
-        : nextFields.avatarDecoration,
-    effect: draft.effect !== prevFields.profileEffect ? draft.effect : nextFields.profileEffect,
-    nameplate:
-      JSON.stringify(draft.nameplate) !== JSON.stringify(prevFields.nameplate)
-        ? draft.nameplate
-        : nextFields.nameplate,
-    profileFrame:
-      JSON.stringify(draft.profileFrame) !== JSON.stringify(prevFields.profileFrame)
-        ? draft.profileFrame
-        : nextFields.profileFrame,
-  };
+/** The accent draft after a refetch: an edited colour stays, an untouched one follows the server */
+export function mergeAccentDraft(
+  prevAccent: string | null,
+  nextAccent: string | null,
+  draft: string
+): string {
+  return accentIsDirty(draft, prevAccent) ? draft : (nextAccent ?? '');
 }

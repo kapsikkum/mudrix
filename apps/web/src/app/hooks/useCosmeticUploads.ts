@@ -31,7 +31,7 @@ export function useCosmeticUploads(client: MudrixClient | null, kind: CosmeticKi
   const toast = useToast();
   const confirm = useConfirm();
   const prompt = usePrompt();
-  const [uploading, setUploading] = useState(false);
+  const [running, setRunning] = useState(0);
 
   const showError = useCallback(
     (error: unknown) =>
@@ -47,7 +47,7 @@ export function useCosmeticUploads(client: MudrixClient | null, kind: CosmeticKi
   const upload = useCallback(
     async (files: File[]): Promise<string[]> => {
       if (!client || files.length === 0) return [];
-      setUploading(true);
+      setRunning((count) => count + 1);
       const urls: string[] = [];
       let lastName = '';
       try {
@@ -72,7 +72,7 @@ export function useCosmeticUploads(client: MudrixClient | null, kind: CosmeticKi
       } catch (error) {
         showError(error);
       } finally {
-        setUploading(false);
+        setRunning((count) => count - 1);
       }
       if (urls.length === 1) toast.success(t(UPLOADED_KEYS[kind], { name: lastName }));
       else if (urls.length > 1) toast.success(t('settings.cosmetics.uploadsDone'));
@@ -97,28 +97,26 @@ export function useCosmeticUploads(client: MudrixClient | null, kind: CosmeticKi
     [client, prompt, t, showError]
   );
 
-  /** Asks first; `beforeDelete` takes it off the profile, so a deleted one is never still worn */
+  /** Asks first; `takeOff` takes it off the profile. When that fails nothing is deleted. */
   const remove = useCallback(
-    async (url: string, name: string, beforeDelete?: () => Promise<unknown>): Promise<boolean> => {
-      if (!client) return false;
+    async (url: string, name: string, takeOff?: () => Promise<boolean>): Promise<void> => {
+      if (!client) return;
       const sure = await confirm({
         title: t('settings.cosmetics.deleteTitle', { name }),
         message: t('settings.cosmetics.deleteBody'),
         confirmLabel: t('common.delete'),
         danger: true,
       });
-      if (!sure) return false;
+      if (!sure) return;
       try {
-        await beforeDelete?.();
+        if (takeOff && !(await takeOff())) return;
         await changePersonalPack(client, (pack) => removeCosmetic(pack, url));
-        return true;
       } catch (error) {
         showError(error);
-        return false;
       }
     },
     [client, confirm, t, showError]
   );
 
-  return { uploading, upload, rename, remove, showError };
+  return { uploading: running > 0, upload, rename, remove };
 }

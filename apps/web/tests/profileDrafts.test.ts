@@ -4,9 +4,8 @@ import { test } from 'node:test';
 import { EMPTY_PROFILE_FIELDS, type ExtendedProfileFields } from '../src/util/profileFields.ts';
 import {
   extendedDraftFromFields,
+  mergeAccentDraft,
   mergeExtendedDraft,
-  mergeStyleDraft,
-  styleDraftFromFields,
 } from '../src/util/profileDrafts.ts';
 
 function fields(patch: Partial<ExtendedProfileFields> = {}): ExtendedProfileFields {
@@ -22,9 +21,6 @@ function fields(patch: Partial<ExtendedProfileFields> = {}): ExtendedProfileFiel
 test('first load seeds every draft from the fields', () => {
   const seeded = extendedDraftFromFields(fields());
   assert.deepEqual(seeded, { bio: 'old bio', pronouns: 'she/her', timezone: 'UTC' });
-  const style = styleDraftFromFields(fields());
-  assert.equal(style.accent, '');
-  assert.equal(style.decoration, null);
 });
 
 test('editing bio then applying a banner keeps the bio draft across the refetch', () => {
@@ -52,41 +48,11 @@ test('dirty pronouns/timezone drafts survive a refetch; clean fields follow the 
   assert.equal(merged.timezone, 'America/New_York');
 });
 
-test('editing style then saving bio keeps the style draft across the refetch', () => {
-  const prev = fields({ accent: '#112233' });
-  // Bio save refetch: style fields unchanged on the server.
-  const next = { ...prev, bio: 'brand new bio' };
-  const merged = mergeStyleDraft(prev, next, {
-    accent: '#445566',
-    decoration: null,
-    effect: null,
-    nameplate: null,
-    profileFrame: null,
-  });
-  assert.equal(merged.accent, '#445566');
-});
-
-test('a clean style draft follows the server; an invalid accent edit is preserved', () => {
-  const prev = fields({ accent: '#112233' });
-  const next = fields({ accent: '#aabbcc' });
-  const clean = mergeStyleDraft(prev, next, {
-    accent: '#123', // normalises to the previous server accent: clean
-    decoration: null,
-    effect: null,
-    nameplate: null,
-    profileFrame: null,
-  });
-  assert.equal(clean.accent, '#aabbcc');
-
-  const noAccent = fields({ accent: null });
-  const invalid = mergeStyleDraft(noAccent, noAccent, {
-    accent: 'not-a-colour',
-    decoration: null,
-    effect: null,
-    nameplate: null,
-    profileFrame: null,
-  });
-  assert.equal(invalid.accent, 'not-a-colour');
+test('an edited accent survives a refetch, a clean one follows the server', () => {
+  assert.equal(mergeAccentDraft('#112233', '#112233', '#445566'), '#445566');
+  // '#123' is the previous server accent, so it counts as untouched
+  assert.equal(mergeAccentDraft('#112233', '#aabbcc', '#123'), '#aabbcc');
+  assert.equal(mergeAccentDraft(null, null, 'not-a-colour'), 'not-a-colour');
 });
 
 test('both editors seed only on first load/account change and merge on refetch', () => {
@@ -102,5 +68,5 @@ test('both editors seed only on first load/account change and merge on refetch',
     'utf8'
   );
   assert.match(style, /seededForRef/);
-  assert.match(style, /mergeStyleDraft\(prevFields, fields, styleDraftRef\.current\)/);
+  assert.match(style, /mergeAccentDraft\(prevFields\.accent, fields\.accent, accentRef\.current\)/);
 });

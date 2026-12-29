@@ -5,7 +5,7 @@ import { HardDrivesIcon, SealCheckIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { Tooltip } from '@/app/components/Tooltip';
 import { showCosmeticPacksAtom, showHomeserverSoftwareAtom } from '@/app/store/atoms';
-import { resolveCosmetic } from '@/util/cosmeticPacks';
+import { findCosmetic, resolveCosmetic } from '@/util/cosmeticPacks';
 import {
   describeSoftware,
   getHomeserverSoftware,
@@ -25,7 +25,7 @@ import {
 } from '@/util/profileCosmetics';
 import { builtinNameplateSrc, getBuiltinNameplate } from '@/util/builtinCosmetics';
 import { publicUrl } from '@/util/publicUrl';
-import { useNameplatePacks } from '@/app/hooks/useUserPacks';
+import { useOwnCosmeticPacks } from '@/app/hooks/useUserPacks';
 import { useRestartingSrc } from './useRestartingSrc';
 import * as css from './ProfileCard.css';
 import { fontSize } from '@/theme/typeScale';
@@ -330,21 +330,14 @@ export function useResolvedNameplate(
   client?: MatrixClient | null
 ): { src: string | undefined; palette?: string; active: boolean } {
   const c = client ?? getMatrixClientOrNull();
-  const packs = useNameplatePacks(c);
+  const packs = useOwnCosmeticPacks(c);
   const shown = useResolveCosmetic(nameplate);
   const { url, palette } = ((): { url: string | null; palette?: string } => {
     if (!shown) return { url: null };
     if (typeof shown === 'object') return { url: shown.url, palette: shown.palette };
     const builtin = getBuiltinNameplate(shown);
     if (builtin) return { url: builtin.id, palette: builtin.palette };
-    for (const group of packs) {
-      for (const item of group.nameplates) {
-        if (item.id === shown || item.url === shown) {
-          return { url: item.url, palette: item.palette };
-        }
-      }
-    }
-    return { url: shown };
+    return { url: shown, palette: findCosmetic(packs, 'nameplate', shown)?.palette };
   })();
   const src = useNameplateSrc(shown, c);
   return { src, palette, active: !!url };

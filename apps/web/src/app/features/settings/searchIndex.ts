@@ -69,7 +69,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['cosmetics', 'settings.cosmetics.kindPlural.effect'],
   ['cosmetics', 'settings.cosmetics.kindPlural.nameplate'],
   ['cosmetics', 'settings.cosmetics.kindPlural.profile_frame'],
-  ['cosmetics', 'settings.cosmetics.empty', 'settings.cosmetics.hint'],
+  ['cosmetics', 'profile.cosmetics.myUploads'],
+  ['cosmetics', 'settings.cosmetics.more'],
 
   [
     'notifications',

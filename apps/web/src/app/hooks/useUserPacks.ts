@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useAccountData, useAllRooms } from '@/app/data';
+import { applyAccountData } from '@/app/data/accountData';
 import {
   EMOTE_ROOMS_STABLE,
   EMOTE_ROOMS_UNSTABLE,
@@ -19,7 +20,16 @@ import {
   type StateEntry,
 } from '@/app/hooks/packStateCache';
 import { mudrixKey } from '@/util/namespace';
-import { mergeSubscriptions, subscriptionRooms } from '@/util/cosmeticPacks';
+import {
+  isSubscribed,
+  mergeSubscriptions,
+  parseCosmeticPack,
+  subscriptionKey,
+  subscriptionRooms,
+  withSubscription,
+  type CosmeticPack,
+  type PackRef,
+} from '@/util/cosmeticPacks';
 import { getErrorMessage } from '@/util/error';
 
 const DEFAULT_USAGE: PackUsage[] = ['emoticon', 'sticker'];
@@ -294,15 +304,15 @@ function summarizeRoomPack(
   };
 }
 
-async function summarizeRoomPacks(
+async function readRoomPacks(
   client: MatrixClient,
   roomId: string,
   onError?: (error: unknown) => void
-): Promise<RoomPackSummary[]> {
-  const result: RoomPackSummary[] = [];
+): Promise<FavoritePack[]> {
+  const result: FavoritePack[] = [];
   for (const [stateKey, contents] of await readRoomPackContents(client, roomId, onError)) {
     const summary = summarizeRoomPack(roomId, stateKey, contents);
-    if (summary) result.push(summary);
+    if (summary) result.push({ summary, contents });
   }
   return result;
 }
@@ -381,10 +391,15 @@ export async function readFavoritePacks(
 
   const result: FavoritePack[] = [];
   let failed = 0;
-  for (const roomId of roomIds) {
-    const byStateKey = await readRoomPackContents(client, roomId, () => {
-      failed += 1;
-    });
+  const perRoom = await Promise.all(
+    roomIds.map(async (roomId) => {
+      const byStateKey = await readRoomPackContents(client, roomId, () => {
+        failed += 1;
+      });
+      return [roomId, byStateKey] as const;
+    })
+  );
+  for (const [roomId, byStateKey] of perRoom) {
     for (const [sk] of Object.entries(rooms[roomId])) {
       const contents = byStateKey.get(sk);
       if (!contents || contents.length === 0) continue;
@@ -425,7 +440,6 @@ export interface PackRead<T> {
 }
 
 const NO_ENTRIES: FavoritePack[] = [];
-const NO_SUMMARIES: RoomPackSummary[] = [];
 
 export function useFavoritePackList(client: MatrixClient | null): PackRead<FavoritePack[]> {
   const rooms = useSubscribedPackRooms();
@@ -499,15 +513,40 @@ export async function saveFavoritePacks(
   invalidateImagePacks(client);
 }
 
-export async function getAllRoomsPacks(
-  client: MatrixClient,
-  roomIds: string[]
-): Promise<RoomPackSummary[]> {
+const subscriptionQueues = new WeakMap<MatrixClient, Promise<unknown>>();
+
+/** Adds one pack to your packs or takes it out. One change waits for the last. */
+export function setPackAdded(client: MatrixClient, pack: PackRef, added: boolean): Promise<void> {
+  const run = async () => {
+    const types = [EMOTE_ROOMS_UNSTABLE, EMOTE_ROOMS_STABLE];
+    const contents = await Promise.all(
+      types.map((type) => client.accountData(type) as Promise<PackContent | null>)
+    );
+    const rooms = withSubscription(
+      mergeSubscriptions(...contents),
+      pack.roomId,
+      pack.stateKey,
+      added
+    );
+    await Promise.all(
+      types.map(async (type, i) => {
+        const next = { ...contents[i], rooms };
+        await client.setAccountData(type, next);
+        applyAccountData(client, type, next);
+      })
+    );
+  };
+  const next = (subscriptionQueues.get(client) ?? Promise.resolve()).then(run, run);
+  subscriptionQueues.set(client, next);
+  return next;
+}
+
+async function readAllRoomsPacks(client: MatrixClient, roomIds: string[]): Promise<FavoritePack[]> {
   if (roomIds.length === 0) return [];
   let failed = 0;
   const perRoom = await Promise.all(
     roomIds.map((id) =>
-      summarizeRoomPacks(client, id, () => {
+      readRoomPacks(client, id, () => {
         failed += 1;
       })
     )
@@ -517,7 +556,7 @@ export async function getAllRoomsPacks(
   return perRoom.flat();
 }
 
-export function useAllRoomsPackList(client: MatrixClient | null): PackRead<RoomPackSummary[]> {
+function useAllRoomsPackEntries(client: MatrixClient | null): PackRead<FavoritePack[]> {
   const rooms = useAllRooms();
   // A room list row is also how a joined space shows up, so its own packs are read with the rooms'.
   const roomIds = useMemo(
@@ -529,21 +568,21 @@ export function useAllRoomsPackList(client: MatrixClient | null): PackRead<RoomP
     [rooms]
   );
   const revision = usePackRevision();
-  const [data, setData] = useState<RoomPackSummary[]>(NO_SUMMARIES);
+  const [data, setData] = useState<FavoritePack[]>(NO_ENTRIES);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!client) {
-      setData(NO_SUMMARIES);
+      setData(NO_ENTRIES);
       setLoading(false);
       setError(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
-    getAllRoomsPacks(client, roomIds ? roomIds.split('\n') : [])
+    readAllRoomsPacks(client, roomIds ? roomIds.split('\n') : [])
       .then((list) => {
         if (cancelled) return;
         setData(list);
@@ -563,338 +602,72 @@ export function useAllRoomsPackList(client: MatrixClient | null): PackRead<RoomP
   return { data, loading, error, retry: () => setAttempt((n) => n + 1) };
 }
 
-export function useAllRoomsPacks(client: MatrixClient | null): RoomPackSummary[] {
-  return useAllRoomsPackList(client).data;
+export function useAllRoomsPackList(client: MatrixClient | null): PackRead<RoomPackSummary[]> {
+  const read = useAllRoomsPackEntries(client);
+  const data = useMemo(() => read.data.map((pack) => pack.summary), [read.data]);
+  return { ...read, data };
 }
 
 // --- Cosmetic Packs -----------------------------------------------------------
 
-export interface DecorationPackImage {
-  id: string;
-  shortcode: string;
-  name: string;
-  category: string;
-  url: string;
-  isCustom?: boolean;
-}
+const NO_COSMETIC_PACKS: CosmeticPack[] = [];
 
-export interface DecorationPackGroup {
-  packName: string;
-  category: string;
-  decorations: DecorationPackImage[];
-}
-
-export function useDecorationPacks(client: MatrixClient | null): DecorationPackGroup[] {
-  const userPack = useUserPack(client);
-  const favoritePacks = useFavoritePackEntries(client);
+/** The cosmetics in your own uploads and in the packs you added, for looking a worn one up */
+export function useOwnCosmeticPacks(client: MatrixClient | null): CosmeticPack[] {
+  const content = useAccountData(USER_PACK);
+  const added = useFavoritePackEntries(client);
   return useMemo(() => {
-    const groups: DecorationPackGroup[] = [];
-    if (userPack) {
-      const items: DecorationPackImage[] = [];
-      for (const [shortcode, img] of Object.entries(userPack.images)) {
-        if (!img.url) continue;
-        const usage = img.usage && img.usage.length > 0 ? img.usage : userPack.usage;
-        if (
-          usage.includes('avatar_decoration') ||
-          usage.includes('profile_decoration') ||
-          usage.includes('avatar_frame')
-        ) {
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: 'My Uploads',
-            url: img.url,
-            isCustom: true,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({ packName: 'My Uploads', category: 'My Uploads', decorations: items });
-      }
+    const packs = [
+      parseCosmeticPack(null, 'personal', [content ?? undefined]),
+      ...added.map(({ summary, contents }) =>
+        parseCosmeticPack(summary.roomId, summary.stateKey, contents)
+      ),
+    ].filter((pack) => pack !== null);
+    return packs.length > 0 ? packs : NO_COSMETIC_PACKS;
+  }, [content, added]);
+}
+
+/** Every cosmetic there is to wear: your uploads, the packs you added, and the rest of your rooms' */
+export function useCosmeticCatalog(client: MatrixClient | null): {
+  uploads: CosmeticPack | null;
+  added: CosmeticPack[];
+  more: CosmeticPack[];
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+} {
+  const content = useAccountData(USER_PACK);
+  const subscriptions = useSubscribedPackRooms();
+  const favorites = useFavoritePackList(client);
+  const rooms = useAllRoomsPackEntries(client);
+  const uploads = useMemo(
+    () => parseCosmeticPack(null, 'personal', [content ?? undefined]),
+    [content]
+  );
+  const packs = useMemo(() => {
+    const byKey = new Map<string, CosmeticPack>();
+    for (const { summary, contents } of [...rooms.data, ...favorites.data]) {
+      const pack = parseCosmeticPack(summary.roomId, summary.stateKey, contents);
+      if (pack) byKey.set(subscriptionKey(summary.roomId, summary.stateKey), pack);
     }
-
-    const seenPacks = new Set<string>();
-    for (const fav of favoritePacks) {
-      const packKey = `${fav.summary.roomId}/${fav.summary.stateKey}`;
-      if (seenPacks.has(packKey)) continue;
-      seenPacks.add(packKey);
-
-      const mergedImages = mergePackImageMap(...fav.contents);
-      const items: DecorationPackImage[] = [];
-      for (const [shortcode, img] of Object.entries(mergedImages)) {
-        if (!img.url) continue;
-        const effectiveUsage = parseImageUsage(img.usage) ?? fav.summary.usage;
-        if (
-          effectiveUsage.includes('avatar_decoration') ||
-          effectiveUsage.includes('profile_decoration') ||
-          effectiveUsage.includes('avatar_frame')
-        ) {
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: fav.summary.displayName,
-            url: img.url,
-            isCustom: false,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({
-          packName: fav.summary.displayName,
-          category: fav.summary.displayName,
-          decorations: items,
-        });
-      }
-    }
-
-    return groups;
-  }, [userPack, favoritePacks]);
-}
-
-export interface EffectPackImage {
-  id: string;
-  shortcode: string;
-  name: string;
-  category: string;
-  url: string;
-  isCustom?: boolean;
-}
-
-export interface EffectPackGroup {
-  packName: string;
-  category: string;
-  effects: EffectPackImage[];
-}
-
-export function useEffectPacks(client: MatrixClient | null): EffectPackGroup[] {
-  const userPack = useUserPack(client);
-  const favoritePacks = useFavoritePackEntries(client);
-  return useMemo(() => {
-    const groups: EffectPackGroup[] = [];
-    if (userPack) {
-      const items: EffectPackImage[] = [];
-      for (const [shortcode, img] of Object.entries(userPack.images)) {
-        if (!img.url) continue;
-        const usage = img.usage && img.usage.length > 0 ? img.usage : userPack.usage;
-        if (usage.includes('profile_effect')) {
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: 'My Uploads',
-            url: img.url,
-            isCustom: true,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({ packName: 'My Uploads', category: 'My Uploads', effects: items });
-      }
-    }
-
-    const seenPacks = new Set<string>();
-    for (const fav of favoritePacks) {
-      const packKey = `${fav.summary.roomId}/${fav.summary.stateKey}`;
-      if (seenPacks.has(packKey)) continue;
-      seenPacks.add(packKey);
-
-      const mergedImages = mergePackImageMap(...fav.contents);
-      const items: EffectPackImage[] = [];
-      for (const [shortcode, img] of Object.entries(mergedImages)) {
-        if (!img.url) continue;
-        const effectiveUsage = parseImageUsage(img.usage) ?? fav.summary.usage;
-        if (effectiveUsage.includes('profile_effect')) {
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: fav.summary.displayName,
-            url: img.url,
-            isCustom: false,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({
-          packName: fav.summary.displayName,
-          category: fav.summary.displayName,
-          effects: items,
-        });
-      }
-    }
-
-    return groups;
-  }, [userPack, favoritePacks]);
-}
-
-export interface NameplatePackImage {
-  id: string;
-  shortcode: string;
-  name: string;
-  category: string;
-  url: string;
-  palette?: string;
-  isCustom?: boolean;
-}
-
-export interface NameplatePackGroup {
-  packName: string;
-  category: string;
-  nameplates: NameplatePackImage[];
-}
-
-export function useNameplatePacks(client: MatrixClient | null): NameplatePackGroup[] {
-  const userPack = useUserPack(client);
-  const favoritePacks = useFavoritePackEntries(client);
-  return useMemo(() => {
-    const groups: NameplatePackGroup[] = [];
-    if (userPack) {
-      const items: NameplatePackImage[] = [];
-      for (const [shortcode, img] of Object.entries(userPack.images)) {
-        if (!img.url) continue;
-        const usage = img.usage && img.usage.length > 0 ? img.usage : userPack.usage;
-        if (usage.includes('nameplate')) {
-          const info = (img.info || {}) as Record<string, unknown>;
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: 'My Uploads',
-            url: img.url,
-            palette: typeof info.palette === 'string' ? info.palette : undefined,
-            isCustom: true,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({ packName: 'My Uploads', category: 'My Uploads', nameplates: items });
-      }
-    }
-
-    const seenPacks = new Set<string>();
-    for (const fav of favoritePacks) {
-      const packKey = `${fav.summary.roomId}/${fav.summary.stateKey}`;
-      if (seenPacks.has(packKey)) continue;
-      seenPacks.add(packKey);
-
-      const mergedImages = mergePackImageMap(...fav.contents);
-      const items: NameplatePackImage[] = [];
-      for (const [shortcode, img] of Object.entries(mergedImages)) {
-        if (!img.url) continue;
-        const effectiveUsage = parseImageUsage(img.usage) ?? fav.summary.usage;
-        if (effectiveUsage.includes('nameplate')) {
-          const info = (img.info || {}) as Record<string, unknown>;
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: fav.summary.displayName,
-            url: img.url,
-            palette: typeof info.palette === 'string' ? info.palette : undefined,
-            isCustom: false,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({
-          packName: fav.summary.displayName,
-          category: fav.summary.displayName,
-          nameplates: items,
-        });
-      }
-    }
-
-    return groups;
-  }, [userPack, favoritePacks]);
-}
-
-export interface ProfileFramePiece {
-  layer?: 'back' | 'front';
-  pos: string;
-  url: string;
-}
-
-export interface ProfileFramePackImage {
-  id: string;
-  shortcode: string;
-  name: string;
-  category: string;
-  url: string;
-  pieces?: ProfileFramePiece[];
-  isCustom?: boolean;
-}
-
-export interface ProfileFramePackGroup {
-  packName: string;
-  category: string;
-  frames: ProfileFramePackImage[];
-}
-
-export function useProfileFramePacks(client: MatrixClient | null): ProfileFramePackGroup[] {
-  const userPack = useUserPack(client);
-  const favoritePacks = useFavoritePackEntries(client);
-  return useMemo(() => {
-    const groups: ProfileFramePackGroup[] = [];
-    if (userPack) {
-      const items: ProfileFramePackImage[] = [];
-      for (const [shortcode, img] of Object.entries(userPack.images)) {
-        if (!img.url) continue;
-        const usage = img.usage && img.usage.length > 0 ? img.usage : userPack.usage;
-        if (usage.includes('profile_frame')) {
-          const info = (img.info || {}) as Record<string, unknown>;
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: 'My Uploads',
-            url: img.url,
-            pieces: Array.isArray(info.pieces) ? (info.pieces as ProfileFramePiece[]) : undefined,
-            isCustom: true,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({ packName: 'My Uploads', category: 'My Uploads', frames: items });
-      }
-    }
-
-    const seenPacks = new Set<string>();
-    for (const fav of favoritePacks) {
-      const packKey = `${fav.summary.roomId}/${fav.summary.stateKey}`;
-      if (seenPacks.has(packKey)) continue;
-      seenPacks.add(packKey);
-
-      const mergedImages = mergePackImageMap(...fav.contents);
-      const items: ProfileFramePackImage[] = [];
-      for (const [shortcode, img] of Object.entries(mergedImages)) {
-        if (!img.url) continue;
-        const effectiveUsage = parseImageUsage(img.usage) ?? fav.summary.usage;
-        if (effectiveUsage.includes('profile_frame')) {
-          const info = (img.info || {}) as Record<string, unknown>;
-          items.push({
-            id: img.url,
-            shortcode,
-            name: img.body || shortcode,
-            category: fav.summary.displayName,
-            url: img.url,
-            pieces: Array.isArray(info.pieces) ? (info.pieces as ProfileFramePiece[]) : undefined,
-            isCustom: false,
-          });
-        }
-      }
-      if (items.length > 0) {
-        groups.push({
-          packName: fav.summary.displayName,
-          category: fav.summary.displayName,
-          frames: items,
-        });
-      }
-    }
-
-    return groups;
-  }, [userPack, favoritePacks]);
+    return [...byKey.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }, [rooms.data, favorites.data]);
+  const [added, more] = useMemo(() => {
+    const isAdded = (pack: CosmeticPack) =>
+      !!pack.roomId && isSubscribed(subscriptions, pack.roomId, pack.stateKey);
+    return [packs.filter(isAdded), packs.filter((pack) => !isAdded(pack))];
+  }, [packs, subscriptions]);
+  return {
+    uploads,
+    added,
+    more,
+    loading: rooms.loading || favorites.loading,
+    error: rooms.error ?? favorites.error,
+    retry: () => {
+      rooms.retry();
+      favorites.retry();
+    },
+  };
 }
 
 export function lookupPackImage(

@@ -305,6 +305,21 @@ export function useExtendedProfileMutations(client: MatrixClient | null) {
       const settled = await Promise.allSettled(jobs);
       const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
       if (failed) throw failed.reason;
+      const worn: Partial<ExtendedProfileFields> = {};
+      if (update.avatarDecoration !== undefined) {
+        worn.avatarDecoration = parseAvatarDecoration(update.avatarDecoration);
+      }
+      if (update.profileEffect !== undefined) {
+        worn.profileEffect = parseProfileEffect(update.profileEffect);
+      }
+      if (update.nameplate !== undefined) worn.nameplate = parseNameplate(update.nameplate);
+      if (update.profileFrame !== undefined) {
+        worn.profileFrame = parseProfileFrame(update.profileFrame);
+      }
+      qc.setQueryData<ExtendedProfileFields>(
+        [EXTENDED_PROFILE_KEY, userId],
+        (fields) => fields && { ...fields, ...worn }
+      );
     },
     onSettled: invalidate,
   });

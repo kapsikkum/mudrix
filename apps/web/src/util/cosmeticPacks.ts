@@ -125,6 +125,18 @@ export function packItemsOfKind(pack: CosmeticPack, kind: CosmeticKind): Cosmeti
   return pack.items.filter((item) => item.kind === kind);
 }
 
+export function findCosmetic(
+  packs: readonly CosmeticPack[],
+  kind: CosmeticKind,
+  url: string
+): CosmeticPackItem | undefined {
+  for (const pack of packs) {
+    const found = pack.items.find((item) => item.kind === kind && item.url === url);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** Whether a stored cosmetic comes from a pack (media) rather than the built-in set. */
 export function isPackCosmetic(value: unknown): boolean {
   if (isMxc(value)) return true;

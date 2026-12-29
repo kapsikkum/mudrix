@@ -3,7 +3,8 @@ import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useMediaBlobUrl } from '@/app/components/Avatar/useMediaBlobUrl';
 import { builtinFramePieces, getBuiltinFrame } from '@/util/builtinCosmetics';
-import { useProfileFramePacks } from '@/app/hooks/useUserPacks';
+import { useOwnCosmeticPacks } from '@/app/hooks/useUserPacks';
+import { findCosmetic } from '@/util/cosmeticPacks';
 import { type ProfileFrameId, type ProfileFramePiece } from '@/util/profileCosmetics';
 import { useResolveCosmetic } from './ProfileCosmetics';
 import * as css from './ProfileCard.css';
@@ -64,7 +65,7 @@ function FramePieceImg({
 
 export function ProfileFrame({ frame, client, layer = 'both' }: ProfileFrameProps) {
   const c = client ?? getMatrixClientOrNull();
-  const packs = useProfileFramePacks(c);
+  const packs = useOwnCosmeticPacks(c);
   const shown = useResolveCosmetic(frame);
 
   const resolvedPieces = useMemo<ResolvedPiece[]>(() => {
@@ -92,18 +93,12 @@ export function ProfileFrame({ frame, client, layer = 'both' }: ProfileFrameProp
           staticSrc: p.src,
         }));
       }
-      for (const group of packs) {
-        for (const item of group.frames) {
-          if (item.id === shown || item.url === shown) {
-            if (Array.isArray(item.pieces) && item.pieces.length > 0) {
-              return item.pieces;
-            }
-            return [{ layer: 'front', pos: 'center', url: item.url }];
-          }
-        }
-      }
-      // Not in local pack catalog: treat the string url as a single center piece
-      return [{ layer: 'front', pos: 'center', url: shown }];
+      // Not in one of your packs, or without pieces: the picture is a single centre piece
+      return (
+        findCosmetic(packs, 'profile_frame', shown)?.pieces ?? [
+          { layer: 'front', pos: 'center', url: shown },
+        ]
+      );
     }
 
     return [];
