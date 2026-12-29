@@ -4116,6 +4116,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun encryptionStatus(): EncryptionStatus =
         Runtime.call("MudrixClient.encryptionStatus", handle, listOf())
 
+    /**
+     * Whether the server publishes other keys for this session than its own crypto store
+     * holds (other devices then refuse to verify it). False before the first key upload.
+     */
+    suspend fun sessionKeysMismatch(): Boolean =
+        Runtime.call("MudrixClient.sessionKeysMismatch", handle, listOf())
+
     fun watchEncryptionStatus(listener: (EncryptionStatus) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchEncryptionStatus", handle, listOf(Arg.listener<EncryptionStatus>(listener)), ::Subscription)
 

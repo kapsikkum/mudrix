@@ -4239,6 +4239,14 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.encryptionStatus', this, []) as Promise<EncryptionStatus>;
   }
 
+  /**
+   * Whether the server publishes other keys for this session than its own crypto store
+   * holds (other devices then refuse to verify it). False before the first key upload.
+   */
+  sessionKeysMismatch(): Promise<boolean> {
+    return runtime.call('MudrixClient.sessionKeysMismatch', this, []) as Promise<boolean>;
+  }
+
   watchEncryptionStatus(listener: (value: EncryptionStatus) => void): Subscription {
     return runtime.watch('MudrixClient.watchEncryptionStatus', this, [listener], Subscription);
   }

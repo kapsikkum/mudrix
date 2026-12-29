@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::{collections::BTreeMap, sync::Mutex};
 
 use futures_util::{pin_mut, stream, StreamExt};
 use matrix_sdk::{
@@ -93,6 +93,27 @@ pub enum VerificationStatus {
         reason: String,
         by_us: bool,
     },
+}
+
+/// Whether the `keys` the server publishes for a device (`ed25519:<id>` and `curve25519:<id>`
+/// to the base64 key) differ from the local ones. A device the server has no keys for (not
+/// listed, or listed without keys) is no mismatch; one with keys that lacks one of the two, or
+/// holds another, is.
+fn published_keys_differ(
+    published: Option<&BTreeMap<String, String>>,
+    device_id: &str,
+    ed25519: &str,
+    curve25519: &str,
+) -> bool {
+    let Some(published) = published.filter(|keys| !keys.is_empty()) else {
+        return false;
+    };
+    let same = |algorithm: &str, local: &str| {
+        published
+            .get(&format!("{algorithm}:{device_id}"))
+            .is_some_and(|key| key == local)
+    };
+    !(same("ed25519", ed25519) && same("curve25519", curve25519))
 }
 
 fn recovery_name(state: RecoveryState) -> &'static str {
@@ -321,6 +342,51 @@ impl MudrixClient {
         status_of(self.sdk()).await
     }
 
+    /// Whether the keys the server publishes for this session differ from the ones in its own
+    /// crypto store. Asks the server directly (the SDK would reject such an update and keep
+    /// quiet), so other devices refuse to verify this session while this is true. A server
+    /// without device keys for it, as before the first upload, is no mismatch; a failed request
+    /// is an error.
+    pub async fn session_keys_mismatch(&self) -> Result<bool> {
+        use matrix_sdk::ruma::api::client::keys::get_keys::v3::Request;
+        let client = self.sdk();
+        let user_id = client.user_id().ok_or(Error::NotSignedIn)?.to_owned();
+        let device_id = client.device_id().ok_or(Error::NotSignedIn)?.to_owned();
+        let encryption = client.encryption();
+        let (Some(ed25519), Some(curve25519)) = (
+            encryption.ed25519_key().await,
+            encryption.curve25519_key().await,
+        ) else {
+            return Err(Error::Sdk(
+                "this session's encryption isn't set up".to_owned(),
+            ));
+        };
+
+        let mut request = Request::new();
+        request
+            .device_keys
+            .insert(user_id.clone(), vec![device_id.clone()]);
+        let mut response = client.send(request).await?;
+        let keys = response
+            .device_keys
+            .remove(&user_id)
+            .and_then(|mut devices| devices.remove(&device_id))
+            .map(|raw| raw.get_field::<BTreeMap<String, String>>("keys"))
+            .transpose()
+            .map_err(|e| Error::Sdk(format!("unreadable device keys: {e}")))?
+            .map(Option::unwrap_or_default);
+        let mismatch = published_keys_differ(
+            keys.as_ref(),
+            device_id.as_str(),
+            &ed25519,
+            &curve25519.to_base64(),
+        );
+        if mismatch {
+            tracing::warn!(%device_id, "the server publishes other keys for this session than its crypto store holds");
+        }
+        Ok(mismatch)
+    }
+
     /// Reports the encryption status now and whenever recovery or verification changes.
     pub async fn watch_encryption_status(&self, mut on_change: impl FnMut(EncryptionStatus)) {
         let client = self.sdk().clone();
@@ -544,5 +610,67 @@ mod device_name_tests {
         assert!(is_fallback_device_name("unknown device"));
         assert!(!is_fallback_device_name("Mudrix on Firefox for macOS"));
         assert!(!is_fallback_device_name("my laptop"));
+    }
+}
+
+#[cfg(test)]
+mod session_keys_tests {
+    use std::collections::BTreeMap;
+
+    use super::published_keys_differ;
+
+    fn published(keys: &[(&str, &str)]) -> BTreeMap<String, String> {
+        keys.iter()
+            .map(|(id, key)| ((*id).to_owned(), (*key).to_owned()))
+            .collect()
+    }
+
+    fn differ(published: Option<&BTreeMap<String, String>>) -> bool {
+        published_keys_differ(published, "DEV", "signing", "identity")
+    }
+
+    #[test]
+    fn same_keys_are_no_mismatch() {
+        let keys = published(&[("ed25519:DEV", "signing"), ("curve25519:DEV", "identity")]);
+        assert!(!differ(Some(&keys)));
+    }
+
+    #[test]
+    fn other_signing_key_is_a_mismatch() {
+        let keys = published(&[("ed25519:DEV", "other"), ("curve25519:DEV", "identity")]);
+        assert!(differ(Some(&keys)));
+    }
+
+    #[test]
+    fn other_identity_key_is_a_mismatch() {
+        let keys = published(&[("ed25519:DEV", "signing"), ("curve25519:DEV", "other")]);
+        assert!(differ(Some(&keys)));
+    }
+
+    #[test]
+    fn missing_device_is_no_mismatch() {
+        assert!(!differ(None));
+    }
+
+    #[test]
+    fn missing_key_is_a_mismatch() {
+        let only_signing = published(&[("ed25519:DEV", "signing")]);
+        assert!(differ(Some(&only_signing)));
+        let only_identity = published(&[("curve25519:DEV", "identity")]);
+        assert!(differ(Some(&only_identity)));
+    }
+
+    #[test]
+    fn a_device_listed_without_keys_is_no_mismatch() {
+        assert!(!differ(Some(&BTreeMap::new())));
+    }
+
+    #[test]
+    fn keys_of_another_device_do_not_count() {
+        let keys = published(&[
+            ("ed25519:OTHER", "signing"),
+            ("curve25519:OTHER", "identity"),
+        ]);
+        assert!(differ(Some(&keys)));
     }
 }

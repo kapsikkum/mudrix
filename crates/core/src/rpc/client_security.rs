@@ -24,6 +24,12 @@ rpc_methods! {
             Ok(this.encryption_status().await)
         }
 
+        /// Whether the server publishes other keys for this session than its own crypto store
+        /// holds (other devices then refuse to verify it). False before the first key upload.
+        call fn sessionKeysMismatch() -> bool {
+            this.session_keys_mismatch().await
+        }
+
         watch fn watchEncryptionStatus(listener: Listener<EncryptionStatus>) -> Subscription {
             Ok(listener.clone().watch(async move {
                 this.watch_encryption_status(|status| listener.emit(&status)).await

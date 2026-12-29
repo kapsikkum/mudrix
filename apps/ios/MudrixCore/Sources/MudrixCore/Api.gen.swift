@@ -5529,6 +5529,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.encryptionStatus", [])
     }
 
+    /// Whether the server publishes other keys for this session than its own crypto store
+    /// holds (other devices then refuse to verify it). False before the first key upload.
+    public func sessionKeysMismatch() async throws -> Bool {
+        try await call("MudrixClient.sessionKeysMismatch", [])
+    }
+
     @discardableResult
     public func watchEncryptionStatus(listener: @escaping @Sendable (EncryptionStatus) -> Void) -> Subscription {
         watch("MudrixClient.watchEncryptionStatus", [.listener(EncryptionStatus.self, listener)])
