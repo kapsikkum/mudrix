@@ -14,9 +14,9 @@ import MudrixCore
 /// - redirects are never followed by the connection (the task delegate answers every redirect with "do not follow"): each
 ///   hop is then checked against the same allow-list here, at most three, GET only (a redirect of a POST is refused);
 /// - a size cap counted while the body streams, and a timeout for the whole request;
-/// - the answer must be what the caller expects: JSON (parsed here), or for the two files a repository needs, the signed
-///   repo.json (GitHub serves it as `text/plain`) and its detached signature. Nothing else is accepted, so nothing from an
-///   answer is ever markup;
+/// - the answer must be what the caller expects: JSON (parsed here), for the two files a repository needs, the signed
+///   repo.json (GitHub serves it as `text/plain`) and its detached signature, and for a link card a raster image, returned
+///   as raw bytes under the larger image cap. Nothing else is accepted, so nothing from an answer is ever markup;
 /// - a request nobody asked for (a link card looking something up while a message is on screen) is refused while the
 ///   blocker is set, which the app uses for streamer mode.
 ///
@@ -25,6 +25,8 @@ import MudrixCore
 final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     /// No answer may be bigger than this, whatever the caller asks for
     static let maxResponseBytes = 1024 * 1024
+    /// The larger cap a link preview image may ask for
+    static let maxImageBytes = 5 * 1024 * 1024
     static let defaultTimeout: TimeInterval = 10
     static let maxTimeout: TimeInterval = 30
     static let maxRedirects = 3
@@ -40,12 +42,15 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
         case jsonFile
         /// A short `text/plain` file, the detached signature of a repo.json, returned in `text`
         case signature
+        /// A raster image for a link card, returned in `bytes`
+        case image
 
         var accept: String {
             switch self {
             case .json: return "application/json"
             case .jsonFile: return "application/json, text/plain;q=0.9"
             case .signature: return "text/plain"
+            case .image: return "image/*"
             }
         }
     }
@@ -343,12 +348,20 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
         URL(string: location, relativeTo: base)?.absoluteURL.absoluteString
     }
 
+    /// The raster types a link preview image may be; nothing a browser would render as markup
+    private static let imageTypes: Set<String> = [
+        "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif", "image/heic", "image/heif",
+        "image/x-icon", "image/vnd.microsoft.icon",
+    ]
+
     static func contentTypeAllowed(_ expect: Expect, _ type: String) -> Bool {
         let isJson = type == "application/json" || isPlusJson(type)
         switch expect {
         case .json: return isJson
         case .jsonFile: return isJson || type == "text/plain"
         case .signature: return type == "text/plain"
+        // Raster formats a bitmap decoder understands; SVG and anything else is never markup here
+        case .image: return imageTypes.contains(type)
         }
     }
 
@@ -395,7 +408,8 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
 
     private func run(_ request: Request) async -> Outcome {
         let timeout = min(max(request.timeout, 0.001), Self.maxTimeout)
-        let maxBytes = min(max(request.maxBytes, 1), Self.maxResponseBytes)
+        let sizeCap = request.expect == .image ? Self.maxImageBytes : Self.maxResponseBytes
+        let maxBytes = min(max(request.maxBytes, 1), sizeCap)
         let hasBody = request.jsonBody != nil
         let post = request.post || hasBody
         let allow = request.allow.map { $0.lowercased() }
@@ -465,6 +479,9 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
                 return .failure(Failure(error: "could not load \(host)", network: true, reason: .network))
             }
             let etag = Self.validEtag(response.headers["etag"])
+            if request.expect == .image {
+                return .success(Success(url: current.url.absoluteString, bytes: bytes, contentType: contentType, etag: etag))
+            }
             guard var text = String(data: bytes, encoding: .utf8) else { return Self.failure("\(host) sent text that is not UTF-8", .invalid) }
             // Like a browser's decoder, a byte order mark is not part of the text
             if text.hasPrefix("\u{FEFF}") { text.removeFirst() }

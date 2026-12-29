@@ -263,6 +263,43 @@ final class IntegrationNetworkTests: XCTestCase {
         XCTAssertEqual(failure(jsonSig).reason, .type)
     }
 
+    func testAnImageAnswerIsRawBytesBoundedAndPinnedToItsHost() async {
+        // Non-UTF-8 raster bytes come back as-is, under the larger image cap
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A])
+        let ok = success(await Scripted(answer(200, type: "image/png", body: png)).network.fetch(
+            req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes * 10)))
+        XCTAssertEqual(ok?.bytes, png)
+        XCTAssertEqual(ok?.contentType, "image/png")
+        let over1MB = success(await Scripted(answer(200, type: "image/png",
+            body: Data(repeating: 0x89, count: Net.maxResponseBytes + 10))).network.fetch(
+            req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes)))
+        XCTAssertEqual(over1MB?.bytes.count, Net.maxResponseBytes + 10)
+        // Markup and non-raster types are refused, whatever the bytes
+        for type in ["image/svg+xml", "text/html", "application/octet-stream"] as [String?] {
+            let refused = await Scripted(answer(200, type: type, body: png)).network.fetch(
+                req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes))
+            XCTAssertEqual(failure(refused).reason, .type, type ?? "(none)")
+        }
+        // Nothing above the image cap, whatever the caller asks for
+        let declared = Scripted(answer(200, type: "image/png", body: png,
+                                       ["content-length": "\(Net.maxImageBytes + 1)"]))
+        let tooLarge = await declared.network.fetch(
+            req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes * 10))
+        XCTAssertEqual(failure(tooLarge).reason, .tooLarge)
+        // A redirect may not leave the one host the preview named
+        let away = Scripted(redirect("https://evil.example.net/i.png"), answer(200, type: "image/png", body: png))
+        let refused = await away.network.fetch(req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes))
+        XCTAssertEqual(failure(refused).reason, .redirect)
+        XCTAssertEqual(away.calls.count, 1)
+        // Passive (link card) requests are refused while the blocker is on
+        let s = Scripted(answer(200, type: "image/png", body: png))
+        Net.setPassiveBlocked(true)
+        let blocked = await s.network.fetch(
+            req("https://api.example.com/i.png", expect: .image, maxBytes: Net.maxImageBytes, passive: true))
+        XCTAssertEqual(failure(blocked).reason, .blocked)
+        XCTAssertEqual(s.calls.count, 0)
+    }
+
     func testAJsonAnswerThatDoesNotParseOrIsNotUtf8IsRefused() async {
         let cut = await Scripted(json("{\"a\":")).network.fetch(req())
         XCTAssertEqual(failure(cut).reason, .invalid)

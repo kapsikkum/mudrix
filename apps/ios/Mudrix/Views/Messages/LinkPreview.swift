@@ -140,9 +140,15 @@ struct LinkPreviewCard: View {
             guard let imageUrl = data?.imageUrl else { return }
             if imageUrl.hasPrefix("mxc://") {
                 image = await mediaLoader?.thumbnail(imageUrl, size: 400)
-            } else if let remote = URL(string: imageUrl), IntegrationNetwork.isPublicHttpsURL(remote),
-                      let (bytes, _) = try? await URLSession.shared.data(from: remote) {
-                image = AnimatedImage.image(from: bytes, animated: false)
+            } else if case .ok(_, let host) = IntegrationNetwork.checkPublicHttpsURL(imageUrl) {
+                // Through IntegrationNetwork like every other third-party request: the one host
+                // the preview named (redirects may not leave it), a streamed size cap, a raster
+                // content type only, and nothing while streamer mode blocks passive traffic
+                if case .success(let fetched) = await IntegrationNetwork.shared.fetch(IntegrationNetwork.Request(
+                    url: imageUrl, allow: [host], expect: .image,
+                    maxBytes: IntegrationNetwork.maxImageBytes, passive: true)) {
+                    image = AnimatedImage.image(from: fetched.bytes, animated: false)
+                }
             }
         }
     }
