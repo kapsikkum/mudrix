@@ -269,6 +269,7 @@ pub struct MudrixClient {
     pub(crate) row_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
     /// The last few threads' timelines, so reopening or prefetching one is instant
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
+    pub(crate) room_timelines: crate::timeline::RoomTimelines,
     /// Avatar colours already worked out, by `mxc://` URL; `None` when it has none
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
     /// Rooms joined on this device whose state hasn't synced yet
@@ -387,6 +388,7 @@ impl MudrixClient {
             archived_op: tokio::sync::Mutex::new(()),
             row_changed: tokio::sync::broadcast::channel(16).0,
             thread_timelines: Default::default(),
+            room_timelines: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
             joined_here: Default::default(),
             settings_sync: Default::default(),

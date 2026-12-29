@@ -206,8 +206,8 @@ Things that stay undone on purpose, with the reason a user would be given:
 
 ## Home and Friends
 
-- **Friends have their own page** (owner request, 2026-12-29; web and desktop): it sits under Home in the sidebar and
-  carries the count of incoming requests. Home shows only a few friends. The Friends tab in the Inbox is gone, but
+- **Friends have their own page** (owner request, 2026-12-29; web and desktop): it sits under Home in the sidebar, not
+  under Direct messages, and carries the count of incoming requests. Home shows only a few friends. The Friends tab in the Inbox is gone, but
   incoming requests still show in the Inbox beside other invites.
 - **Opening a friend from Home never creates a room**: it opens the chat you already have, or the profile.
 - **Mudrix-only features carry a small Mudrix icon in Settings** (owner request, 2026-12-29; web and desktop) saying

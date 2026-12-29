@@ -64,7 +64,13 @@ export function useTimeline(
     const keep = enabled && type === 'main' && shown?.type === 'event' && shown.roomId === roomId;
     if (!keep) setEntries([]);
     let replace = keep;
+    let onFirstRows: ((rows: number) => void) | null = null;
+    const firstRows = new Promise<number>((resolve) => {
+      onFirstRows = resolve;
+    });
     const apply = (diffs: ListDiff<TimelineEntry>[]) => {
+      onFirstRows?.(applyDiffs<TimelineEntry>([], diffs).length);
+      onFirstRows = null;
       const fresh = replace;
       replace = false;
       setEntries((list) => applyDiffs(fresh ? [] : list, diffs));
@@ -108,6 +114,12 @@ export function useTimeline(
                 apply(update.diffs);
               })
             : t.watch(apply);
+        // A room opened a moment ago still has its messages, and older ones load on scrolling
+        if ((await firstRows) >= PAGE) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        if (cancelled) return;
         try {
           const atStartResult = await t.paginateBack(PAGE);
           if (cancelled) return;

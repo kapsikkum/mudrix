@@ -6,6 +6,7 @@ import {
   PushPinIcon,
   UserPlusIcon,
   GearIcon,
+  MagnifyingGlassIcon,
   PlusIcon,
   ChatCircleIcon,
   LinkSimpleIcon,
@@ -70,6 +71,10 @@ function sortMenu(
   };
 }
 
+function searchDmsItem(t: TFunction, onClick: () => void): ContextMenuItem {
+  return { label: t('common.search'), icon: <MagnifyingGlassIcon size={14} />, onClick };
+}
+
 export interface ViewMenuDeps {
   t: TFunction;
   client: MudrixClient | null;
@@ -77,6 +82,8 @@ export interface ViewMenuDeps {
   graph: SpaceNode[];
   sendReadReceipts: boolean;
   onNewDm?: () => void;
+  /** Shows the search and filter bar for the direct chats */
+  onSearchDms?: () => void;
   onCreateRoom?: () => void;
   onCreateSection?: () => void;
   sortMode?: RoomSortMode;
@@ -97,6 +104,7 @@ export function buildHomeMenu(deps: ViewMenuDeps): ContextMenuItem[] {
     disabled: !hasJoinedUnreadRooms(rooms, homeIds),
     onClick: () => markRoomsAsRead(client, sendReadReceipts, unreadRoomIds(rooms, homeIds)),
   });
+  if (deps.includeDms && deps.onSearchDms) items.push(searchDmsItem(t, deps.onSearchDms));
   if (deps.sortMode && deps.onSetSortMode) {
     items.push(sortMenu(t, deps.sortMode, deps.onSetSortMode));
   }
@@ -135,6 +143,7 @@ export function buildDmsMenu(deps: ViewMenuDeps): ContextMenuItem[] {
     disabled: !hasJoinedUnreadRooms(rooms, dmIds),
     onClick: () => markRoomsAsRead(client, sendReadReceipts, unreadRoomIds(rooms, dmIds)),
   });
+  if (deps.onSearchDms) items.push(searchDmsItem(t, deps.onSearchDms));
   if (onNewDm) {
     items.push({ divider: true, label: '', onClick: () => {} });
     items.push({

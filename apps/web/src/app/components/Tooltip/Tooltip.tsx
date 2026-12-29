@@ -255,14 +255,17 @@ export const Tooltip = memo(function Tooltip({ children, ...options }: TooltipPr
   const { triggerRef, handlers, tooltip } = useTooltip(options);
   const coarse = useCoarsePointer();
 
+  const child = children as React.ReactElement<ChildProps>;
+  const childRef = child.props.ref;
+
   const setTriggerRef = useCallback(
     (node: HTMLElement | null) => {
       triggerRef.current = node;
+      if (typeof childRef === 'function') childRef(node);
+      else if (childRef) childRef.current = node;
     },
-    [triggerRef]
+    [triggerRef, childRef]
   );
-
-  const child = children as React.ReactElement<ChildProps>;
 
   const trigger = cloneElement(child, {
     ref: setTriggerRef,

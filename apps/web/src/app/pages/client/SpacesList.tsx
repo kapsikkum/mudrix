@@ -46,6 +46,7 @@ import { useAllRooms, useSpaceGraph } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { useRoomActions } from './hooks/useRoomActions';
 import { mergeHomeAndDmsAtom, sendReadReceiptsAtom } from '@/app/store/atoms/settings';
+import { clickIfReleasedInPlace } from './dragClick';
 import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
 import {
   applyPendingOrder,
@@ -349,7 +350,10 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
       setActiveDragId(null);
       setInsertLine(null);
       const { active, over } = event;
-      if (!over || active.id === over.id) return;
+      if (!over || active.id === over.id) {
+        clickIfReleasedInPlace(event);
+        return;
+      }
 
       const oldIndex = orderedSpaces.findIndex((s) => s.roomId === active.id);
       const newIndex = orderedSpaces.findIndex((s) => s.roomId === over.id);
