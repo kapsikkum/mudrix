@@ -3134,7 +3134,8 @@
       "logsOpenFailed": "Nie udało się otworzyć logów: {{error}}",
       "shareLogs": "Udostępnij logi",
       "support": "Pomoc i wsparcie",
-      "diagnostics": "Diagnostyka"
+      "diagnostics": "Diagnostyka",
+      "apps": "Aplikacje"
     },
     "encryption": {
       "title": "Szyfrowanie",
@@ -3404,8 +3405,9 @@
     "takingLong": "Nadal czekamy na serwer — może to potrwać."
   },
   "getApps": {
-    "title": "Pobierz aplikacje",
+    "title": "Pobierz Mudrix",
     "subtitle": "Używaj Mudrix na wszystkich swoich urządzeniach",
+    "otherDevices": "Pobierz na inne urządzenia",
     "desktop": "Komputer",
     "mobile": "Telefon",
     "yourSystem": "Twój system",

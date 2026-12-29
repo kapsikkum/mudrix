@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "ログを開けませんでした: {{error}}",
       "shareLogs": "ログを共有",
       "support": "ヘルプとサポート",
-      "diagnostics": "診断"
+      "diagnostics": "診断",
+      "apps": "アプリ"
     },
     "encryption": {
       "title": "暗号化",
@@ -3282,8 +3283,9 @@
     "takingLong": "サーバーの応答を待っています。しばらくかかることがあります。"
   },
   "getApps": {
-    "title": "アプリを入手",
+    "title": "Mudrixをダウンロード",
     "subtitle": "すべてのデバイスでMudrixを使えます",
+    "otherDevices": "他のデバイス用にダウンロード",
     "desktop": "デスクトップ",
     "mobile": "モバイル",
     "yourSystem": "お使いのシステム",

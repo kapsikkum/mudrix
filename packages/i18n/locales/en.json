@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "Couldn't open the logs: {{error}}",
       "shareLogs": "Share logs",
       "support": "Help and support",
-      "diagnostics": "Diagnostics"
+      "diagnostics": "Diagnostics",
+      "apps": "Apps"
     },
     "encryption": {
       "title": "Encryption",
@@ -3282,8 +3283,9 @@
     "takingLong": "Still waiting for the server — this can take a while."
   },
   "getApps": {
-    "title": "Get the apps",
+    "title": "Download Mudrix",
     "subtitle": "Use Mudrix on all your devices",
+    "otherDevices": "Download for other devices",
     "desktop": "Desktop",
     "mobile": "Mobile",
     "yourSystem": "Your system",

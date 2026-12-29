@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "Impossible d'ouvrir les journaux : {{error}}",
       "shareLogs": "Partager les journaux",
       "support": "Aide et assistance",
-      "diagnostics": "Diagnostic"
+      "diagnostics": "Diagnostic",
+      "apps": "Applications"
     },
     "encryption": {
       "title": "Chiffrement",
@@ -3282,8 +3283,9 @@
     "takingLong": "En attente du serveur — cela peut prendre du temps."
   },
   "getApps": {
-    "title": "Obtenir les applications",
+    "title": "Télécharger Mudrix",
     "subtitle": "Utilisez Mudrix sur tous vos appareils",
+    "otherDevices": "Télécharger pour d'autres appareils",
     "desktop": "Ordinateur",
     "mobile": "Mobile",
     "yourSystem": "Votre système",

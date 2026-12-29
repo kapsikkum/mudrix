@@ -3012,7 +3012,8 @@
       "logsOpenFailed": "Kan de logboeken niet openen: {{error}}",
       "shareLogs": "Logboeken delen",
       "support": "Hulp en ondersteuning",
-      "diagnostics": "Diagnostiek"
+      "diagnostics": "Diagnostiek",
+      "apps": "Apps"
     },
     "encryption": {
       "title": "Versleuteling",
@@ -3282,8 +3283,9 @@
     "takingLong": "Nog steeds geen antwoord van de server — dit kan even duren."
   },
   "getApps": {
-    "title": "Download de apps",
+    "title": "Mudrix downloaden",
     "subtitle": "Gebruik Mudrix op al je apparaten",
+    "otherDevices": "Downloaden voor andere apparaten",
     "desktop": "Desktop",
     "mobile": "Mobiel",
     "yourSystem": "Jouw systeem",

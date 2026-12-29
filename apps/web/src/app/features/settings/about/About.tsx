@@ -5,6 +5,7 @@ import {
   ArrowClockwiseIcon,
   CheckCircleIcon,
   GithubLogoIcon,
+  DevicesIcon,
   DownloadSimpleIcon,
   FileTextIcon,
   QuestionIcon,
@@ -300,14 +301,16 @@ export function About() {
                   : t('update.flatpakInstalling', { percent: flatpakView.percent })}
               </button>
             )}
-            <button
-              type="button"
-              className={heroCss.sourceBtn}
-              onClick={() => setGetAppsOpen(true)}
-            >
-              <DownloadSimpleIcon size={16} />
-              {t('getApps.title')}
-            </button>
+            {!isTauriDesktop() && (
+              <button
+                type="button"
+                className={heroCss.sourceBtn}
+                onClick={() => setGetAppsOpen(true)}
+              >
+                <DownloadSimpleIcon size={16} />
+                {t('getApps.title')}
+              </button>
+            )}
           </div>
           {managedByFlatpak && (
             <span
@@ -393,6 +396,22 @@ export function About() {
           </a>
         </div>
       </div>
+
+      {isTauriDesktop() && (
+        <div className={css.section}>
+          <h3 className={css.sectionTitle}>{t('settings.about.apps')}</h3>
+          <div className={heroCss.linkRow}>
+            <button
+              type="button"
+              className={heroCss.sourceBtn}
+              onClick={() => setGetAppsOpen(true)}
+            >
+              <DevicesIcon size={16} />
+              {t('getApps.otherDevices')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className={css.section}>
         <h3 className={css.sectionTitle}>{t('settings.about.diagnostics')}</h3>

@@ -473,12 +473,12 @@ export const SCREENS = [
   },
   {
     id: 'new-get-apps',
-    title: 'Get the apps dialog (new app only)',
+    title: 'Download Mudrix dialog (new app only)',
     requiresAuth: true,
     navigate: async (page, { port, width }) => {
       await openSettingsTab(page, port, 'About', width);
       await page
-        .getByRole('button', { name: /Get the apps/i })
+        .getByRole('button', { name: /Download Mudrix|Download for other devices/i })
         .first()
         .click(CLICK_OPTS)
         .catch(() => {});
