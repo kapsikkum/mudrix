@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "Cosmétiques",
       "note": "Choisissez un élément pour le porter, et de nouveau pour le retirer. Les autres utilisateurs de Mudrix voient ce que vous portez.",
-      "hint": "Les packs que vous choisissez ici deviennent disponibles pour votre profil.",
-      "empty": "Aucun abonnement pour le moment",
       "showPacks": "Afficher les packs de cosmétiques",
       "showPacksDescription": "Affiche les décorations, plaques de nom, cadres et effets issus de packs, les vôtres comme ceux des autres. Les cosmétiques intégrés restent toujours visibles.",
       "packsOff": "Les packs de cosmétiques sont désactivés : seuls les cosmétiques intégrés sont affichés. Votre sélection enregistrée est conservée.",
@@ -3142,11 +3140,8 @@
         "nameplate": "Plaques de nom",
         "profile_frame": "Cadres de profil"
       },
-      "packs": "Depuis les salons et espaces",
-      "noUploads": "Aucun import pour l’instant. Utilisez un PNG, APNG, GIF ou WebP de {{mb}} Mo maximum.",
       "wear": "Porter {{name}}",
       "takeOff": "Retirer {{name}}",
-      "wearing": "Porté",
       "rename": "Renommer",
       "renameTitle": "Renommer l’import",
       "deleteTitle": "Supprimer « {{name}} » ?",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "Ces éléments sont stockés dans votre profil sous les clés io.github.kapsikkum.mudrix.*. Les autres clients Matrix les ignorent.",
       "title": "Personnalisation du profil",
-      "unsubscribedPackItem": "Sélectionné (pack non suivi)",
       "myUploads": "Mes envois",
       "builtin": "Intégrés",
       "unsupportedFormat": "Format d'image non pris en charge. Utilisez PNG, APNG, GIF ou WebP.",
@@ -3466,7 +3460,6 @@
       "saveChanges": "Enregistrer les modifications",
       "preview": "Aperçu",
       "aboutMe": "À propos de moi",
-      "bioPlaceholder": "Ceci est un aperçu de la façon dont les autres utilisateurs verront votre profil sur Mudrix.",
       "uploadedFrame": "Cadre de profil {{name}} importé",
       "uploadedNameplate": "Plaque de nom {{name}} importée",
       "deletedCustom": "Cosmétique personnalisé supprimé"

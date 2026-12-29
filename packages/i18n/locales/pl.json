@@ -3253,8 +3253,6 @@
     "cosmetics": {
       "title": "Kosmetyki",
       "note": "Wybierz coś, aby to założyć, i wybierz ponownie, aby zdjąć. Inni użytkownicy Mudrix widzą, co nosisz.",
-      "hint": "Paczki wybrane tutaj będą dostępne dla twojego profilu.",
-      "empty": "Nic jeszcze nie subskrybujesz",
       "showPacks": "Pokaż paczki kosmetyków",
       "showPacksDescription": "Pokazuj dekoracje, tabliczki z nazwą, ramki i efekty pochodzące z paczek — Twoje i innych osób. Wbudowane kosmetyki są zawsze widoczne.",
       "packsOff": "Paczki kosmetyków są wyłączone: pokazywane są tylko wbudowane kosmetyki. Twoje zapisane wybory pozostają zachowane.",
@@ -3264,11 +3262,8 @@
         "nameplate": "Tabliczki z nazwą",
         "profile_frame": "Ramki profilu"
       },
-      "packs": "Z pokoi i przestrzeni",
-      "noUploads": "Nic jeszcze nie przesłano. Użyj pliku PNG, APNG, GIF lub WebP do {{mb}} MB.",
       "wear": "Załóż {{name}}",
       "takeOff": "Zdejmij {{name}}",
-      "wearing": "Założone",
       "rename": "Zmień nazwę",
       "renameTitle": "Zmień nazwę",
       "deleteTitle": "Usunąć „{{name}}”?",
@@ -3580,7 +3575,6 @@
     "cosmetics": {
       "note": "Są przechowywane w Twoim profilu pod kluczami io.github.kapsikkum.mudrix.*. Inne klienty Matrix je ignorują.",
       "title": "Kosmetyki profilu",
-      "unsubscribedPackItem": "Wybrane (niesubskrybowany pakiet)",
       "myUploads": "Moje przesłane pliki",
       "builtin": "Wbudowane",
       "unsupportedFormat": "Nieobsługiwany format obrazu. Użyj PNG, APNG, GIF lub WebP.",
@@ -3592,7 +3586,6 @@
       "saveChanges": "Zapisz zmiany",
       "preview": "Podgląd",
       "aboutMe": "O mnie",
-      "bioPlaceholder": "To podgląd tego, jak inni użytkownicy będą widzieć Twój profil w Mudrix.",
       "uploadedFrame": "Wysłano ramkę profilu {{name}}",
       "uploadedNameplate": "Wysłano tabliczkę {{name}}",
       "deletedCustom": "Usunięto własny kosmetyk"

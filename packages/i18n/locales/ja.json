@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "コスメティクス",
       "note": "選ぶと身につけ、もう一度選ぶと外します。身につけたものは他のMudrixユーザーに表示されます。",
-      "hint": "ここで選んだパックがプロフィールで使えるようになります。",
-      "empty": "まだ登録していません",
       "showPacks": "コスメパックを表示",
       "showPacksDescription": "パックの装飾、ネームプレート、フレーム、エフェクトを表示します（自分のものも他の人のものも）。内蔵のコスメは常に表示されます。",
       "packsOff": "コスメパックはオフです。内蔵のコスメだけが表示され、保存した選択はそのまま残ります。",
@@ -3142,11 +3140,8 @@
         "nameplate": "ネームプレート",
         "profile_frame": "プロフィールフレーム"
       },
-      "packs": "ルームとスペースから",
-      "noUploads": "まだアップロードがありません。{{mb}} MBまでのPNG、APNG、GIF、WebPを使えます。",
       "wear": "{{name}}を使う",
       "takeOff": "{{name}}を外す",
-      "wearing": "使用中",
       "rename": "名前を変更",
       "renameTitle": "アップロードの名前を変更",
       "deleteTitle": "「{{name}}」を削除しますか？",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "これらはプロフィールの io.github.kapsikkum.mudrix.* キーに保存されます。他のMatrixクライアントでは無視されます。",
       "title": "プロフィールの装飾",
-      "unsubscribedPackItem": "選択中（未購読のパック）",
       "myUploads": "アップロード済み",
       "builtin": "内蔵",
       "unsupportedFormat": "非対応の画像形式です。PNG、APNG、GIF、WebPを使用してください。",
@@ -3466,7 +3460,6 @@
       "saveChanges": "変更を保存",
       "preview": "プレビュー",
       "aboutMe": "自己紹介",
-      "bioPlaceholder": "他のユーザーがMudrixであなたのプロフィールをどう見るかのプレビューです。",
       "uploadedFrame": "プロフィールフレーム「{{name}}」をアップロードしました",
       "uploadedNameplate": "ネームプレート「{{name}}」をアップロードしました",
       "deletedCustom": "カスタムコスメを削除しました"

@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "Kozmetikler",
       "note": "Takmak için birini seçin, çıkarmak için yeniden seçin. Taktıklarınızı diğer Mudrix kullanıcıları görür.",
-      "hint": "Burada seçtiğin paketler profilin için kullanılabilir olur.",
-      "empty": "Henüz hiçbirine abone değilsin",
       "showPacks": "Kozmetik paketlerini göster",
       "showPacksDescription": "Paketlerden gelen süslemeleri, isim etiketlerini, çerçeveleri ve efektleri göster (sizinkiler ve başkalarınınkiler). Yerleşik kozmetikler her zaman görünür.",
       "packsOff": "Kozmetik paketleri kapalı: yalnızca yerleşik kozmetikler gösterilir. Kayıtlı seçiminiz korunur.",
@@ -3142,11 +3140,8 @@
         "nameplate": "İsim plakaları",
         "profile_frame": "Profil çerçeveleri"
       },
-      "packs": "Odalardan ve alanlardan",
-      "noUploads": "Henüz bir şey yüklenmedi. En fazla {{mb}} MB PNG, APNG, GIF veya WebP kullan.",
       "wear": "{{name}} tak",
       "takeOff": "{{name}} çıkar",
-      "wearing": "Takılı",
       "rename": "Yeniden adlandır",
       "renameTitle": "Yüklemeyi yeniden adlandır",
       "deleteTitle": "“{{name}}” silinsin mi?",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "Bunlar profilinizde io.github.kapsikkum.mudrix.* anahtarları altında saklanır. Diğer Matrix istemcileri bunları yok sayar.",
       "title": "Profil süslemeleri",
-      "unsubscribedPackItem": "Seçili (abone olunmayan paket)",
       "myUploads": "Yüklemelerim",
       "builtin": "Yerleşik",
       "unsupportedFormat": "Desteklenmeyen görsel biçimi. Lütfen PNG, APNG, GIF veya WebP kullanın.",
@@ -3466,7 +3460,6 @@
       "saveChanges": "Değişiklikleri kaydet",
       "preview": "Önizleme",
       "aboutMe": "Hakkımda",
-      "bioPlaceholder": "Bu, diğer kullanıcıların Mudrix'te profilinizi nasıl göreceğinin bir önizlemesidir.",
       "uploadedFrame": "{{name}} profil çerçevesi yüklendi",
       "uploadedNameplate": "{{name}} isim etiketi yüklendi",
       "deletedCustom": "Özel kozmetik silindi"

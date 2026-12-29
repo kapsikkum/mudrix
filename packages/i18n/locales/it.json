@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "Cosmetici",
       "note": "Scegli qualcosa per indossarlo, sceglilo di nuovo per toglierlo. Gli altri utenti di Mudrix vedono cosa indossi.",
-      "hint": "I pacchetti che scegli qui diventano disponibili per il tuo profilo.",
-      "empty": "Nessuna iscrizione per ora",
       "showPacks": "Mostra i pacchetti di cosmetici",
       "showPacksDescription": "Mostra decorazioni, targhette, cornici ed effetti che provengono dai pacchetti, tuoi e degli altri. I cosmetici integrati sono sempre visibili.",
       "packsOff": "I pacchetti di cosmetici sono disattivati: vengono mostrati solo i cosmetici integrati. La tua selezione salvata viene conservata.",
@@ -3142,11 +3140,8 @@
         "nameplate": "Targhette nome",
         "profile_frame": "Cornici profilo"
       },
-      "packs": "Da stanze e spazi",
-      "noUploads": "Ancora nessun caricamento. Usa un PNG, APNG, GIF o WebP fino a {{mb}} MB.",
       "wear": "Indossa {{name}}",
       "takeOff": "Togli {{name}}",
-      "wearing": "Indossato",
       "rename": "Rinomina",
       "renameTitle": "Rinomina caricamento",
       "deleteTitle": "Eliminare “{{name}}”?",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "Sono salvate nel tuo profilo sotto le chiavi io.github.kapsikkum.mudrix.*. Gli altri client Matrix le ignorano.",
       "title": "Personalizzazioni del profilo",
-      "unsubscribedPackItem": "Selezionato (pacchetto non sottoscritto)",
       "myUploads": "I miei caricamenti",
       "builtin": "Integrati",
       "unsupportedFormat": "Formato immagine non supportato. Usa PNG, APNG, GIF o WebP.",
@@ -3466,7 +3460,6 @@
       "saveChanges": "Salva modifiche",
       "preview": "Anteprima",
       "aboutMe": "Info su di me",
-      "bioPlaceholder": "Questa è un'anteprima di come gli altri utenti vedranno il tuo profilo su Mudrix.",
       "uploadedFrame": "Cornice del profilo {{name}} caricata",
       "uploadedNameplate": "Targhetta {{name}} caricata",
       "deletedCustom": "Cosmetico personalizzato eliminato"

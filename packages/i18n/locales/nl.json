@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "Cosmetica",
       "note": "Kies iets om het te dragen, kies het opnieuw om het af te doen. Andere Mudrix-gebruikers zien wat je draagt.",
-      "hint": "Packs die je hier kiest zijn beschikbaar voor je profiel.",
-      "empty": "Nog nergens op geabonneerd",
       "showPacks": "Cosmeticapakketten tonen",
       "showPacksDescription": "Toon decoraties, naamplaten, kaders en effecten uit pakketten, van jou en van anderen. Ingebouwde cosmetica wordt altijd getoond.",
       "packsOff": "Cosmeticapakketten staan uit: alleen de ingebouwde cosmetica wordt getoond. Je opgeslagen keuze blijft bewaard.",
@@ -3142,11 +3140,8 @@
         "nameplate": "Naamplaatjes",
         "profile_frame": "Profielframes"
       },
-      "packs": "Uit kamers en ruimtes",
-      "noUploads": "Nog niets geüpload. Gebruik een PNG, APNG, GIF of WebP tot {{mb}} MB.",
       "wear": "{{name}} dragen",
       "takeOff": "{{name}} afdoen",
-      "wearing": "In gebruik",
       "rename": "Naam wijzigen",
       "renameTitle": "Upload hernoemen",
       "deleteTitle": "‘{{name}}’ verwijderen?",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "Deze worden in je profiel opgeslagen onder io.github.kapsikkum.mudrix.*-sleutels. Andere Matrix-clients negeren ze.",
       "title": "Profielcosmetica",
-      "unsubscribedPackItem": "Geselecteerd (niet-geabonneerd pakket)",
       "myUploads": "Mijn uploads",
       "builtin": "Ingebouwd",
       "unsupportedFormat": "Niet-ondersteund afbeeldingsformaat. Gebruik PNG, APNG, GIF of WebP.",
@@ -3466,7 +3460,6 @@
       "saveChanges": "Wijzigingen opslaan",
       "preview": "Voorbeeld",
       "aboutMe": "Over mij",
-      "bioPlaceholder": "Dit is een voorbeeld van hoe andere gebruikers je profiel op Mudrix zien.",
       "uploadedFrame": "Profielkader {{name}} geüpload",
       "uploadedNameplate": "Naambord {{name}} geüpload",
       "deletedCustom": "Aangepaste cosmetic verwijderd"

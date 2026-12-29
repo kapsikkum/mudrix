@@ -3131,8 +3131,6 @@
     "cosmetics": {
       "title": "Cosmetics",
       "note": "Pick something to wear it, pick it again to take it off. Other Mudrix users see what you wear.",
-      "hint": "Packs you pick here become available for your profile.",
-      "empty": "Not subscribed to any yet",
       "showPacks": "Show cosmetic packs",
       "showPacksDescription": "Draw decorations, nameplates, frames and effects that come from packs, yours and everyone else's. Built-in cosmetics always show.",
       "packsOff": "Cosmetic packs are off: only the built-in cosmetics are shown. Your saved pack selection is kept.",
@@ -3142,11 +3140,8 @@
         "nameplate": "Nameplates",
         "profile_frame": "Profile frames"
       },
-      "packs": "From rooms and spaces",
-      "noUploads": "Nothing uploaded yet. Use a PNG, APNG, GIF or WebP up to {{mb}} MB.",
       "wear": "Wear {{name}}",
       "takeOff": "Take off {{name}}",
-      "wearing": "Wearing",
       "rename": "Rename",
       "renameTitle": "Rename upload",
       "deleteTitle": "Delete “{{name}}”?",
@@ -3454,7 +3449,6 @@
     "cosmetics": {
       "note": "These are stored in your profile under io.github.kapsikkum.mudrix.* keys. Other Matrix clients ignore them.",
       "title": "Profile cosmetics",
-      "unsubscribedPackItem": "Selected (unsubscribed pack)",
       "myUploads": "My uploads",
       "builtin": "Built-in",
       "unsupportedFormat": "Unsupported image format. Please use PNG, APNG, GIF, or WebP.",
@@ -3466,7 +3460,6 @@
       "saveChanges": "Save changes",
       "preview": "Preview",
       "aboutMe": "About me",
-      "bioPlaceholder": "This is a preview of how other users will see your profile on Mudrix.",
       "uploadedFrame": "Uploaded profile frame {{name}}",
       "uploadedNameplate": "Uploaded nameplate {{name}}",
       "deletedCustom": "Deleted custom cosmetic"
