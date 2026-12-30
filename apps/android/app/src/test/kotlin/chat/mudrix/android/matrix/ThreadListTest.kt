@@ -1,6 +1,8 @@
 package chat.mudrix.android.matrix
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import chat.mudrix.core.ThreadInfo
 
@@ -55,5 +57,21 @@ class ThreadListTest {
         assertEquals("timeline.threadListEmpty", ThreadList.emptyKey(ThreadFilter.all))
         assertEquals("timeline.threadListEmptyMy", ThreadList.emptyKey(ThreadFilter.my))
         assertEquals(listOf(ThreadFilter.all, ThreadFilter.my), ThreadList.FILTERS)
+    }
+
+    @Test
+    fun onlyMyIsAskedOfTheServer() {
+        assertTrue(ThreadList.asksForMine(ThreadFilter.my))
+        assertFalse(ThreadList.asksForMine(ThreadFilter.all))
+    }
+
+    @Test
+    fun theInboxCapKeepsTheNewestRowsAcrossRooms() {
+        val time = { thread: ThreadInfo -> ThreadList.timeOf(thread, ThreadSort.activity) }
+        val rows = (1..60).map { thread("t$it", true, it.toLong(), 1) }
+        val capped = ThreadList.newest(rows, 50, time)
+        assertEquals(50, capped.size)
+        assertEquals("t60", capped.first().rootEventId)
+        assertEquals("t11", capped.last().rootEventId)
     }
 }

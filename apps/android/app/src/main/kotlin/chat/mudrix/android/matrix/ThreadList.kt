@@ -31,4 +31,10 @@ object ThreadList {
         threads
             .filter { filter == ThreadFilter.all || it.participated }
             .sortedByDescending { timeOf(it, sort) }
+
+    /** Whether the Inbox asks the server for the threads you took part in, rather than every thread to narrow itself */
+    fun asksForMine(filter: ThreadFilter): Boolean = filter == ThreadFilter.my
+
+    /** The [limit] newest rows across rooms. Rows come narrowed by the filter already, so the cap can't hide any of them */
+    fun <T> newest(rows: List<T>, limit: Int, time: (T) -> Long): List<T> = rows.sortedByDescending(time).take(limit)
 }
