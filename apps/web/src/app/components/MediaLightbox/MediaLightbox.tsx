@@ -75,6 +75,8 @@ interface MediaLightboxProps {
   onPrev?: () => void;
   onNext?: () => void;
   onRevealItem?: (index: number) => void;
+  /** Saves the item shown from its message; without it, what `src` holds is saved. */
+  onDownload?: () => void;
   /** Gallery only: save every item at once. */
   onSaveAll?: () => void;
   /** How many that saves, when `items` holds more than the gallery */
@@ -130,6 +132,7 @@ export function MediaLightbox({
   onPrev,
   onNext,
   onRevealItem,
+  onDownload,
   onSaveAll,
   saveAllCount,
   saveAllBusy = false,
@@ -737,7 +740,13 @@ export function MediaLightbox({
           <ImagesIcon size={14} /> {t('timeline.allMedia')}
         </button>
       )}
-      {curSrc && !remote && (
+      {onDownload && (
+        <button type="button" className={css.downloadBtn} onClick={onDownload}>
+          <DownloadSimpleIcon size={14} />
+          {t('common.download')}
+        </button>
+      )}
+      {curSrc && !remote && !onDownload && (
         <DownloadLink
           href={curSrc}
           filename={curFilename || 'image.png'}
@@ -771,6 +780,7 @@ export function MediaLightbox({
       aria-modal="true"
       aria-label={curFilename || curName || undefined}
       data-back-escape
+      data-media-viewer
       style={
         {
           '--lb-top-reserve': `${reserves.top}px`,

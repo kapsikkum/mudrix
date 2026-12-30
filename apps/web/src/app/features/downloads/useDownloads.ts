@@ -39,8 +39,9 @@ export function useDownloads() {
       return start({
         key: `blob-${blobCounter}`,
         name,
-        run: async () => {
+        run: async ({ signal }) => {
           const blob = typeof content === 'function' ? await content() : content;
+          signal.throwIfAborted();
           return { name, path: await saveBlob(blob, name) };
         },
       });

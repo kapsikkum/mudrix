@@ -75,12 +75,17 @@ export function useLocalMediaMenu(): (e: MouseEvent) => boolean {
           icon: <DownloadSimpleIcon size={14} />,
           onClick: () => {
             // The type names the file, so the picture is read first; it is already on this device.
-            const blob = fetchBlob();
+            let blob = fetchBlob();
+            const read = () =>
+              blob.catch(() => {
+                blob = fetchBlob();
+                return blob;
+              });
             void blob
               .then((b) => EXTENSIONS[b.type])
               .catch(() => undefined)
               .then((ext) =>
-                saveFile(() => blob, isImage ? `image.${ext ?? 'png'}` : `video.${ext ?? 'mp4'}`)
+                saveFile(read, isImage ? `image.${ext ?? 'png'}` : `video.${ext ?? 'mp4'}`)
               );
           },
         },

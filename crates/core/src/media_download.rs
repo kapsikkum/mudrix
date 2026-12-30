@@ -13,7 +13,7 @@ use matrix_sdk::{
     ruma::{
         api::{client::authenticated_media::get_content, Metadata},
         events::room::{EncryptedFile, MediaSource},
-        MxcUri,
+        MilliSecondsSinceUnixEpoch, MxcUri,
     },
     Client,
 };
@@ -105,10 +105,20 @@ fn decrypt_media(
     Ok(plain)
 }
 
-/// Decides which chunks are worth reporting: about every percent, and not below 64 KB
+/// Decides which chunks are worth reporting: about every percent, and not below 64 KB. On a slow
+/// line a percent can take minutes, so bytes that arrive are also reported every few seconds:
+/// the app takes a long silence for a stalled download.
 pub(crate) struct Throttle {
     step: u64,
     next: u64,
+    reported: u64,
+    reported_at: u64,
+}
+
+const MAX_SILENCE_MS: u64 = 5_000;
+
+fn now_ms() -> u64 {
+    MilliSecondsSinceUnixEpoch::now().get().into()
 }
 
 impl Throttle {
@@ -116,14 +126,24 @@ impl Throttle {
         Throttle {
             step: (total.unwrap_or(0) / 100).max(MIN_PROGRESS_STEP),
             next: 0,
+            reported: 0,
+            reported_at: now_ms(),
         }
     }
 
     pub(crate) fn due(&mut self, received: u64) -> bool {
-        if received < self.next {
+        self.due_at(received, now_ms())
+    }
+
+    fn due_at(&mut self, received: u64, now: u64) -> bool {
+        let silent =
+            received > self.reported && now.saturating_sub(self.reported_at) >= MAX_SILENCE_MS;
+        if received < self.next && !silent {
             return false;
         }
         self.next = received + self.step;
+        self.reported = received;
+        self.reported_at = now;
         true
     }
 }
@@ -478,6 +498,17 @@ mod tests {
         assert_eq!(due.len(), 51);
         assert_eq!(due[0], 0);
         assert_eq!(due[1], 1_000_000);
+    }
+
+    #[test]
+    fn a_slow_download_is_reported_every_few_seconds() {
+        let mut throttle = Throttle::new(Some(1 << 30));
+        let start = now_ms();
+        assert!(throttle.due_at(0, start));
+        assert!(!throttle.due_at(256 * 1024, start + 1_000));
+        assert!(throttle.due_at(1024 * 1024, start + MAX_SILENCE_MS));
+        // Nothing new arrived, so that is a stall
+        assert!(!throttle.due_at(1024 * 1024, start + 3 * MAX_SILENCE_MS));
     }
 
     #[test]

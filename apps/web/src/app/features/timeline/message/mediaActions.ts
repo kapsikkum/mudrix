@@ -86,6 +86,7 @@ export async function saveMedia(
   const bytes = await downloadMedia(client, source, options);
   const name =
     givenName ?? mediaFileName(media, await mediaMime(media, async () => bytes.subarray(0, 32)));
+  signal?.throwIfAborted();
   const path = await saveBlob(
     new Blob([bytes as BlobPart], { type: 'application/octet-stream' }),
     name

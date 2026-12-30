@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { slideInRight, med, fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
@@ -15,6 +15,12 @@ export const container = style({
   flexDirection: 'column',
   gap: '8px',
   pointerEvents: 'none',
+});
+
+// The viewer has its buttons along the bottom; at the top only the one that closes it
+globalStyle(`body:has([data-media-viewer]) ${container}`, {
+  top: 'calc(64px + env(safe-area-inset-top))',
+  bottom: 'auto',
 });
 
 export const list = style({
