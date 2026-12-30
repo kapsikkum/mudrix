@@ -130,6 +130,8 @@ import { useFriendsState } from '@/app/features/inbox/useFriends';
 import {
   FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS,
   friendshipLinkDecision,
+  friendshipListMatchKey,
+  friendshipLookupStale,
   friendshipRedirectKey,
 } from './friendshipLink';
 import * as css from './ClientLayout.css';
@@ -195,7 +197,14 @@ const RoomPage = memo(function RoomPage() {
     peerUserId: string | null;
     /** True when the lookup timed out or errored instead of answering (see the doc above). */
     failed: boolean;
+    /** The friends-list match present when the lookup started (see friendshipLookupStale). */
+    matchKey: string | null;
   } | null>(null);
+  const matchKey = friendshipListMatchKey(decodedRoomId, friendsLoaded, friends);
+  const lookupForRoom = peerLookup?.roomId === decodedRoomId ? peerLookup : null;
+  // A settled-none answer older than a matching friendship is asked again; until it
+  // answers, the decision treats the lookup as pending.
+  const lookupStale = lookupForRoom !== null && friendshipLookupStale(lookupForRoom, matchKey);
   useEffect(() => {
     if (!client || !decodedRoomId) return;
     if (roomListed) {
@@ -204,7 +213,7 @@ const RoomPage = memo(function RoomPage() {
       setPeerLookup((prev) => (prev?.roomId === decodedRoomId ? null : prev));
       return;
     }
-    if (peerLookup?.roomId === decodedRoomId) return;
+    if (lookupForRoom && !lookupStale) return;
     let cancelled = false;
     let finished = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -212,7 +221,7 @@ const RoomPage = memo(function RoomPage() {
       if (cancelled || finished) return;
       finished = true;
       if (timer !== undefined) clearTimeout(timer);
-      setPeerLookup({ roomId: decodedRoomId, peerUserId, failed });
+      setPeerLookup({ roomId: decodedRoomId, peerUserId, failed, matchKey });
     };
     timer = setTimeout(() => settle(null, true), FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS);
     void (async () => {
@@ -226,13 +235,12 @@ const RoomPage = memo(function RoomPage() {
       cancelled = true;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [client, decodedRoomId, peerLookup, roomListed]);
+  }, [client, decodedRoomId, lookupForRoom, lookupStale, matchKey, roomListed]);
   const friendshipDecision = friendshipLinkDecision({
     roomId: decodedRoomId,
     roomListed,
-    peerUserId:
-      peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.peerUserId : undefined,
-    peerLookupFailed: peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.failed : false,
+    peerUserId: lookupForRoom && !lookupStale ? lookupForRoom.peerUserId : undefined,
+    peerLookupFailed: lookupForRoom && !lookupStale ? lookupForRoom.failed : false,
     friendsLoaded,
     friends,
     ownUserId: client?.userId() ?? null,

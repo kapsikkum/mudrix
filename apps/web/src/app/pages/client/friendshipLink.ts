@@ -121,3 +121,37 @@ export function friendshipLinkDecision(input: FriendshipLinkInput): FriendshipLi
 export function friendshipRedirectKey(roomId: string, userId: string): string {
   return `${roomId}\0${userId}`;
 }
+
+/**
+ * Names the friends-list row that points at this room, or null while the list is still
+ * loading or has none. Any status counts: only the core may decide what an `incoming` row
+ * reveals, so a match merely tells the caller the core is worth asking again.
+ */
+export function friendshipListMatchKey(
+  roomId: string | null,
+  friendsLoaded: boolean,
+  friends: readonly Pick<Friend, 'roomId' | 'userId' | 'status'>[]
+): string | null {
+  if (!roomId || !friendsLoaded) return null;
+  const friend = friends.find((entry) => entry.roomId === roomId);
+  return friend ? `${friend.userId}\0${friend.status}` : null;
+}
+
+/**
+ * Whether a settled-none lookup predates the list match now present. A room can reach the
+ * core's local state after the first lookup answered none (the room was missing then), so
+ * a match that was not there when that lookup started asks for a fresh answer. Each new
+ * match key is looked up once, so a lookup that stays none cannot loop. A failed lookup
+ * is left to the fast path.
+ */
+export function friendshipLookupStale(
+  lookup: { peerUserId: string | null; failed: boolean; matchKey: string | null },
+  currentMatchKey: string | null
+): boolean {
+  return (
+    !lookup.failed &&
+    lookup.peerUserId === null &&
+    currentMatchKey !== null &&
+    currentMatchKey !== lookup.matchKey
+  );
+}
