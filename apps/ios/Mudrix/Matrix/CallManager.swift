@@ -1039,6 +1039,9 @@ extension CallManager {
     func watchIncoming(_ client: MudrixClient, session: MatrixSession, onMissedCall: @escaping (IncomingCall) -> Void) {
         appSession = session
         self.onMissedCall = onMissedCall
+        session.roomList?.onNotificationModeChanged = { [weak self] roomId in
+            self?.notificationModeChanged(roomId)
+        }
         incomingWatch?.cancel()
         incomingWatch = client.watchIncomingCalls { [weak self] event in
             MainActor.assumeIsolated { self?.handleIncoming(event) }
@@ -1060,10 +1063,21 @@ extension CallManager {
             if ended.call.ring { ringLog("ring \(ended.call.eventId) ended: \(ended.reason)") }
             // Only the ring that ended: a newer one in the same room keeps ringing
             if incoming?.roomId == ended.call.roomId, incoming?.eventId == ended.call.eventId { dismissIncoming() }
-            if ended.call.ring, ended.reason == .callerLeft || ended.reason == .expired {
+            if ended.call.ring, ended.reason == .callerLeft || ended.reason == .expired,
+               incomingCallMayAlert(notificationMode(of: ended.call.roomId)) {
                 onMissedCall?(ended.call)
             }
         }
+    }
+
+    private func notificationMode(of roomId: String) -> NotificationMode? {
+        guard let roomList = appSession?.roomList, let room = roomList.room(id: roomId) else { return nil }
+        return roomList.notificationMode(of: room)
+    }
+
+    private func notificationModeChanged(_ roomId: String) {
+        guard let call = incoming, call.roomId == roomId else { return }
+        if !incomingCallMayAlert(notificationMode(of: roomId)) { dismissIncoming() }
     }
 
     /// The sender a decrypted message names, if it is in the call
@@ -1081,6 +1095,10 @@ extension CallManager {
     private func ringIn(_ call: IncomingCall) {
         guard !isInCall(roomId: call.roomId) else { return }
         if let incoming, incoming.roomId != call.roomId { return }
+        guard incomingCallMayAlert(notificationMode(of: call.roomId)) else {
+            if incoming?.roomId == call.roomId { dismissIncoming() }
+            return
+        }
         incoming = RingingCall(roomId: call.roomId, eventId: call.eventId, callerId: call.sender,
                                callerName: call.senderName, voiceOnly: call.intent != "video", ring: call.ring)
         if call.ring {
