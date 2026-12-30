@@ -177,10 +177,18 @@ fn claim_name(
 
 /// The user's Downloads folder, created when it is missing.
 fn downloads_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
-    let dir = app
-        .path()
-        .download_dir()
-        .map_err(|e| format!("no downloads folder: {e}"))?;
+    let dir = match app.path().download_dir() {
+        Ok(dir) => dir,
+        // Linux only knows it from xdg-user-dirs, which not every system has set up. A Flatpak
+        // then can't reach the folder either: one made here would vanish with the sandbox.
+        Err(e) => app
+            .path()
+            .home_dir()
+            .ok()
+            .map(|home| home.join("Downloads"))
+            .filter(|dir| dir.is_dir() || !std::path::Path::new("/.flatpak-info").exists())
+            .ok_or_else(|| format!("no downloads folder: {e}"))?,
+    };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
@@ -238,6 +246,8 @@ pub async fn save_media(
     on_progress: tauri::ipc::Channel<mudrix_core::DownloadProgress>,
 ) -> Result<String, String> {
     let client = core.client(client).ok_or("this client was released")?;
+    // Before the download, which may be a big one
+    downloads_dir(&app)?;
     let bytes = client
         .download_media(source, size, &token, |progress| {
             let _ = on_progress.send(progress);
