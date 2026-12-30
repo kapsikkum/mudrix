@@ -696,7 +696,6 @@ export function MessageContent({
           const scale = Math.min(MAX_MEDIA_W / imgW, MAX_MEDIA_H / imgH, 1);
           return {
             width: Math.round(imgW * scale),
-            height: Math.round(imgH * scale),
             aspectRatio: `${imgW} / ${imgH}`,
           };
         })()
@@ -812,7 +811,6 @@ export function MessageContent({
           const scale = Math.min(MAX_MEDIA_W / vidW, MAX_MEDIA_H / vidH, 1);
           return {
             width: Math.round(vidW * scale),
-            height: Math.round(vidH * scale),
             aspectRatio: `${vidW} / ${vidH}`,
           };
         })()

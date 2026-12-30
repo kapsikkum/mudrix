@@ -477,7 +477,7 @@ export const mediaBox = style({
   position: 'relative',
   overflow: 'hidden',
   width: '100%',
-  maxWidth: '320px',
+  maxWidth: 'min(320px, 100%)',
   maxHeight: '420px',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgTertiary,
