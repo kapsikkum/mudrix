@@ -3,7 +3,7 @@
 // checks the release directory it writes.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,9 @@ const script = join(dirname(fileURLToPath(import.meta.url)), 'assemble-release.m
 const VERSION = '26.12.6';
 
 /** Writes one artifact directory per entry, with the file paths the workflows upload. */
-function fixture(files) {
+function fixture(t, files) {
   const root = mkdtempSync(join(tmpdir(), 'assemble-release-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const artifacts = join(root, 'artifacts');
   const out = join(root, 'out');
   for (const [artifact, entries] of Object.entries(files)) {
@@ -96,8 +97,8 @@ const names = (out) =>
     .split('\n')
     .map((line) => line.slice(66));
 
-test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
-  const { artifacts, out } = fixture(stableFiles());
+test('stable run ships every file, latest.json and a sorted SHA256SUMS', (t) => {
+  const { artifacts, out } = fixture(t, stableFiles());
   run(['--artifacts', artifacts, '--out', out, '--version', VERSION, '--tag', `v${VERSION}`]);
 
   assert.deepEqual(names(out), [
@@ -147,12 +148,12 @@ test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
   );
 });
 
-test('a pre-release skips the msi, deb and rpm but ships a signed latest.json for the next feed', () => {
+test('a pre-release skips the msi, deb and rpm but ships a signed latest.json for the next feed', (t) => {
   const version = `${VERSION}-next.1`;
   const files = stableFiles(version);
   // Even files a pre-release build produced (an msi, a deb, a stable-named rpm) never ship.
   files['mudrix-fedora-package'] = { [`mudrix-${VERSION}-1.fc45.x86_64.rpm`]: 'rpm' };
-  const { artifacts, out } = fixture(files);
+  const { artifacts, out } = fixture(t, files);
   run([
     '--artifacts',
     artifacts,
@@ -187,11 +188,11 @@ test('a pre-release skips the msi, deb and rpm but ships a signed latest.json fo
   assert.equal(latest.platforms['linux-x86_64'].signature, 'untrusted comment: linux');
 });
 
-test('an unsigned pre-release updater bundle fails instead of publishing a next feed', () => {
+test('an unsigned pre-release updater bundle fails instead of publishing a next feed', (t) => {
   const version = `${VERSION}-next.1`;
   const files = stableFiles(version, { msi: false, distro: false });
   delete files['mudrix-desktop-updater-Linux'][`appimage/Mudrix_${version}_amd64.AppImage.sig`];
-  const { artifacts, out } = fixture(files);
+  const { artifacts, out } = fixture(t, files);
   const { status, stderr } = runFailing([
     '--artifacts',
     artifacts,
@@ -207,8 +208,8 @@ test('an unsigned pre-release updater bundle fails instead of publishing a next 
   assert.match(stderr, /not signed/);
 });
 
-test('a missing required file fails and names what is missing', () => {
-  const { artifacts, out } = fixture(stableFiles(VERSION, { dmg: false }));
+test('a missing required file fails and names what is missing', (t) => {
+  const { artifacts, out } = fixture(t, stableFiles(VERSION, { dmg: false }));
   const { status, stderr } = runFailing([
     '--artifacts',
     artifacts,
@@ -222,10 +223,10 @@ test('a missing required file fails and names what is missing', () => {
   assert.match(stderr, /files found:/);
 });
 
-test('an unsigned updater bundle fails instead of publishing a feed', () => {
+test('an unsigned updater bundle fails instead of publishing a feed', (t) => {
   const files = stableFiles();
   delete files['mudrix-desktop-updater-macOS']['macos/Mudrix.app.tar.gz.sig'];
-  const { artifacts, out } = fixture(files);
+  const { artifacts, out } = fixture(t, files);
   const { status, stderr } = runFailing([
     '--artifacts',
     artifacts,
@@ -238,8 +239,8 @@ test('an unsigned updater bundle fails instead of publishing a feed', () => {
   assert.match(stderr, /not signed/);
 });
 
-test('--dry-run writes nothing', () => {
-  const { artifacts, out } = fixture(stableFiles());
+test('--dry-run writes nothing', (t) => {
+  const { artifacts, out } = fixture(t, stableFiles());
   const stdout = run(['--artifacts', artifacts, '--out', out, '--version', VERSION, '--dry-run']);
   assert.match(stdout, /would ship Mudrix-26\.12\.6-release\.apk/);
   assert.equal(existsSync(out), false);

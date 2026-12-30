@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -17,8 +17,9 @@ const pin = loadPin(pinPath);
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // A fake distribution directory with every manifest file + build inputs.
-function fakeDistribution(archive, { contents = {} } = {}) {
+function fakeDistribution(t, archive, { contents = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mudrix-cef-dist-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const name of MANIFEST_FILES) {
     const path = join(dir, name);
     mkdirSync(join(path, '..'), { recursive: true });
@@ -47,8 +48,8 @@ const officialArchive = () => {
   return { type: 'minimal', name: e.name, sha1: e.sha1 };
 };
 
-test('official mode checks archive.json metadata only (byteValidated:false)', () => {
-  const dir = fakeDistribution(officialArchive());
+test('official mode checks archive.json metadata only (byteValidated:false)', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   const result = verifyDistribution({
     mode: 'official',
     explicitDir: dir,
@@ -62,9 +63,9 @@ test('official mode checks archive.json metadata only (byteValidated:false)', ()
   assert.equal(result.archiveJsonTrusted, false);
 });
 
-test('official mode rejects a different archive', () => {
+test('official mode rejects a different archive', (t) => {
   const standard = pin.official.linux64.standard;
-  const dir = fakeDistribution({ type: 'standard', name: standard.name, sha1: standard.sha1 });
+  const dir = fakeDistribution(t, { type: 'standard', name: standard.name, sha1: standard.sha1 });
   assert.throws(
     () => verifyDistribution({ mode: 'official', explicitDir: dir, pin, arch: 'linux64', env: {} }),
     /expected "cef_binary_152\.0\.6/
@@ -88,8 +89,8 @@ test('an untrusted CEF_DOWNLOAD_URL is refused everywhere', () => {
   );
 });
 
-test('provider env overrides are refused on presence, even empty (build.rs env::var().is_ok())', () => {
-  const dir = fakeDistribution(officialArchive());
+test('provider env overrides are refused on presence, even empty (build.rs env::var().is_ok())', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   for (const env of [{ FLATPAK: '' }, { NIX_CEF_BINARY: '' }, { FLATPAK: '1', CEF_PATH: dir }]) {
     assert.throws(
       () => verifyDistribution({ mode: 'official', explicitDir: dir, pin, arch: 'linux64', env }),
@@ -109,8 +110,8 @@ test('provider env overrides are refused on presence, even empty (build.rs env::
   }
 });
 
-test('custom mode requires $CEF_PATH canonical; --dir alone proves nothing', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode requires $CEF_PATH canonical; --dir alone proves nothing', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   assert.throws(
     () =>
       verifyDistribution({
@@ -124,9 +125,9 @@ test('custom mode requires $CEF_PATH canonical; --dir alone proves nothing', () 
   );
 });
 
-test('custom mode refuses an explicit dir that differs from the $CEF_PATH resolution', () => {
-  const canonical = fakeDistribution(officialArchive());
-  const other = fakeDistribution(officialArchive());
+test('custom mode refuses an explicit dir that differs from the $CEF_PATH resolution', (t) => {
+  const canonical = fakeDistribution(t, officialArchive());
+  const other = fakeDistribution(t, officialArchive());
   assert.throws(
     () =>
       verifyDistribution({
@@ -140,8 +141,8 @@ test('custom mode refuses an explicit dir that differs from the $CEF_PATH resolu
   );
 });
 
-test('custom mode fails closed while the pin is unfilled (incl. staged manifest)', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode fails closed while the pin is unfilled (incl. staged manifest)', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   const unfilled = structuredClone(pin);
   unfilled.custom.status = 'not-built';
   unfilled.custom.archiveName = null;
@@ -160,8 +161,9 @@ test('custom mode fails closed while the pin is unfilled (incl. staged manifest)
   );
 });
 
-test('custom mode accepts the versioned $CEF_PATH/<version>/cef_linux_x86_64 layout build.rs uses', () => {
+test('custom mode accepts the versioned $CEF_PATH/<version>/cef_linux_x86_64 layout build.rs uses', (t) => {
   const base = mkdtempSync(join(tmpdir(), 'mudrix-cef-ver-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
   const dir = join(base, pin.cefVersion, 'cef_linux_x86_64');
   mkdirSync(dir, { recursive: true });
   for (const name of MANIFEST_FILES) {
@@ -191,8 +193,8 @@ test('custom mode accepts the versioned $CEF_PATH/<version>/cef_linux_x86_64 lay
   assert.equal(result.stagedFilesSha256['libcef.so'], sha(Buffer.from('libcef.so-content')));
 });
 
-test('custom mode rejects an archiveName cef-dll-sys check_archive_json would not accept', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode rejects an archiveName cef-dll-sys check_archive_json would not accept', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   const custom = customPinFor(dir, { archiveName: 'cef_binary_custom_linux64_minimal.tar.bz2' });
   writeFileSync(
     join(dir, 'archive.json'),
@@ -209,8 +211,8 @@ test('custom mode rejects an archiveName cef-dll-sys check_archive_json would no
   );
 });
 
-test('custom mode byte-checks every manifest file, not just libcef', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode byte-checks every manifest file, not just libcef', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   const custom = customPinFor(dir);
   writeFileSync(
     join(dir, 'archive.json'),
@@ -228,8 +230,8 @@ test('custom mode byte-checks every manifest file, not just libcef', () => {
   );
 });
 
-test('custom mode rejects a manifest with a missing entry', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode rejects a manifest with a missing entry', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   const stagedFilesSha256 = computeManifest(dir);
   delete stagedFilesSha256['icudtl.dat'];
   const custom = customPinFor(dir, { stagedFilesSha256 });
@@ -248,8 +250,8 @@ test('custom mode rejects a manifest with a missing entry', () => {
   );
 });
 
-test('custom mode never accepts a download URL', () => {
-  const dir = fakeDistribution(officialArchive());
+test('custom mode never accepts a download URL', (t) => {
+  const dir = fakeDistribution(t, officialArchive());
   assert.throws(
     () =>
       verifyDistribution({
@@ -262,11 +264,12 @@ test('custom mode never accepts a download URL', () => {
   );
 });
 
-test('computeManifest covers MANIFEST_FILES and refuses partial directories', () => {
-  const dir = fakeDistribution(null);
+test('computeManifest covers MANIFEST_FILES and refuses partial directories', (t) => {
+  const dir = fakeDistribution(t, null);
   const manifest = computeManifest(dir);
   assert.deepEqual(Object.keys(manifest).sort(), [...MANIFEST_FILES].sort());
   assert.equal(manifest['libcef.so'], sha(Buffer.from('libcef.so-content')));
   const empty = mkdtempSync(join(tmpdir(), 'mudrix-cef-empty-'));
+  t.after(() => rmSync(empty, { recursive: true, force: true }));
   assert.throws(() => computeManifest(empty), /missing files: libcef\.so/);
 });
