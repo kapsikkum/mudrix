@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import { toastsAtom, type Toast } from '@/app/store/atoms';
+import { DownloadTray } from '@/app/features/downloads/DownloadTray';
 import * as css from './Toast.css';
 
 const TYPE_CLASS: Record<Toast['type'], string> = {
@@ -114,10 +115,13 @@ export function ToastContainer() {
   // Always there, even when empty: screen readers only announce what is added to a live region they
   // already know.
   return (
-    <div className={css.container} role="status" aria-live="polite" aria-relevant="additions">
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
-      ))}
+    <div className={css.container}>
+      <DownloadTray />
+      <div className={css.list} role="status" aria-live="polite" aria-relevant="additions">
+        {toasts.map((t) => (
+          <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
+        ))}
+      </div>
     </div>
   );
 }

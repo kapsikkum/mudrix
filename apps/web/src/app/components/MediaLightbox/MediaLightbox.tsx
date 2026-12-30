@@ -17,8 +17,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
-import { VideoOverlayControls } from '@/app/components/VideoOverlayControls';
-import { isLinuxDesktop } from '@/bridge/desktop';
+import { videoControlsList } from '@/bridge/desktop';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
 import { useEscape } from '@/app/hooks/useEscape';
 import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
@@ -563,20 +562,6 @@ export function MediaLightbox({
     setFitH(rect.height);
   }, []);
 
-  // Fullscreen the wrap rather than the video itself, so the custom control bar (a sibling of
-  // the video inside the wrap) stays on screen in fullscreen. A refusal leaves the lightbox
-  // exactly as it is.
-  const handleVideoFullscreen = useCallback(() => {
-    const target = wrapRef.current ?? videoRef.current;
-    if (!target) return;
-    try {
-      const result = target.requestFullscreen() as Promise<void> | undefined;
-      result?.catch(() => undefined);
-    } catch {
-      // Fullscreen was refused: nothing to fall back to, and nothing to undo.
-    }
-  }, []);
-
   const isZoomed = zoomed && fitW > 0 && fitH > 0;
 
   let imgClassName = css.image;
@@ -812,7 +797,8 @@ export function MediaLightbox({
                 src={curSrc}
                 poster={curPoster ?? undefined}
                 className={css.video}
-                controls={!isLinuxDesktop}
+                controls
+                controlsList={videoControlsList}
                 autoPlay
                 playsInline
                 onPlay={(e) => {
@@ -828,9 +814,6 @@ export function MediaLightbox({
                 onError={current?.onError}
                 onContextMenu={handleContextMenu}
               />
-              {isLinuxDesktop && (
-                <VideoOverlayControls videoRef={videoRef} onFullscreen={handleVideoFullscreen} />
-              )}
             </>
           ) : curSrc ? (
             <img

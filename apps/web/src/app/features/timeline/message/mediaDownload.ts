@@ -36,12 +36,23 @@ export interface DownloadOptions {
  * cancelled when `signal` aborts, and when it stalls: no bytes within `startMs` of the request, or
  * within `stallMs` after the last progress. Rejects with `DownloadStalledError` in that case.
  */
-export async function downloadMedia(
+export function downloadMedia(
   client: MudrixClient,
   source: MediaSource,
   options: DownloadOptions = {}
 ): Promise<Uint8Array> {
-  const { sizeHint = null, onProgress, signal, startMs = DOWNLOAD_START_MS } = options;
+  return watchDownload(client, options, (token, onProgress) =>
+    client.mediaDownload(source, options.sizeHint ?? null, token, onProgress)
+  );
+}
+
+/** `downloadMedia` for any core download that takes a token and reports progress. */
+export async function watchDownload<T>(
+  client: Pick<MudrixClient, 'cancelMediaDownload'>,
+  options: DownloadOptions,
+  download: (token: string, onProgress: (progress: DownloadProgress) => void) => Promise<T>
+): Promise<T> {
+  const { onProgress, signal, startMs = DOWNLOAD_START_MS } = options;
   const stallMs = options.stallMs ?? DOWNLOAD_STALL_MS;
   const token = newToken();
   let stalled = false;
@@ -65,7 +76,7 @@ export async function downloadMedia(
   }
   arm(startMs);
   try {
-    return await client.mediaDownload(source, sizeHint, token, (progress) => {
+    return await download(token, (progress) => {
       arm(stallMs);
       onProgress?.(progress);
     });

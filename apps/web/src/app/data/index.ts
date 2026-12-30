@@ -33,7 +33,7 @@ import {
 export * from './atoms';
 export { DataSync } from './DataSync';
 export { useTimeline, useTypingUsers } from '@/core/hooks';
-export { useMediaUrl, downloadMedia } from '@/core/media';
+export { useMediaUrl } from '@/core/media';
 
 /** The signed-in client; only use below the auth guard */
 export function useClient(): MudrixClient {

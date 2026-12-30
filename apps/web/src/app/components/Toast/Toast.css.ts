@@ -17,6 +17,13 @@ export const container = style({
   pointerEvents: 'none',
 });
 
+export const list = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '8px',
+  selectors: { '&:empty': { display: 'none' } },
+});
+
 export const toast = style({
   display: 'flex',
   alignItems: 'center',

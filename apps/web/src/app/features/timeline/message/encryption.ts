@@ -30,7 +30,6 @@ import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
-import { loadVideoPoster } from './videoPoster';
 import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
@@ -290,21 +289,23 @@ export function useDecryptedMedia(
 
   const videoSize =
     isVideo && typeof media?.size === 'number' && media.size >= 0 ? media.size : undefined;
-  // Linux streams are opened on play, not for every row: registering poster-only videos would
-  // evict the bounded native stream registry before the user could play them.
-  const deferVideo =
-    isVideo && (isLinuxDesktop || videoSize === undefined || videoSize >= MANUAL_VIDEO_MIN_BYTES);
+  const deferVideo = isVideo && (videoSize === undefined || videoSize >= MANUAL_VIDEO_MIN_BYTES);
   const videoCacheKey =
     deferVideo && !mediaSrc
       ? (fullTarget?.key ?? (mxcUrl ? mediaBlobCacheKey(mxcUrl) : null))
       : null;
   const videoCachedInMemory = videoCacheKey !== null && getCachedBlobUrl(videoCacheKey) !== null;
   // An encrypted video may still sit in the persistent cache: wait for that check before offering a click.
-  const videoCacheMissed = isLinuxDesktop || !fullTarget || missedKey === fullTarget.key;
-  // Desktop: WebKitGTK reads videos badly from blob URLs (no seeking, stalls on large files), so
-  // the shell serves the file by byte range instead and playback starts before it has arrived.
+  const videoCacheMissed = !fullTarget || missedKey === fullTarget.key;
+  // On Linux the shell serves a large video by byte range, so it plays before all of it is here.
+  // Streams open on play, not for every row: the shell only keeps a few.
   const streamWanted =
-    isVideo && isLinuxDesktop && enabled && manualRequested && media?.source != null;
+    deferVideo &&
+    isLinuxDesktop &&
+    enabled &&
+    manualRequested &&
+    !mediaSrc &&
+    media?.source != null;
   const streamKey = streamWanted && media ? JSON.stringify(media.source) : null;
   // A streamed URL and a stream failure belong to the media source that produced them. Keying both
   // by source makes edited or replaced media drop the old stream, and gives the new source its own
@@ -364,10 +365,7 @@ export function useDecryptedMedia(
   }, [streaming, streamKey, streamUrl]);
 
   const videoNeedsClick =
-    enabled &&
-    !streaming &&
-    !mediaSrc &&
-    (isLinuxDesktop || (videoCacheKey !== null && !videoCachedInMemory));
+    enabled && !streaming && !mediaSrc && videoCacheKey !== null && !videoCachedInMemory;
 
   const thumbSource = isImage || isVideo ? (media?.thumbnailSource ?? null) : null;
   const thumbTarget = encryptedTarget(thumbSource, fullMimeType);
@@ -474,16 +472,7 @@ export function useDecryptedMedia(
 
   // A deferred encrypted video that is already in the persistent cache needs no click.
   useEffect(() => {
-    if (
-      !enabled ||
-      !near ||
-      streaming ||
-      isLinuxDesktop ||
-      !deferVideo ||
-      !fullTargetKey ||
-      mediaSrc
-    )
-      return;
+    if (!enabled || !near || streaming || !deferVideo || !fullTargetKey || mediaSrc) return;
     let cancelled = false;
     resolveCached(fullTargetKey)
       .then((url) => {
@@ -624,32 +613,6 @@ export function useDecryptedMedia(
     showErrors,
     reconnectTick,
   ]);
-
-  // Elsewhere a small video shows its own first frame; WebKitGTK shows nothing until it plays
-  const framed =
-    isLinuxDesktop &&
-    isVideo &&
-    enabled &&
-    !thumbSource &&
-    videoSize !== undefined &&
-    videoSize < MANUAL_VIDEO_MIN_BYTES;
-  const frameSourceKey = framed ? (fullTargetKey ?? mxcUrl) : null;
-  useEffect(() => {
-    if (!frameSourceKey || !near || thumbnailSrc) return;
-    const controller = new AbortController();
-    loadVideoPoster(client, streamSourceRef.current as MediaSource, frameSourceKey, {
-      priority: loadPriority,
-      signal: controller.signal,
-    }).then(
-      (url) => {
-        if (!controller.signal.aborted) setThumbnailSrc(url);
-      },
-      (error: unknown) => {
-        if (!isMediaLoadAborted(error)) console.warn('[mudrix] no preview for a video', error);
-      }
-    );
-    return () => controller.abort();
-  }, [client, frameSourceKey, near, thumbnailSrc, loadPriority, setThumbnailSrc]);
 
   useEffect(() => {
     if (syncState !== 'running') return;

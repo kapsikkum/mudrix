@@ -1323,7 +1323,6 @@
     "openLink": "Открыть ссылку",
     "copyLinkAddress": "Копировать адрес ссылки",
     "copyMessageLink": "Копировать ссылку на сообщение",
-    "mediaSaved": "{{name}} сохранён",
     "showInFolder": "Показать в папке",
     "imageCopied": "Изображение скопировано",
     "saveMediaFailed": "Не удалось сохранить файл: {{error}}",
@@ -4037,5 +4036,12 @@
     "export": "Сохранить в файл",
     "delete": "Удалить тему",
     "backToSettings": "Назад к настройкам"
+  },
+  "downloads": {
+    "title": "Загрузки",
+    "progress": "{{received}} из {{total}}",
+    "starting": "Запуск…",
+    "saved": "Сохранено в «Загрузки»",
+    "showInFolderFailed": "Не удалось показать файл: {{error}}"
   }
 }

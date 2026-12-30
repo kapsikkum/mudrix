@@ -1,8 +1,7 @@
 /** `window.desktopAPI` on Tauri: what the desktop app adds to the web UI */
 import { getVersion } from '@tauri-apps/api/app';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
 import {
   getDesktopSources,
@@ -208,9 +207,18 @@ export const desktopApi: DesktopAPI = {
     invoke<string>('save_download', bytes, {
       headers: { 'x-filename': encodeURIComponent(filename) },
     }),
-  revealFile: (path) => revealItemInDir(path),
-  // Several files from one action: one folder dialog, then every file is written there
-  saveFiles: (files) => invoke<string[] | null>('save_files', { files }),
+  async saveMedia(client, source, filename, size, token, report) {
+    const onProgress = new Channel<{ received: number; total: number | null }>(report);
+    return invoke<string>('save_media', {
+      client: await client.ready,
+      source,
+      filename,
+      size,
+      token,
+      onProgress,
+    });
+  },
+  revealFile: (path) => invoke('reveal_file', { path }),
   pickKeyFileToSave: (defaultName) =>
     invoke<string | null>('pick_key_file_to_save', { defaultName }),
   pickKeyFileToOpen: () => invoke<string | null>('pick_key_file_to_open'),

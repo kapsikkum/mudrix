@@ -1291,7 +1291,6 @@
     "openLink": "Link openen",
     "copyLinkAddress": "Linkadres kopiëren",
     "copyMessageLink": "Link naar bericht kopiëren",
-    "mediaSaved": "{{name}} opgeslagen",
     "showInFolder": "Tonen in map",
     "imageCopied": "Afbeelding gekopieerd",
     "saveMediaFailed": "Kan het bestand niet opslaan: {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "Opslaan als bestand",
     "delete": "Thema verwijderen",
     "backToSettings": "Terug naar instellingen"
+  },
+  "downloads": {
+    "title": "Downloads",
+    "progress": "{{received}} van {{total}}",
+    "starting": "Starten…",
+    "saved": "Opgeslagen in Downloads",
+    "showInFolderFailed": "Kan het bestand niet tonen: {{error}}"
   }
 }

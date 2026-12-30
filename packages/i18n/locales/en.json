@@ -1291,7 +1291,6 @@
     "openLink": "Open link",
     "copyLinkAddress": "Copy link address",
     "copyMessageLink": "Copy message link",
-    "mediaSaved": "Saved {{name}}",
     "showInFolder": "Show in folder",
     "imageCopied": "Image copied",
     "saveMediaFailed": "Could not save the file: {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "Save to file",
     "delete": "Delete theme",
     "backToSettings": "Back to settings"
+  },
+  "downloads": {
+    "title": "Downloads",
+    "progress": "{{received}} of {{total}}",
+    "starting": "Starting…",
+    "saved": "Saved to Downloads",
+    "showInFolderFailed": "Couldn't show the file: {{error}}"
   }
 }

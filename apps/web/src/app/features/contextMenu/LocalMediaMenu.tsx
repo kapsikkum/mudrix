@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { useContextMenu, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
 import { useToast } from '@/app/hooks/useToast';
-import { saveBlob } from '@/util/download';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 import { toPng } from '@/util/pngBlob';
 
 /** True for an address that only means something inside this app: a blob, or a page of its own origin. */
@@ -38,6 +38,7 @@ const EXTENSIONS: Record<string, string> = {
 export function useLocalMediaMenu(): (e: MouseEvent) => boolean {
   const { t } = useTranslation();
   const toast = useToast();
+  const { saveFile } = useDownloads();
   const { openContextMenu } = useContextMenu();
 
   return useCallback(
@@ -73,19 +74,20 @@ export function useLocalMediaMenu(): (e: MouseEvent) => boolean {
           label: isImage ? t('common.saveImage') : t('common.saveVideo'),
           icon: <DownloadSimpleIcon size={14} />,
           onClick: () => {
-            fetchBlob()
-              .then(async (blob) => {
-                const ext = EXTENSIONS[blob.type] ?? (isImage ? 'png' : 'mp4');
-                const path = await saveBlob(blob, `${isImage ? 'image' : 'video'}.${ext}`);
-                if (path) toast.success(t('common.downloadSaved', { path }));
-              })
-              .catch(() => toast.error(t('common.downloadFailed')));
+            // The type names the file, so the picture is read first; it is already on this device.
+            const blob = fetchBlob();
+            void blob
+              .then((b) => EXTENSIONS[b.type])
+              .catch(() => undefined)
+              .then((ext) =>
+                saveFile(() => blob, isImage ? `image.${ext ?? 'png'}` : `video.${ext ?? 'mp4'}`)
+              );
           },
         },
       ]);
       return true;
     },
-    [openContextMenu, t, toast]
+    [openContextMenu, saveFile, t, toast]
   );
 }
 

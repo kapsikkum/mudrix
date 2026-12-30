@@ -161,13 +161,20 @@ interface DesktopAPI {
   restartApp?: () => void;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
   saveDownload?: (bytes: Uint8Array, filename: string) => Promise<string>;
+  /**
+   * Downloads a message's file straight into the Downloads folder, without passing it through the
+   * page, and resolves with the saved path. `cancelMediaDownload` with `token` stops it.
+   */
+  saveMedia?: (
+    client: { ready: Promise<number> },
+    source: unknown,
+    filename: string,
+    size: number | null,
+    token: string,
+    onProgress: (progress: { received: number; total: number | null }) => void
+  ) => Promise<string>;
   /** Opens the file manager at a saved file, with the file selected. */
   revealFile?: (path: string) => Promise<void>;
-  /**
-   * Saves several files from one action into a folder the shell asks for once, resolving with
-   * their paths; null when the folder dialog was cancelled.
-   */
-  saveFiles?: (files: { filename: string; data: string }[]) => Promise<string[] | null>;
   /** The native save dialog for a room key export: the chosen path, or null when cancelled */
   pickKeyFileToSave?: (defaultName: string) => Promise<string | null>;
   /** The native open dialog for a room key file: the chosen path, or null when cancelled */

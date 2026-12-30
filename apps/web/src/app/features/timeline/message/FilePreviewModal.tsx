@@ -12,7 +12,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { Modal } from '@/app/components/Modal';
 import { formatFileSize } from '@/util/format';
 import { markdownToHtml } from '@/util/markdownToHtml';
-import { saveBlob } from '@/util/download';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 import * as css from '../Timeline.css';
 
 export type FilePreviewKind = 'pdf' | 'text';
@@ -74,6 +74,7 @@ type Preview =
  */
 export function FilePreviewModal({ load: loadSrc, filename, kind, mimetype, onClose }: Props) {
   const { t } = useTranslation();
+  const { saveFile } = useDownloads();
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
   const [showRaw, setShowRaw] = useState(false);
   const markdown = kind === 'text' && isMarkdownFile(filename, mimetype);
@@ -163,7 +164,7 @@ export function FilePreviewModal({ load: loadSrc, filename, kind, mimetype, onCl
         <div className={css.filePreviewNotice}>
           {t('timeline.filePreview.failed')}
           {preview.status === 'unsupported' && (
-            <Button variant="secondary" onClick={() => void saveBlob(preview.blob, filename)}>
+            <Button variant="secondary" onClick={() => void saveFile(preview.blob, filename)}>
               <DownloadSimpleIcon size={16} />
               {t('common.download')}
             </Button>
@@ -215,6 +216,7 @@ export function TextFileCard({
   loadFull?: () => Promise<string | null>;
 }) {
   const { t } = useTranslation();
+  const { saveFile } = useDownloads();
   const [text, setText] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -286,7 +288,7 @@ export function TextFileCard({
 
   const handleDownload = () =>
     withFull(async (url) => {
-      await saveBlob(await (await fetch(url)).blob(), filename);
+      await saveFile(() => fetch(url).then((res) => res.blob()), filename);
     });
 
   return (

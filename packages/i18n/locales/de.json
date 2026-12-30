@@ -1291,7 +1291,6 @@
     "openLink": "Link öffnen",
     "copyLinkAddress": "Linkadresse kopieren",
     "copyMessageLink": "Nachrichtenlink kopieren",
-    "mediaSaved": "{{name}} gespeichert",
     "showInFolder": "Im Ordner anzeigen",
     "imageCopied": "Bild kopiert",
     "saveMediaFailed": "Datei konnte nicht gespeichert werden: {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "Als Datei speichern",
     "delete": "Design löschen",
     "backToSettings": "Zurück zu den Einstellungen"
+  },
+  "downloads": {
+    "title": "Downloads",
+    "progress": "{{received}} von {{total}}",
+    "starting": "Wird gestartet…",
+    "saved": "In Downloads gespeichert",
+    "showInFolderFailed": "Die Datei konnte nicht angezeigt werden: {{error}}"
   }
 }

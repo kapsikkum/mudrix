@@ -12,7 +12,7 @@ import { recoveryKeyModalAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import * as css from './RecoveryKeyModal.css';
-import { downloadBlob } from '@/util/dom';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 import { Sensitive } from '@/app/components/Sensitive';
 
 export function RecoveryKeyModal() {
@@ -20,6 +20,7 @@ export function RecoveryKeyModal() {
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const { t } = useTranslation();
+  const { saveFile } = useDownloads();
 
   const close = () => {
     setState({ open: false, recoveryKey: '', isRegenerating: false });
@@ -39,7 +40,7 @@ export function RecoveryKeyModal() {
 
   const handleDownload = () => {
     const blob = new Blob([state.recoveryKey], { type: 'text/plain' });
-    downloadBlob(blob, 'mudrix-recovery-key.txt');
+    void saveFile(blob, 'mudrix-recovery-key.txt');
     setDownloaded(true);
   };
 

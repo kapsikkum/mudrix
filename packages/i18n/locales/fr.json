@@ -1291,7 +1291,6 @@
     "openLink": "Ouvrir le lien",
     "copyLinkAddress": "Copier l'adresse du lien",
     "copyMessageLink": "Copier le lien du message",
-    "mediaSaved": "{{name}} enregistré",
     "showInFolder": "Afficher dans le dossier",
     "imageCopied": "Image copiée",
     "saveMediaFailed": "Impossible d'enregistrer le fichier : {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "Enregistrer dans un fichier",
     "delete": "Supprimer le thème",
     "backToSettings": "Retour aux paramètres"
+  },
+  "downloads": {
+    "title": "Téléchargements",
+    "progress": "{{received}} sur {{total}}",
+    "starting": "Démarrage…",
+    "saved": "Enregistré dans Téléchargements",
+    "showInFolderFailed": "Impossible d'afficher le fichier : {{error}}"
   }
 }

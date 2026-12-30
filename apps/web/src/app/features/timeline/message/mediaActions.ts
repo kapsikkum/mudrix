@@ -1,6 +1,12 @@
-import { MudrixClient, type MediaInfo, type MediaSource } from '@mudrix/core';
+import {
+  MudrixClient,
+  type DownloadProgress,
+  type MediaInfo,
+  type MediaSource,
+} from '@mudrix/core';
 import { saveBlob } from '@/util/download';
 import { toPng } from '@/util/pngBlob';
+import { downloadMedia, watchDownload } from './mediaDownload';
 
 const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -18,25 +24,40 @@ const EXTENSIONS: Record<string, string> = {
   'audio/wav': 'wav',
 };
 
+async function mediaMime(media: MediaInfo, head: () => Promise<Uint8Array>): Promise<string> {
+  const type =
+    media.mimetype ||
+    (await head()
+      .then((bytes) => MudrixClient.sniffMimeType(bytes))
+      .catch(() => null)) ||
+    '';
+  return type.split(';')[0].trim().toLowerCase();
+}
+
 /** The full file (decrypted by the core when encrypted) and its type. */
 async function fetchMedia(
   client: MudrixClient,
   media: MediaInfo
 ): Promise<{ bytes: Uint8Array; mime: string }> {
   const bytes = await client.media(media.source as MediaSource);
-  const type =
-    media.mimetype ||
-    (await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null)) ||
-    '';
-  return { bytes, mime: type.split(';')[0].trim().toLowerCase() };
+  return { bytes, mime: await mediaMime(media, async () => bytes.subarray(0, 32)) };
 }
+
+const hasExtension = (name: string) => /\.[a-z0-9]{1,5}$/i.test(name);
 
 /** The name to save a message's file under: its own name, with an extension added when missing. */
 export function mediaFileName(media: MediaInfo, mime: string): string {
   const base = (media.filename || '').replace(/[\\/]/g, '_').trim() || 'file';
-  if (/\.[a-z0-9]{1,5}$/i.test(base)) return base;
+  if (hasExtension(base)) return base;
   const ext = EXTENSIONS[mime];
   return ext ? `${base}.${ext}` : base;
+}
+
+export interface SaveMediaOptions {
+  /** Saves under this name instead of the message's own */
+  name?: string;
+  signal?: AbortSignal;
+  onProgress?: (progress: DownloadProgress) => void;
 }
 
 /**
@@ -45,10 +66,26 @@ export function mediaFileName(media: MediaInfo, mime: string): string {
  */
 export async function saveMedia(
   client: MudrixClient,
-  media: MediaInfo
+  media: MediaInfo,
+  { name: givenName, signal, onProgress }: SaveMediaOptions = {}
 ): Promise<{ name: string; path: string | null }> {
-  const { bytes, mime } = await fetchMedia(client, media);
-  const name = mediaFileName(media, mime);
+  const source = media.source as MediaSource;
+  const options = { sizeHint: media.size, signal, onProgress };
+  const saveToDisk = window.desktopAPI?.saveMedia;
+  if (saveToDisk) {
+    const mime =
+      givenName || hasExtension(media.filename ?? '')
+        ? ''
+        : await mediaMime(media, () => client.mediaHead(source, 32));
+    const name = givenName ?? mediaFileName(media, mime);
+    const path = await watchDownload(client, options, (token, report) =>
+      saveToDisk(client, source, name, media.size ?? null, token, report)
+    );
+    return { name, path };
+  }
+  const bytes = await downloadMedia(client, source, options);
+  const name =
+    givenName ?? mediaFileName(media, await mediaMime(media, async () => bytes.subarray(0, 32)));
   const path = await saveBlob(
     new Blob([bytes as BlobPart], { type: 'application/octet-stream' }),
     name

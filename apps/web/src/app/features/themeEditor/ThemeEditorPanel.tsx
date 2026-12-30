@@ -36,7 +36,7 @@ import {
   type ThemeMode,
 } from '@/theme/themeBackdrop';
 import { THEME_SPEC_KEYS, type ThemeSpec } from '@/theme/themeTokens';
-import { downloadBlob } from '@/util/dom';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 import * as sidePanelCss from '@/app/pages/client/SidePanel.css';
 import { ColorPicker } from './ColorPicker';
 import * as css from './ThemeEditor.css';
@@ -56,6 +56,7 @@ const followsGradient = (theme: CustomTheme | undefined) =>
 /** A live editor for one custom theme's gradient, in the right-hand side panel */
 export function ThemeEditorPanel() {
   const { t } = useTranslation();
+  const { saveFile } = useDownloads();
   const [editingId, setEditingId] = useAtom(themeEditorAtom);
   const [customs, setCustoms] = useAtom(customThemesAtom);
   const [activeTheme, setTheme] = useAtom(themeAtom);
@@ -349,7 +350,7 @@ export function ThemeEditorPanel() {
             size="md"
             onClick={() => {
               const { blob, filename } = exportThemeFile(theme);
-              downloadBlob(blob, filename);
+              void saveFile(blob, filename);
             }}
           >
             <DownloadSimpleIcon size={16} /> {t('themeEditor.export')}

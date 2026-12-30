@@ -19,10 +19,10 @@ import { VideoPlaceholder } from './VideoPlaceholder';
 import { AnimatedImage } from './AnimatedImage';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { useToast } from '@/app/hooks/useToast';
-import { isLinuxDesktop } from '@/bridge/desktop';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { formatDuration } from '@/util/format';
 import { galleryFileName, saveGalleryImages } from './galleryDownload';
+import { useSaveMedia } from './useSaveMedia';
 import { useRoomMediaViewer } from './RoomMediaViewer';
 import * as css from '../Timeline.css';
 
@@ -140,7 +140,7 @@ function GalleryImage({
         <>
           {poster ? (
             <img className={css.galleryTileImg} src={poster} alt="" draggable={false} />
-          ) : src && !isLinuxDesktop ? (
+          ) : src ? (
             <video className={css.galleryTileImg} src={src} preload="metadata" muted playsInline />
           ) : null}
           <span className={css.galleryPlayBadge}>
@@ -329,11 +329,20 @@ export function MessageGallery({
 
   const { t } = useTranslation();
   const toast = useToast();
+  const saveMedia = useSaveMedia(client);
   const [savingAll, setSavingAll] = useState(false);
   const handleSaveAll = useCallback(async () => {
     setSavingAll(true);
     try {
       // Images hidden from this view (e.g. by moderation) are left out.
+      if (window.desktopAPI?.saveMedia) {
+        for (const [i, e] of events.entries()) {
+          const media = entryMedia(e);
+          if (media && hiddenEventIds?.has(entryEventId(e)) !== true)
+            await saveMedia(media, galleryFileName(media, i));
+        }
+        return;
+      }
       const toSave = events.flatMap((e, i) =>
         hiddenEventIds?.has(entryEventId(e)) === true
           ? []
@@ -351,7 +360,7 @@ export function MessageGallery({
     } finally {
       setSavingAll(false);
     }
-  }, [events, hiddenEventIds, toast, t]);
+  }, [events, hiddenEventIds, saveMedia, toast, t]);
 
   const gridStyle: CSSProperties = {
     gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,

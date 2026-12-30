@@ -34,26 +34,6 @@ export const canFitInScrollView = (
   childElement: HTMLElement
 ): boolean => childElement.offsetHeight < scrollElement.offsetHeight;
 
-/** Saves `blob` as a download named `filename` (through the desktop shell when it has one). */
-export function downloadBlob(blob: Blob, filename: string): void {
-  // The desktop shell writes the file itself: a webview download would go through WebView2's own
-  // download manager, which asks for permission (and asks once per file when there are several).
-  const saveDownload = window.desktopAPI?.saveDownload;
-  if (saveDownload) {
-    blob
-      .arrayBuffer()
-      .then((bytes) => saveDownload(new Uint8Array(bytes), filename))
-      .catch((err) => console.warn('[desktop] save failed', err));
-    return;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 /** Open dialogs, menus and other layers that Escape (or a back gesture) closes first. */
 export const OPEN_LAYER =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-modal="true"], [data-back-escape]';

@@ -11,8 +11,13 @@ import { startWindowControls } from './windowControls';
 
 // A call page the desktop app opened in the browser runs the desktop build outside Tauri
 export const isDesktop = import.meta.env.DESKTOP && '__TAURI_INTERNALS__' in window;
-/** The Linux shell: only there does WebKitGTK need media served by range instead of a blob */
+/** The Linux shell: only there is media served by range instead of from a blob */
 export const isLinuxDesktop = isDesktop && /Linux/.test(navigator.userAgent);
+/**
+ * For `<video controls>`: the player menu's own Download goes through the webview, which on Linux
+ * saves nothing. The app's Download buttons do.
+ */
+export const videoControlsList = isLinuxDesktop ? 'nodownload' : undefined;
 const isMacDesktop = isDesktop && /Mac/.test(navigator.userAgent);
 
 /**
@@ -88,23 +93,6 @@ export async function closeMediaStream(
   }
   openStreams.delete(key);
   await invoke('media_stream_close', { client: clientId, source });
-}
-
-/**
- * A picture of a video, as a JPEG. For Linux, where WebKitGTK shows nothing of a video before it
- * plays and draws its frames to a canvas as nothing.
- */
-export async function videoFrame(
-  video: Blob | { client: { ready: Promise<number> }; source: unknown }
-): Promise<Blob> {
-  const frame =
-    video instanceof Blob
-      ? await invoke<ArrayBuffer>('video_frame', new Uint8Array(await video.arrayBuffer()))
-      : await invoke<ArrayBuffer>('video_frame_of', {
-          client: await video.client.ready,
-          source: video.source,
-        });
-  return new Blob([frame], { type: 'image/jpeg' });
 }
 
 /** The system's 12/24-hour choice on macOS and Windows; null where the system doesn't say */

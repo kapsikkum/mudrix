@@ -1291,7 +1291,6 @@
     "openLink": "Bağlantıyı aç",
     "copyLinkAddress": "Bağlantı adresini kopyala",
     "copyMessageLink": "Mesaj bağlantısını kopyala",
-    "mediaSaved": "{{name}} kaydedildi",
     "showInFolder": "Klasörde göster",
     "imageCopied": "Görsel kopyalandı",
     "saveMediaFailed": "Dosya kaydedilemedi: {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "Dosyaya kaydet",
     "delete": "Temayı sil",
     "backToSettings": "Ayarlara dön"
+  },
+  "downloads": {
+    "title": "İndirilenler",
+    "progress": "{{received}} / {{total}}",
+    "starting": "Başlatılıyor…",
+    "saved": "İndirilenler klasörüne kaydedildi",
+    "showInFolderFailed": "Dosya gösterilemedi: {{error}}"
   }
 }

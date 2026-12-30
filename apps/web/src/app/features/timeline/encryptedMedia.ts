@@ -1,6 +1,4 @@
-import { isLinuxDesktop, videoFrame } from '@/bridge/desktop';
 import { encodeBlurhash } from '@/util/blurhash';
-import { getImageDimensions } from './composer/imageDimensions';
 import { probeIsAnimated, stillExportFormat } from './utils/imageAnimation';
 
 export interface MediaThumbnail {
@@ -127,12 +125,6 @@ async function createVideoThumbnail(file: File): Promise<{
     if (vw <= 0 || vh <= 0) return null;
 
     const details = { videoWidth: vw, videoHeight: vh, durationMs: Math.round(duration * 1000) };
-    if (isLinuxDesktop) {
-      const frame = await videoFrame(file);
-      const size = await getImageDimensions(frame);
-      return size && { blob: frame, ...size, ...details };
-    }
-
     const { w, h } = fitWithinMax(vw, vh, MAX_THUMB_DIM);
     const canvas = document.createElement('canvas');
     canvas.width = w;

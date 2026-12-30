@@ -1323,7 +1323,6 @@
     "openLink": "Otwórz link",
     "copyLinkAddress": "Kopiuj adres linku",
     "copyMessageLink": "Kopiuj link do wiadomości",
-    "mediaSaved": "Zapisano {{name}}",
     "showInFolder": "Pokaż w folderze",
     "imageCopied": "Skopiowano obraz",
     "saveMediaFailed": "Nie udało się zapisać pliku: {{error}}",
@@ -4037,5 +4036,12 @@
     "export": "Zapisz do pliku",
     "delete": "Usuń motyw",
     "backToSettings": "Wróć do ustawień"
+  },
+  "downloads": {
+    "title": "Pobrane",
+    "progress": "{{received}} z {{total}}",
+    "starting": "Rozpoczynanie…",
+    "saved": "Zapisano w folderze Pobrane",
+    "showInFolderFailed": "Nie udało się pokazać pliku: {{error}}"
   }
 }

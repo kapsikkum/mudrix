@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { MediaSource, MudrixClient } from '@mudrix/core';
-import { saveBlob } from '@/util/download';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import { sniffMimeType } from '@/util/sniffMimeType';
 
@@ -102,20 +101,4 @@ export function useMediaUrl(
       ),
     mimetype
   );
-}
-
-/** Saves a media file to disk */
-export async function downloadMedia(
-  client: MudrixClient,
-  source: MediaSource,
-  filename: string,
-  mimetype?: string | null
-) {
-  const url = await load(
-    `${client.userId() ?? ''}:${JSON.stringify(source)}@full`,
-    () => client.media(source),
-    mimetype
-  );
-  if (!url) return;
-  await saveBlob(await (await fetch(url)).blob(), filename);
 }

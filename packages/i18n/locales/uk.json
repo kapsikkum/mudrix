@@ -1323,7 +1323,6 @@
     "openLink": "Відкрити посилання",
     "copyLinkAddress": "Копіювати адресу посилання",
     "copyMessageLink": "Копіювати посилання на повідомлення",
-    "mediaSaved": "Збережено {{name}}",
     "showInFolder": "Показати в теці",
     "imageCopied": "Зображення скопійовано",
     "saveMediaFailed": "Не вдалося зберегти файл: {{error}}",
@@ -4037,5 +4036,12 @@
     "export": "Зберегти у файл",
     "delete": "Видалити тему",
     "backToSettings": "Назад до налаштувань"
+  },
+  "downloads": {
+    "title": "Завантаження",
+    "progress": "{{received}} з {{total}}",
+    "starting": "Запуск…",
+    "saved": "Збережено в «Завантаження»",
+    "showInFolderFailed": "Не вдалося показати файл: {{error}}"
   }
 }

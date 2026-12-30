@@ -1291,7 +1291,6 @@
     "openLink": "リンクを開く",
     "copyLinkAddress": "リンクのアドレスをコピー",
     "copyMessageLink": "メッセージのリンクをコピー",
-    "mediaSaved": "{{name}} を保存しました",
     "showInFolder": "フォルダーで表示",
     "imageCopied": "画像をコピーしました",
     "saveMediaFailed": "ファイルを保存できませんでした: {{error}}",
@@ -3897,5 +3896,12 @@
     "export": "ファイルに保存",
     "delete": "テーマを削除",
     "backToSettings": "設定に戻る"
+  },
+  "downloads": {
+    "title": "ダウンロード",
+    "progress": "{{received}} / {{total}}",
+    "starting": "開始しています…",
+    "saved": "ダウンロードに保存しました",
+    "showInFolderFailed": "ファイルを表示できませんでした: {{error}}"
   }
 }

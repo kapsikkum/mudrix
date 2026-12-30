@@ -1,29 +1,12 @@
 import { useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { MediaInfo, MudrixClient } from '@mudrix/core';
-import { useToast } from '@/app/hooks/useToast';
-import { getErrorMessage } from '@/util/error';
-import { saveMedia } from './mediaActions';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 
-/** Saves a message's file and says where it went, or why it failed; it never rejects. */
+/** Saves a message's file; the download list shows how it goes. It never rejects. */
 export function useSaveMedia(client: MudrixClient) {
-  const { t } = useTranslation();
-  const toast = useToast();
-
+  const { saveMessageMedia } = useDownloads();
   return useCallback(
-    async (media: MediaInfo) => {
-      try {
-        const { name, path } = await saveMedia(client, media);
-        const reveal = window.desktopAPI?.revealFile;
-        if (!path || !reveal) return;
-        toast.success(t('timeline.mediaSaved', { name }), {
-          actionLabel: t('timeline.showInFolder'),
-          onClick: () => void reveal(path).catch(() => {}),
-        });
-      } catch (err) {
-        toast.error(t('timeline.saveMediaFailed', { error: getErrorMessage(err) }));
-      }
-    },
-    [client, toast, t]
+    (media: MediaInfo, name?: string) => saveMessageMedia(client, media, name),
+    [client, saveMessageMedia]
   );
 }

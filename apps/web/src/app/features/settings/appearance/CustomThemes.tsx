@@ -33,7 +33,7 @@ import {
   type SharedTheme,
 } from '@/theme/customThemes';
 import { gradientOf } from '@/theme/themeBackdrop';
-import { downloadBlob } from '@/util/dom';
+import { useDownloads } from '@/app/features/downloads/useDownloads';
 import { THEME_SPEC_KEYS, specFromTokens, type ThemeSpec } from '@/theme/themeTokens';
 import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';
@@ -53,6 +53,7 @@ const COLOR_LABEL_KEYS: Record<keyof ThemeSpec, string> = {
 /** Create, edit, share and delete custom themes. Edits apply live: the theme is just selected. */
 export function CustomThemesSection() {
   const { t } = useTranslation();
+  const { saveFile } = useDownloads();
   const toast = useToast();
   const [customs, setCustoms] = useAtom(customThemesAtom);
   const [theme, setTheme] = useAtom(themeAtom);
@@ -229,7 +230,7 @@ export function CustomThemesSection() {
                     size="sm"
                     onClick={() => {
                       const { blob, filename } = exportThemeFile(custom);
-                      downloadBlob(blob, filename);
+                      void saveFile(blob, filename);
                     }}
                   >
                     <DownloadSimpleIcon size={14} />{' '}
