@@ -109,9 +109,9 @@ class ProfileFieldsTest {
     @Test
     fun readsTheStatusModeFromEitherKeyName() {
         val profile = ProfileFields.parse(
-            json("""{"io.github.kapsikkum.mudrix.status":{"emoji":"🎧","text":"  a   b ","mode":"dnd","expires":1234}}"""),
+            json("""{"io.github.kapsikkum.mudrix.status":{"emoji":"🎧","text":"  a   b ","mode":"dnd","expires":4102444800000}}"""),
         )
-        assertEquals(ProfileStatus("🎧", "a b", "dnd", 1234), profile.status)
+        assertEquals(ProfileStatus("🎧", "a b", "dnd", 4102444800000), profile.status)
         assertEquals("idle", ProfileFields.parse(json("""{"chat.mudrix.status":{"mode":"idle"}}""")).status?.mode)
         assertNull(ProfileFields.parse(json("""{"io.github.kapsikkum.mudrix.status":{"mode":"away","text":" "}}""")).status)
     }
