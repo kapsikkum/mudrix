@@ -120,6 +120,8 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var threadRoomIds: Set<String> = []
     /// Told the rooms just marked read here (`MessageNotifier` clears their notifications and the badge)
     var onMarkedRead: (@MainActor ([String]) -> Void)?
+    /// Told when a room's notification mode changes, so a ring can stop or start
+    var onNotificationModeChanged: (@MainActor (String) -> Void)?
 
     static let roomsAnchor = "chats"
     /// Where the direct chats in no section sit in the list order (Element's name for them)
@@ -276,10 +278,12 @@ final class RoomListModel: ObservableObject {
     func setNotificationMode(_ room: RoomSummary, _ mode: NotificationMode?) async {
         let previous = notificationOverrides[room.id]
         notificationOverrides[room.id] = .some(mode)
+        onNotificationModeChanged?(room.id)
         do {
             try await client.setRoomNotificationMode(roomId: room.id, mode: mode)
         } catch {
             notificationOverrides[room.id] = previous
+            onNotificationModeChanged?(room.id)
         }
     }
 
@@ -654,11 +658,18 @@ final class RoomListModel: ObservableObject {
             heldDiffs?.append(contentsOf: diffs)
             return
         }
+        var previousModes: [String: NotificationMode] = [:]
+        for room in joinedRooms {
+            if let mode = notificationMode(of: room) { previousModes[room.id] = mode }
+        }
         diffs.forEach { $0.apply(to: &rooms) }
         joinedRooms = rooms.filter { !$0.isInvite && !$0.isKnocked }
         knockedIds = Set(rooms.filter { $0.isKnocked && !$0.isInvite }.map(\.id))
         notificationOverrides = notificationOverrides.filter { id, mode in
             joinedRooms.first { $0.id == id }?.notificationMode != mode
+        }
+        for room in joinedRooms where previousModes[room.id] != notificationMode(of: room) {
+            onNotificationModeChanged?(room.id)
         }
         invites = rooms.filter(\.isInvite)
         mentionRooms = joinedRooms.filter { mentionCount(of: $0) > 0 }

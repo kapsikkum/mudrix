@@ -93,8 +93,14 @@ final class NotificationService: UNNotificationServiceExtension {
             // to CallKit from here takes Apple's notification filtering entitlement, which Mudrix's
             // builds don't have, so a ring shows as this notification.
             if let call = try? await client.expectRing(roomId: roomId, eventId: eventId) {
-                keep(Self.callContent(call, userId: userId, request: request))
-                Runtime.log("notifications", "push \(eventId) is a call, \(call.ring ? "ringing" : "started")")
+                let mode: NotificationMode? = try? await client.roomNotificationMode(roomId: roomId)
+                if incomingCallMayAlert(mode) {
+                    keep(Self.callContent(call, userId: userId, request: request))
+                    Runtime.log("notifications", "push \(eventId) is a call, \(call.ring ? "ringing" : "started")")
+                } else {
+                    keepQuiet()
+                    Runtime.log("notifications", "push \(eventId) is a call in a muted room")
+                }
                 return
             }
             // Rooms read on another device since their notifications came: those go, and so does this push

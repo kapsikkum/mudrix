@@ -124,6 +124,7 @@ targets:
         excludes:
           - StoredSession.swift
           - NotificationText.swift
+          - CallAlerts.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
       - ../../packages/icons/dist/apple/Icons.xcassets
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
@@ -194,6 +195,7 @@ targets:
     platform: iOS
     sources:
       - NotificationService
+      - path: Shared/CallAlerts.swift
       - path: Shared/ShareInbox.swift
       - path: Shared/PushPayload.swift
       - path: Shared/NotificationPreview.swift
