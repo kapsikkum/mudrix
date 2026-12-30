@@ -79,6 +79,7 @@ class MessageNotifier {
     private var tapped: Tapped? = null
     /** Account and event of what was shown lately */
     private val shown = ConcurrentHashMap.newKeySet<String>()
+    private val recent = RecentNotifications()
 
     private data class Arriving(val userId: String?, val roomId: String, val eventId: String)
     private data class Tapped(val roomId: String, val at: Long, val focus: Boolean)
@@ -113,6 +114,8 @@ class MessageNotifier {
     internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean, friendRequestSender: String? = null) {
         val current = MudrixApplication.instance.session.userId
         if (userId != null && userId != current) accountToOpen = userId
+        // The system took the tapped notification down
+        if (userId != null) synchronized(this) { recent.forget("$userId|$roomId") }
         // A friend request opens the sender's profile, never its hidden friendship room: no
         // room, thread, event focus or catch-up, exactly unlike a message tap
         if (friendRequestSender != null) {
@@ -273,15 +276,18 @@ class MessageNotifier {
 
     private fun group(userId: String) = "messages|$userId"
 
-    /** Keeps one summary over an account's room notifications, so they are bundled together */
-    private fun refreshSummary(userId: String) {
-        val system = context.getSystemService(NotificationManager::class.java) ?: return
-        val children = system.activeNotifications.count { it.tag?.startsWith("$userId|") == true }
-        val tag = "summary|$userId"
-        if (children == 0) {
-            manager.cancel(tag, SUMMARY_ID)
-            return
+    /** Posts a room notification, with one summary over an account's room notifications so they are bundled together */
+    @Synchronized
+    private fun deliver(userId: String, tag: String, id: Int, notification: android.app.Notification) {
+        try {
+            manager.notify(tag, id, notification)
+            recent.posted(tag to id, SystemClock.elapsedRealtime())
+            showSummary(userId)
+        } catch (_: SecurityException) {
         }
+    }
+
+    private fun showSummary(userId: String) {
         val summary = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -292,18 +298,26 @@ class MessageNotifier {
             .setSilent(true)
             .setAutoCancel(true)
             .build()
-        try {
-            manager.notify(tag, SUMMARY_ID, summary)
-        } catch (_: SecurityException) {
-        }
+        manager.notify("summary|$userId", SUMMARY_ID, summary)
     }
 
+    /** Cancelling a summary takes its whole group with it, so it goes only once nothing under it is up */
+    @Synchronized
     private fun cancel(matches: (StatusBarNotification) -> Boolean) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
-        val cancelled = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true && matches(it) }
-        cancelled.forEach { manager.cancel(it.tag, it.id) }
-        // Only room tags start with the account; reminder/unsent tags would name a bogus summary
-        cancelled.mapNotNull { it.tag?.substringBefore('|') }.filter { it.startsWith("@") }.distinct().forEach(::refreshSummary)
+        val now = SystemClock.elapsedRealtime()
+        val (summaries, others) = system.activeNotifications.filter { it.tag != null }.partition { it.tag.startsWith("summary|") }
+        val cancelled = others.filter(matches)
+        cancelled.forEach {
+            manager.cancel(it.tag, it.id)
+            recent.cancelled(it.tag to it.id, now)
+        }
+        // Not only the accounts of what was cancelled: the system takes a tapped or expired notification down itself.
+        // Only room tags start with the account; reminder/unsent tags would name a bogus summary.
+        val userIds = summaries.map { it.tag.substringAfter('|') } + cancelled.map { it.tag.substringBefore('|') }.filter { it.startsWith("@") }
+        val up = recent.up(others.map { it.tag to it.id }, now)
+        userIds.distinct().filter { userId -> up.none { (tag, _) -> tag.startsWith("$userId|") } }
+            .forEach { manager.cancel("summary|$it", SUMMARY_ID) }
     }
 
     private val inForeground get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -456,11 +470,7 @@ class MessageNotifier {
         reply?.let(builder::addAction)
         markRead?.let(builder::addAction)
         largeIcon?.let(builder::setLargeIcon)
-        try {
-            manager.notify(tag, ROOM_ID, builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, tag, ROOM_ID, builder.build())
     }
 
     /** What a message says, or what it is when it has no text to show ("Sent an image") */
@@ -513,11 +523,7 @@ class MessageNotifier {
             })
             .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId, eventId = eventId))
-        try {
-            manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|$roomId", eventId.hashCode(), builder.build())
     }
 
     /**
@@ -541,11 +547,7 @@ class MessageNotifier {
             .setTimeoutAfter((call.expiresAt - System.currentTimeMillis()).coerceAtLeast(1000))
             .setGroup(group(userId))
             .setContentIntent(openIntent(call.roomId, userId))
-        try {
-            manager.notify("$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
     }
 
     /** A ring that ended without any of the user's devices answering */
@@ -568,11 +570,7 @@ class MessageNotifier {
             .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId))
         if (roomName != null && roomName != callerName) builder.setContentText(roomName)
-        try {
-            manager.notify("$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
     }
 
     private suspend fun avatarBitmap(mxc: String?, client: MudrixClient): Bitmap? {
@@ -839,6 +837,37 @@ class MessageNotifier {
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
         private const val TAG = "MessageNotifier"
+    }
+}
+
+/**
+ * What was posted and cancelled in the last moments. Android lists both with a delay, so what it lists can still
+ * hold a cancelled notification and miss a new one.
+ */
+internal class RecentNotifications(private val settleMs: Long = 2_000) {
+    private val posted = mutableMapOf<Pair<String, Int>, Long>()
+    private val cancelled = mutableMapOf<Pair<String, Int>, Long>()
+
+    fun posted(notification: Pair<String, Int>, now: Long) {
+        posted[notification] = now
+        cancelled.remove(notification)
+    }
+
+    fun cancelled(notification: Pair<String, Int>, now: Long) {
+        cancelled[notification] = now
+        posted.remove(notification)
+    }
+
+    /** Drops what was posted under a tag, when the system took it down */
+    fun forget(tag: String) {
+        posted.keys.removeAll { it.first == tag }
+    }
+
+    /** The notifications (tag and ID) that are up, given the ones Android lists */
+    fun up(listed: List<Pair<String, Int>>, now: Long): Set<Pair<String, Int>> {
+        posted.values.removeAll { now - it > settleMs }
+        cancelled.values.removeAll { now - it > settleMs }
+        return listed.toSet() - cancelled.keys + posted.keys
     }
 }
 

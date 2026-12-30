@@ -1,6 +1,7 @@
 package chat.mudrix.android.matrix
 
 import chat.mudrix.core.NotificationKind
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +75,29 @@ class MessageNotifierTest {
         assertFalse(notificationPrefixesSender(NotificationKind.invite, isDirect = false, hasRoomName = true))
         assertFalse(notificationPrefixesSender(NotificationKind.message, isDirect = true, hasRoomName = true))
         assertFalse(notificationPrefixesSender(NotificationKind.message, isDirect = false, hasRoomName = false))
+    }
+
+    @Test
+    fun `a notification counts as up right after it is posted and no longer right after it is cancelled`() {
+        val old = "@a:x|!old:x" to 1
+        val new = "@a:x|!new:x" to 1
+        val recent = RecentNotifications(settleMs = 2_000)
+        recent.posted(new, now = 1_000)
+        recent.cancelled(old, now = 1_000)
+        // Android still lists the cancelled one and not yet the new one
+        assertEquals(setOf(new), recent.up(listOf(old), now = 1_100))
+        // Later its list is right again: the new one was dismissed, the old one came back
+        assertEquals(setOf(old), recent.up(listOf(old), now = 4_000))
+    }
+
+    @Test
+    fun `posting again after a cancel, and a tapped notification`() {
+        val room = "@a:x|!room:x" to 1
+        val recent = RecentNotifications(settleMs = 2_000)
+        recent.cancelled(room, now = 1_000)
+        recent.posted(room, now = 1_100)
+        assertEquals(setOf(room), recent.up(emptyList(), now = 1_200))
+        recent.forget("@a:x|!room:x")
+        assertEquals(emptySet<Pair<String, Int>>(), recent.up(emptyList(), now = 1_300))
     }
 }
