@@ -32,6 +32,9 @@ export const legacyMudrixKey = (name: string): string => `${LEGACY_MUDRIX_NS}.${
 /** The name the upstream base used for it. */
 export const upstreamKey = (name: string): string => `${UPSTREAM_NS}.${name}`;
 
+/** The custom status field Matrix clients share (MSC4426), which the upstream base writes too. */
+export const SHARED_STATUS_KEY = 'org.matrix.msc4426.status';
+
 /** The name earlier versions used for a current Mudrix type (`io.github...mudrix.x` to `chat.mudrix.x`). */
 export const legacyTypeOf = (type: string): string =>
   type.startsWith(`${MUDRIX_NS}.`) ? legacyMudrixKey(type.slice(MUDRIX_NS.length + 1)) : type;

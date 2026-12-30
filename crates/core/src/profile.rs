@@ -13,6 +13,13 @@ use crate::{rooms::parse_user_id, Error, MudrixClient, Result};
 pub const STATUS_FIELD: &str = "io.github.kapsikkum.mudrix.status";
 /// Where earlier Mudrix versions and the upstream base kept it: still read, never written
 const LEGACY_STATUS_FIELDS: [&str; 2] = ["chat.mudrix.status", "org.wizardchat.status"];
+/// The status field Matrix clients share (MSC4426), which the upstream base moved to: read, and
+/// removed when the status is cleared, never written
+const SHARED_STATUS_FIELD: &str = "org.matrix.msc4426.status";
+const SHARED_STATUS_EXPIRES_KEY: &str = "org.wizardchat.expires_at";
+/// Set when the emoji only fills in for a status that has none, as other clients want one
+const SHARED_STATUS_NO_EMOJI_KEY: &str = "org.wizardchat.no_emoji";
+const MAX_STATUS_EMOJI_BYTES: usize = 32;
 /// Where the expiry lives: `expires` is what the web and Android clients write (milliseconds
 /// since the Unix epoch); `expires_at` is what earlier core versions wrote and is still read,
 /// so statuses already stored that way expire too.
@@ -72,28 +79,46 @@ fn now_ms() -> u64 {
 
 /// When a status expires, from whichever expiry key it was stored under
 fn status_expiry(value: &Value) -> Option<u64> {
-    STATUS_EXPIRY_KEYS.iter().find_map(|key| {
-        let at = value.get(*key)?;
-        at.as_u64()
-            .or_else(|| at.as_f64().filter(|at| *at > 0.0).map(|at| at as u64))
-    })
+    STATUS_EXPIRY_KEYS
+        .iter()
+        .find_map(|key| expiry_ms(value.get(*key)?))
 }
 
-/// Reads the stored status, dropping empty and expired ones
-pub(crate) fn parse_status(value: Option<&Value>) -> Option<CustomStatus> {
-    let value = value?;
-    let text = value.get("text")?.as_str()?.trim();
-    if text.is_empty() {
-        return None;
-    }
-    let expires_at = status_expiry(value);
-    if expires_at.is_some_and(|at| at <= now_ms()) {
+fn expiry_ms(at: &Value) -> Option<u64> {
+    at.as_u64()
+        .or_else(|| at.as_f64().filter(|at| *at > 0.0).map(|at| at as u64))
+}
+
+/// A status to show, unless it is empty or has run out
+fn live_status(text: &str, expires_at: Option<u64>) -> Option<CustomStatus> {
+    let text = text.trim();
+    if text.is_empty() || expires_at.is_some_and(|at| at <= now_ms()) {
         return None;
     }
     Some(CustomStatus {
         text: text.chars().take(MAX_STATUS_LENGTH).collect(),
         expires_at,
     })
+}
+
+/// Reads the stored status, dropping empty and expired ones
+pub(crate) fn parse_status(value: Option<&Value>) -> Option<CustomStatus> {
+    let value = value?;
+    live_status(value.get("text")?.as_str()?, status_expiry(value))
+}
+
+/// Reads the shared status. Its emoji goes in front of the text; text equal to the emoji is how a
+/// lone emoji is stored, since other clients ignore a status without text.
+fn parse_shared_status(value: Option<&Value>) -> Option<CustomStatus> {
+    let value = value?;
+    let string = |key: &str| value.get(key).and_then(Value::as_str).unwrap_or("").trim();
+    let text = string("text");
+    let filled_in = value.get(SHARED_STATUS_NO_EMOJI_KEY) == Some(&Value::Bool(true));
+    let emoji = Some(string("emoji"))
+        .filter(|emoji| !filled_in && *emoji != text && emoji.len() <= MAX_STATUS_EMOJI_BYTES)
+        .unwrap_or("");
+    let expires_at = value.get(SHARED_STATUS_EXPIRES_KEY).and_then(expiry_ms);
+    live_status(&format!("{emoji} {text}"), expires_at)
 }
 
 /// The stored status as an object, so the keys other clients keep in it (`mode`, `emoji`, ...)
@@ -133,11 +158,15 @@ fn cleared_status_value(existing: Option<&Value>) -> Option<Value> {
     Some(Value::Object(value))
 }
 
-/// The status in a profile: the Mudrix field first, then the older names
+/// The status in a profile: the Mudrix field first, then the shared one, then the older names
 fn status_of_profile<'a>(field: impl Fn(&str) -> Option<&'a Value>) -> Option<CustomStatus> {
-    std::iter::once(STATUS_FIELD)
-        .chain(LEGACY_STATUS_FIELDS)
-        .find_map(|name| parse_status(field(name)))
+    parse_status(field(STATUS_FIELD))
+        .or_else(|| parse_shared_status(field(SHARED_STATUS_FIELD)))
+        .or_else(|| {
+            LEGACY_STATUS_FIELDS
+                .iter()
+                .find_map(|name| parse_status(field(name)))
+        })
 }
 
 fn presence_of(state: &PresenceState) -> Presence {
@@ -264,8 +293,8 @@ impl MudrixClient {
                     .await
             }
         };
-        // An older copy would show again once the current one is gone
-        for legacy in LEGACY_STATUS_FIELDS {
+        // Another copy would show again once the current one is gone
+        for legacy in std::iter::once(SHARED_STATUS_FIELD).chain(LEGACY_STATUS_FIELDS) {
             let _ = self
                 .sdk()
                 .account()
@@ -396,6 +425,62 @@ mod tests {
             "legacy"
         );
         assert_eq!(status_of_profile(|_| None), None);
+    }
+
+    #[test]
+    fn the_shared_status_shows_when_mudrix_has_none() {
+        let shared = json!({ "text": "Lunch", "emoji": "🍜" });
+        let profile = json!({
+            "org.matrix.msc4426.status": shared,
+            "org.wizardchat.status": { "text": "old" },
+        });
+        assert_eq!(
+            status_of_profile(|n| profile.get(n)).unwrap().text,
+            "🍜 Lunch"
+        );
+        let both = json!({
+            "org.matrix.msc4426.status": shared,
+            "io.github.kapsikkum.mudrix.status": { "text": "new" },
+        });
+        assert_eq!(status_of_profile(|n| both.get(n)).unwrap().text, "new");
+        // Only the dot mode is set in Mudrix, so the shared text still shows
+        let mode = json!({
+            "org.matrix.msc4426.status": shared,
+            "io.github.kapsikkum.mudrix.status": { "mode": "dnd" },
+        });
+        assert_eq!(status_of_profile(|n| mode.get(n)).unwrap().text, "🍜 Lunch");
+    }
+
+    #[test]
+    fn shared_status_emoji_and_expiry() {
+        let text = |value: Value| parse_shared_status(Some(&value)).map(|status| status.text);
+        assert_eq!(
+            text(json!({ "text": " Lunch ", "emoji": "🍜" })).unwrap(),
+            "🍜 Lunch"
+        );
+        assert_eq!(text(json!({ "text": "Lunch" })).unwrap(), "Lunch");
+        assert_eq!(text(json!({ "emoji": "🍜" })).unwrap(), "🍜");
+        // A lone emoji is stored in both
+        assert_eq!(text(json!({ "text": "🍜", "emoji": "🍜" })).unwrap(), "🍜");
+        // The emoji only fills in for a status without one
+        let filled_in = json!({ "text": "Lunch", "emoji": "💬", "org.wizardchat.no_emoji": true });
+        assert_eq!(text(filled_in).unwrap(), "Lunch");
+        let long = "x".repeat(MAX_STATUS_EMOJI_BYTES + 1);
+        assert_eq!(
+            text(json!({ "text": "Lunch", "emoji": long })).unwrap(),
+            "Lunch"
+        );
+        assert_eq!(text(json!({ "text": " ", "emoji": "" })), None);
+        assert_eq!(text(json!("Lunch")), None);
+
+        let expired = json!({ "text": "Lunch", "org.wizardchat.expires_at": 1 });
+        assert_eq!(text(expired), None);
+        let future = now_ms() + 60_000;
+        let status = json!({ "text": "Lunch", "org.wizardchat.expires_at": future });
+        assert_eq!(
+            parse_shared_status(Some(&status)).unwrap().expires_at,
+            Some(future)
+        );
     }
 
     #[test]

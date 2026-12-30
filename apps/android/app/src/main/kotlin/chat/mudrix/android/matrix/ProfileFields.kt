@@ -79,6 +79,13 @@ object ProfileFields {
     val ACTIVITY_KEYS = mudrix("activity")
     val STATUS_KEYS = mudrix("status")
 
+    /** The status field Matrix clients share (MSC4426): read when Mudrix has no text of its own, never written */
+    const val SHARED_STATUS_KEY = "org.matrix.msc4426.status"
+    private const val SHARED_STATUS_EXPIRES = "org.wizardchat.expires_at"
+
+    /** Set when the emoji only fills in for a status without one, as other clients want one */
+    private const val SHARED_STATUS_NO_EMOJI = "org.wizardchat.no_emoji"
+
     const val STATUS_IDLE = "idle"
     const val STATUS_DND = "dnd"
     const val MAX_STATUS_TEXT_CHARS = 80
@@ -243,8 +250,28 @@ object ProfileFields {
         val text = sanitizeStatusText(obj["text"].text().orEmpty())
         val mode = obj["mode"].text()?.takeIf { it == STATUS_IDLE || it == STATUS_DND }
         if (emoji.isEmpty() && text.isEmpty() && mode == null) return null
-        val expires = (obj["expires"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }?.toLong()
-        return ProfileStatus(emoji, text, mode, expires)
+        return ProfileStatus(emoji, text, mode, expiry(obj["expires"]))
+    }
+
+    private fun expiry(value: JsonElement?): Long? =
+        (value as? JsonPrimitive)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }?.toLong()
+
+    /** The status in the shared field, or null when it is empty; a lone emoji is stored as the text too */
+    fun parseSharedStatus(value: JsonElement?): ProfileStatus? {
+        val obj = value as? JsonObject ?: return null
+        val filledIn = (obj[SHARED_STATUS_NO_EMOJI] as? JsonPrimitive)?.booleanOrNull == true
+        val emoji = if (filledIn) "" else sanitizeStatusEmoji(obj["emoji"].text().orEmpty())
+        val text = sanitizeStatusText(obj["text"].text().orEmpty())
+        if (emoji.isEmpty() && text.isEmpty()) return null
+        return ProfileStatus(emoji, if (text == emoji) "" else text, expiresAt = expiry(obj[SHARED_STATUS_EXPIRES]))
+    }
+
+    /** The Mudrix status, or the shared one when Mudrix has no emoji or text of its own to show */
+    private fun statusOf(obj: JsonObject): ProfileStatus? {
+        val own = parseStatus(first(obj, STATUS_KEYS))
+        val live = activeStatus(own)
+        if (live != null && (live.emoji.isNotEmpty() || live.text.isNotEmpty())) return live
+        return activeStatus(parseSharedStatus(obj[SHARED_STATUS_KEY]))?.copy(mode = live?.mode) ?: own
     }
 
     /** The value written for a status, or null to clear the field */
@@ -291,7 +318,7 @@ object ProfileFields {
             nameplate = cosmetic(first(obj, NAMEPLATE_KEYS)),
             profileFrame = cosmetic(first(obj, FRAME_KEYS)),
             profileEffect = CosmeticPacks.parseString(first(obj, EFFECT_KEYS)),
-            status = parseStatus(first(obj, STATUS_KEYS)),
+            status = statusOf(obj),
             isMudrixUser = (first(obj, IS_USER_KEYS) as? JsonPrimitive)?.booleanOrNull == true,
         )
     }

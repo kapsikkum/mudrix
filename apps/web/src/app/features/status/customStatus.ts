@@ -4,7 +4,8 @@ import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { ownCustomStatusAtom, statusMsgMapAtom, userIdAtom } from '@/app/store/atoms';
 import type { CustomStatus } from '@/app/store/atoms';
 import { useSyncReady } from '@/app/hooks/useSync';
-import { mudrixKey, upstreamKey } from '@/util/namespace';
+import { SHARED_STATUS_KEY, mudrixKey, upstreamKey } from '@/util/namespace';
+import { parseSharedStatus } from '@/util/profileCosmetics';
 
 export const PROFILE_STATUS_KEY = mudrixKey('status');
 /** Where the upstream base keeps it: read, and cleared with the Mudrix field, never written */
@@ -49,7 +50,19 @@ function canWriteStatus(client: MatrixClient): Promise<boolean> {
   return writable;
 }
 
-async function publishCustomStatus(client: MatrixClient, status: CustomStatus | null) {
+/** The status in the field Matrix clients share, as one line of text. */
+function sharedCustomStatus(raw: unknown): CustomStatus | null {
+  const status = parseSharedStatus(raw);
+  if (!status) return null;
+  const text = [status.emoji, status.text].filter(Boolean).join(' ');
+  return { text, expiresAt: status.expiresAt };
+}
+
+async function publishCustomStatus(
+  client: MatrixClient,
+  status: CustomStatus | null,
+  keepShared: boolean
+) {
   if (!(await canWriteStatus(client))) return;
   try {
     if (status) {
@@ -57,12 +70,12 @@ async function publishCustomStatus(client: MatrixClient, status: CustomStatus | 
         text: status.text,
         ...(status.expiresAt ? { expires_at: status.expiresAt } : {}),
       });
-      // A status set under the old name would otherwise keep showing after it is replaced
-      await client.deleteProfileField(UPSTREAM_STATUS_KEY).catch(() => {});
     } else {
       await client.deleteProfileField(PROFILE_STATUS_KEY);
-      await client.deleteProfileField(UPSTREAM_STATUS_KEY).catch(() => {});
     }
+    // A status set under another name would otherwise keep showing after it is replaced
+    await client.deleteProfileField(UPSTREAM_STATUS_KEY).catch(() => {});
+    if (!keepShared) await client.deleteProfileField(SHARED_STATUS_KEY).catch(() => {});
   } catch {
     // Not set / rejected: presence status_msg still carries the text
   }
@@ -76,6 +89,8 @@ export async function fetchCustomStatus(
   try {
     const current = parseCustomStatus(await client.profileField(userId, PROFILE_STATUS_KEY));
     if (current) return current;
+    const shared = sharedCustomStatus(await client.profileField(userId, SHARED_STATUS_KEY));
+    if (shared) return shared;
     return parseCustomStatus(await client.profileField(userId, UPSTREAM_STATUS_KEY));
   } catch {
     return undefined;
@@ -85,10 +100,10 @@ export async function fetchCustomStatus(
 export function useSetCustomStatus(client: MatrixClient | null) {
   const setOwn = useSetAtom(ownCustomStatusAtom);
   return useCallback(
-    (status: CustomStatus | null) => {
+    (status: CustomStatus | null, keepShared = false) => {
       const next = status && status.text.trim() ? { ...status, text: status.text.trim() } : null;
       setOwn(next);
-      if (client) void publishCustomStatus(client, next);
+      if (client) void publishCustomStatus(client, next, keepShared);
     },
     [client, setOwn]
   );
@@ -123,7 +138,8 @@ export function useCustomStatusSync(client: MatrixClient | null): void {
   useEffect(() => {
     if (expiresAt === null) return;
     const delay = Math.min(Math.max(expiresAt - Date.now(), 0), 2 ** 31 - 1);
-    const timer = setTimeout(() => setStatus(null), delay);
+    // The shared field may hold a newer status from another client by now; readers skip a stale one
+    const timer = setTimeout(() => setStatus(null, true), delay);
     return () => clearTimeout(timer);
   }, [expiresAt, setStatus]);
 }

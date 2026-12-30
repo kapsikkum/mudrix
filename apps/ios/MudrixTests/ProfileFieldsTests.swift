@@ -32,6 +32,17 @@ final class ProfileFieldsTests: XCTestCase {
         XCTAssertFalse(profile.isMudrixUser)
     }
 
+    func testTheSharedStatusShowsWhenMudrixHasNone() {
+        let shared = #""org.matrix.msc4426.status":{"emoji":"🍜","text":"Lunch"}"#
+        func line(_ text: String) -> String? { ProfileFields.liveStatus(ProfileFields.parse(json(text))) }
+        XCTAssertEqual(line("{\(shared)}"), "🍜 Lunch")
+        XCTAssertEqual(line("{\(shared),\"io.github.kapsikkum.mudrix.status\":{\"text\":\"Own\"}}"), "Own")
+        XCTAssertEqual(line("{\(shared),\"io.github.kapsikkum.mudrix.status\":{\"mode\":\"dnd\"}}"), "🍜 Lunch")
+        XCTAssertEqual(line(#"{"org.matrix.msc4426.status":{"emoji":"🍜","text":"🍜"}}"#), "🍜")
+        XCTAssertEqual(line(#"{"org.matrix.msc4426.status":{"emoji":"💬","text":"Lunch","org.wizardchat.no_emoji":true}}"#), "Lunch")
+        XCTAssertNil(line(#"{"org.matrix.msc4426.status":{"text":"Lunch","org.wizardchat.expires_at":1}}"#))
+    }
+
     func testHtmlBioIsOnlyAFallback() {
         let both = json("""
             {"m.biography":{"m.text":[{"body":"<b>x</b><br>y","mimetype":"text/html"},{"body":"plain"}]}}
