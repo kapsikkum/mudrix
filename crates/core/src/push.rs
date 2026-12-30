@@ -315,10 +315,11 @@ impl MudrixClient {
             notification_for(self, &room, raw, item.actions.clone(), &own_user, 0).await
         };
         let content: Option<Value> = raw.get_field("content").ok().flatten();
+        let room_avatar_url = crate::rooms::explicit_avatar_url(&room).await;
         Ok(notification.map(|n| {
             let mut notification = Notification {
                 room_name: Some(item.room_computed_display_name.clone()),
-                room_avatar_url: item.room_avatar_url.clone(),
+                room_avatar_url,
                 is_direct: item.is_direct_message_room,
                 sender_name: item.sender_display_name.clone().or(n.sender_name),
                 sender_avatar_url: item.sender_avatar_url.clone().or(n.sender_avatar_url),

@@ -6,7 +6,7 @@ use std::{
 use eyeball_im::VectorDiff;
 use futures_util::{pin_mut, stream, Stream, StreamExt};
 use matrix_sdk::{
-    deserialized_responses::{SyncOrStrippedState, TimelineEventKind},
+    deserialized_responses::{RawAnySyncOrStrippedState, SyncOrStrippedState, TimelineEventKind},
     event_cache::{EventCacheDropHandles, RoomEventCache},
     latest_events::{LatestEventValue, LatestEvents, LocalLatestEventValue},
     room::RoomMember,
@@ -24,7 +24,7 @@ use matrix_sdk::{
             },
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
             tag::{TagInfo, TagName, UserTagName},
-            InitialStateEvent, SyncStateEvent,
+            InitialStateEvent, StateEventType, SyncStateEvent,
         },
         room::RoomType,
         serde::Raw,
@@ -205,8 +205,31 @@ fn pick_room_avatar<'a>(
 /// A room's own configured avatar (`m.room.avatar`), and nothing else. For summaries and DM
 /// headers the partner's picture is layered on by [`pick_room_avatar`]; details, spaces and
 /// notifications show the room's art only.
-pub(crate) fn explicit_avatar_url(room: &Room) -> Option<String> {
-    room.avatar_url().map(|url| url.to_string())
+///
+/// Some servers sync the other member's picture as the picture of a room with two members, so
+/// outside DMs only the avatar event counts. The room list always asks the server for it.
+pub(crate) async fn explicit_avatar_url(room: &Room) -> Option<String> {
+    let synced = room.avatar_url()?.to_string();
+    if room.state() != RoomState::Joined || room.direct_targets_length() > 0 {
+        return Some(synced);
+    }
+    match room.get_state_event(StateEventType::RoomAvatar, "").await {
+        Ok(event) => avatar_of_event(&state_event_value(event?)?),
+        Err(_) => Some(synced),
+    }
+}
+
+fn avatar_of_event(event: &Value) -> Option<String> {
+    str_at(event, "/content/url")
+        .filter(|url| !url.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn state_event_value(raw: RawAnySyncOrStrippedState) -> Option<Value> {
+    match raw {
+        RawAnySyncOrStrippedState::Sync(raw) => raw.deserialize_as_unchecked().ok(),
+        RawAnySyncOrStrippedState::Stripped(raw) => raw.deserialize_as_unchecked().ok(),
+    }
 }
 
 /// Whether a failed SDK request is the homeserver's not-found (`M_NOT_FOUND`), the one leave
@@ -228,6 +251,8 @@ fn confirmed_left(joined_rooms: &[OwnedRoomId], room_id: &RoomId) -> bool {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RoomExtras {
     name: Option<String>,
+    /// The room's own avatar (see [`explicit_avatar_url`])
+    avatar_url: Option<String>,
     dm_user_id: Option<String>,
     dm_user_name: Option<String>,
     dm_user_avatar: Option<String>,
@@ -262,7 +287,7 @@ impl RoomSummary {
         let unread = extras.and_then(|e| e.unread);
         // The room's own avatar, or the partner's for a DM without one; a non-DM never borrows a
         // member's picture (see `pick_room_avatar`)
-        let explicit_avatar = explicit_avatar_url(room);
+        let explicit_avatar = extras.and_then(|e| e.avatar_url.clone());
         let partner_avatar = extras
             .and_then(|e| e.dm_user_avatar.clone())
             .or_else(|| dm_avatar(room).map(|url| url.to_string()));
@@ -939,18 +964,24 @@ impl MudrixClient {
                         );
                     }
                     // A big batch (a cold start: every room at once), or a room whose name has
-                    // just arrived, paints before the extras are read: names are cheap next to
-                    // every room's latest message and unread counts, which come off the store
-                    let names: HashMap<OwnedRoomId, Option<String>> = stream::iter(rooms.clone())
+                    // just arrived, paints before the extras are read: names and pictures are
+                    // cheap next to every room's latest message and unread counts, which come
+                    // off the store
+                    type Heading = (Option<String>, Option<String>);
+                    let headings: HashMap<OwnedRoomId, Heading> = stream::iter(rooms.clone())
                         .map(|room| async move {
-                            (room.room_id().to_owned(), room_display_name(&room).await)
+                            let name = room_display_name(&room).await;
+                            let avatar_url = explicit_avatar_url(&room).await;
+                            (room.room_id().to_owned(), (name, avatar_url))
                         })
                         .buffer_unordered(32)
                         .collect()
                         .await;
                     let quick = rooms.len() > QUICK_PAINT_ROOMS
                         || rooms.iter().any(|room| {
-                            names.get(room.room_id()).is_some_and(Option::is_some)
+                            headings
+                                .get(room.room_id())
+                                .is_some_and(|(name, _)| name.is_some())
                                 && known
                                     .get(room.room_id())
                                     .is_none_or(|extras| extras.name.is_none())
@@ -961,18 +992,24 @@ impl MudrixClient {
                                 .iter()
                                 .map(|diff| {
                                     ListDiff::map(diff.clone(), |item: &RoomListItem| {
-                                        // What the row last showed, with the name it now has
+                                        // What the row last showed, with the name and picture
+                                        // it now has
                                         let mut extras = known.get(item.room_id()).cloned();
-                                        if let (Some(extras), Some(name)) =
-                                            (extras.as_mut(), names.get(item.room_id()))
+                                        let heading = headings.get(item.room_id());
+                                        if let (Some(extras), Some((name, avatar_url))) =
+                                            (extras.as_mut(), heading)
                                         {
                                             extras.name = name.clone();
+                                            extras.avatar_url = avatar_url.clone();
                                         }
                                         let mut summary =
                                             RoomSummary::with_extras(item, extras.as_ref());
                                         if extras.is_none() {
-                                            if let Some(name) = names.get(item.room_id()) {
+                                            if let Some((name, avatar_url)) = heading {
                                                 summary.name = name.clone();
+                                                if avatar_url.is_some() {
+                                                    summary.avatar_url = avatar_url.clone();
+                                                }
                                             }
                                         }
                                         self.apply_joined_here(item, &mut summary);
@@ -2525,18 +2562,11 @@ fn member_name(member: &RoomMember) -> String {
 /// The user's own membership event in an invited room: who sent it, whether it's a DM invite and
 /// when (stripped state often has no timestamp)
 async fn own_invite(room: &Room) -> Option<Value> {
-    use matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState;
     let raw = room
-        .get_state_event(
-            matrix_sdk::ruma::events::StateEventType::RoomMember,
-            room.own_user_id().as_str(),
-        )
+        .get_state_event(StateEventType::RoomMember, room.own_user_id().as_str())
         .await
         .ok()??;
-    match raw {
-        RawAnySyncOrStrippedState::Sync(raw) => raw.deserialize_as_unchecked().ok(),
-        RawAnySyncOrStrippedState::Stripped(raw) => raw.deserialize_as_unchecked().ok(),
-    }
+    state_event_value(raw)
 }
 
 /// The most characters of a message a room list row shows
@@ -3058,6 +3088,7 @@ fn accept_dm_partner(is_friendship: bool, dm_user_id: Option<&str>) -> Option<&s
 pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtras {
     let mut extras = RoomExtras {
         name: room_display_name(room).await,
+        avatar_url: explicit_avatar_url(room).await,
         ..Default::default()
     };
     let partner = if room.state() == RoomState::Invited {
@@ -3256,10 +3287,9 @@ async fn room_feed_info(room: &Room) -> RoomFeedInfo {
     };
     RoomFeedInfo {
         name,
-        avatar_url: room
-            .avatar_url()
-            .or_else(|| dm_avatar(room))
-            .map(|url| url.to_string()),
+        avatar_url: explicit_avatar_url(room)
+            .await
+            .or_else(|| dm_avatar(room).map(|url| url.to_string())),
         is_direct,
         dm_user_id,
         dm_user_name,
@@ -3526,12 +3556,13 @@ mod tests {
     use serde_json::Value;
 
     use super::{
-        accept_dm_partner, build_unread_feed, confirmed_left, feed_candidates_for_room, feed_kind,
-        feed_preview_of_event, invite_dm_partner, is_mention, is_thread_reply,
-        merge_mention_events, pending_created_dm_usable, pick_room_avatar, preview_of_content,
-        preview_of_event, preview_text, replacement_content, strip_reply_fallback, thread_root_of,
-        unread_counts_from, DmOpenState, FeedCandidate, LastMessageKind, OwnedRoomId, ThreadScan,
-        UnreadCounts, UnreadFeedKind, UnreadScan, MAX_UNREAD_FEED_ITEMS,
+        accept_dm_partner, avatar_of_event, build_unread_feed, confirmed_left,
+        feed_candidates_for_room, feed_kind, feed_preview_of_event, invite_dm_partner, is_mention,
+        is_thread_reply, merge_mention_events, pending_created_dm_usable, pick_room_avatar,
+        preview_of_content, preview_of_event, preview_text, replacement_content,
+        strip_reply_fallback, thread_root_of, unread_counts_from, DmOpenState, FeedCandidate,
+        LastMessageKind, OwnedRoomId, ThreadScan, UnreadCounts, UnreadFeedKind, UnreadScan,
+        MAX_UNREAD_FEED_ITEMS,
     };
 
     /// Messages, notifications and mentions, in that order
@@ -4277,6 +4308,18 @@ mod tests {
         state.remember(user, &first);
         state.remember(user, &second);
         assert_eq!(state.created_for(user), Some(second));
+    }
+
+    #[test]
+    fn a_rooms_own_picture_comes_from_its_avatar_event() {
+        let url = |event: Value| avatar_of_event(&event);
+        assert_eq!(
+            url(json!({ "content": { "url": "mxc://example.org/room" } })).as_deref(),
+            Some("mxc://example.org/room")
+        );
+        // Removing a room's picture leaves an event without one
+        assert_eq!(url(json!({ "content": {} })), None);
+        assert_eq!(url(json!({ "content": { "url": "" } })), None);
     }
 
     #[test]

@@ -195,13 +195,16 @@ impl MudrixClient {
             let mut sections = Vec::new();
             for section in build(&space_id, &links, kind) {
                 let room = spaces.get(&section.space_id);
-                let name = match room {
-                    Some(room) => room_display_name(room).await,
-                    None => None,
+                let (name, avatar_url) = match room {
+                    Some(room) => (
+                        room_display_name(room).await,
+                        crate::rooms::explicit_avatar_url(room).await,
+                    ),
+                    None => (None, None),
                 };
                 sections.push(SpaceSection {
                     name: name.unwrap_or_else(|| section.space_id.clone()),
-                    avatar_url: room.and_then(crate::rooms::explicit_avatar_url),
+                    avatar_url,
                     space_id: section.space_id,
                     parent_id: section.parent_id,
                     depth: section.depth,
