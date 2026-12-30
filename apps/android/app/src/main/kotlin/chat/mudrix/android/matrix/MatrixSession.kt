@@ -418,7 +418,14 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         if (expiresAt == null) return
         statusExpiry = scope.launch {
             delay(expiresAt - System.currentTimeMillis())
-            runCatching { setCustomStatus("", null) }
+            // Hidden here only: another device may have replaced the stored status, and every reader
+            // skips an expired one. The presence message goes only while it is still this text.
+            customStatus = null
+            val client = client ?: return@launch
+            val me = userId ?: return@launch
+            if (runCatching { client.presence(me) }.getOrNull()?.statusMsg == status?.text) {
+                runCatching { client.setPresence(presence, null) }
+            }
         }
     }
 

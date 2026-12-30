@@ -15,10 +15,25 @@ enum StatusFields {
     /// The current name, then the one earlier Mudrix versions used (Android's `ProfileFields.STATUS_KEYS`)
     static let keys = [Namespace.mudrixKey("status"), Namespace.legacyMudrixKey("status")]
 
+    /// Whether a stored status field has run out; its mode goes with it, like its text
+    static func isExpired(_ value: JSONValue, now: Date = Date()) -> Bool {
+        let expires = ProfileFields.expiry(of: value)
+        return expires > 0 && expires <= Int64(now.timeIntervalSince1970 * 1000)
+    }
+
     /// The mode a stored status field carries, if any
-    static func mode(of value: JSONValue?) -> StatusMode? {
-        guard let fields = value?.object else { return nil }
+    static func mode(of value: JSONValue?, now: Date = Date()) -> StatusMode? {
+        guard let value, let fields = value.object, !isExpired(value, now: now) else { return nil }
         return fields["mode"]?.string.flatMap(StatusMode.init(rawValue:))
+    }
+
+    /// The account's status field under the first of its names that has one. A failed read throws, so a
+    /// write never starts from a field it could not see and drops what is there.
+    private static func storedField(client: MudrixClient, userId: String) async throws -> JSONValue? {
+        for key in keys {
+            if let stored = try await client.profileField(userId: userId, field: key) { return stored }
+        }
+        return nil
     }
 
     /// The field with `mode` replaced and every other key left as it was; nil when nothing would be left
@@ -57,14 +72,8 @@ enum StatusFields {
     /// least one write lands, like Android's `writeProfileField`; throws when none does.
     static func write(client: MudrixClient, mode: StatusMode?) async throws {
         guard let userId = client.userId else { return }
-        var current: JSONValue?
-        for key in keys {
-            let stored = (try? await client.profileField(userId: userId, field: key)) ?? nil
-            if let stored {
-                current = stored
-                break
-            }
-        }
+        let stored = try await storedField(client: client, userId: userId)
+        let current = stored.flatMap { isExpired($0) ? nil : $0 }
         guard let next = value(mode: mode, in: current) else {
             // Nothing but the mode was there, so the whole status goes
             for key in keys { try? await client.deleteProfileField(field: key) }
@@ -121,14 +130,7 @@ enum StatusFields {
     /// mode stored there; succeeds when at least one write lands
     static func write(client: MudrixClient, emoji: String) async throws {
         guard let userId = client.userId else { return }
-        var current: JSONValue?
-        for key in keys {
-            let stored = (try? await client.profileField(userId: userId, field: key)) ?? nil
-            if let stored {
-                current = stored
-                break
-            }
-        }
+        let current = try await storedField(client: client, userId: userId)
         let wanted = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
         // Nothing changes (the usual case of saving a status without an emoji): skip the writes, which
         // would otherwise copy the whole status into the older field name on every save
@@ -207,8 +209,11 @@ enum StatusEmoji {
         return (String(first), String(trimmed.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    /// The emoji and the rest as one line; a status that is only an emoji is stored as the text too, so it
+    /// is not shown twice
     static func join(_ emoji: String, _ rest: String) -> String {
-        [emoji, rest.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joined(separator: " ")
+        let rest = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [emoji, rest == emoji ? "" : rest].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// Whether the text is a single emoji and nothing else, shown larger

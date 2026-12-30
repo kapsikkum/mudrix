@@ -192,13 +192,16 @@ suspend fun MatrixSession.writeProfileField(keys: List<String>, value: JsonEleme
     if (value != null && failures.size == keys.size) throw failures.first()
 }
 
-/** Writes the custom status mode, keeping the emoji, text and expiry other clients stored */
+/**
+ * Writes the custom status mode, keeping the emoji, text and expiry other clients stored. A field that
+ * cannot be read fails the write, as it would otherwise start from nothing and drop what is there.
+ */
 suspend fun MatrixSession.writeStatusMode(mode: String?) {
     val client = requireClient
     val userId = client.userId ?: return
     val current = ProfileFields.STATUS_KEYS.firstNotNullOfOrNull { key ->
-        runCatching { client.profileField(userId, key) }.getOrNull()?.takeIf { it !is JsonNull }
-    }.let(ProfileFields::parseStatus)
+        client.profileField(userId, key)?.takeIf { it !is JsonNull }
+    }.let { ProfileFields.activeStatus(ProfileFields.parseStatus(it)) }
     val next = current?.copy(mode = mode) ?: mode?.let { ProfileStatus(mode = it) }
     writeProfileField(ProfileFields.STATUS_KEYS, ProfileFields.statusValue(next))
 }

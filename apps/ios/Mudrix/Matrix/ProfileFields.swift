@@ -111,6 +111,9 @@ enum ProfileFields {
     /// The status field Matrix clients share (MSC4426): read when Mudrix has no text of its own, never written
     static let sharedStatusKey = "org.matrix.msc4426.status"
 
+    /// Where the upstream base keeps it: read last, never written
+    static let upstreamStatusKey = Namespace.upstreamKey("status")
+
     private static func first(_ raw: [String: JSONValue], _ keys: [String]) -> JSONValue? {
         for key in keys {
             if let value = raw[key], value != .null { return value }
@@ -310,24 +313,47 @@ enum ProfileFields {
         profile.nameplate = CosmeticPacks.parseNameplate(first(object, nameplateKeys))
         profile.profileFrame = CosmeticPacks.parseFrame(first(object, frameKeys))
         profile.isMudrixUser = first(object, isUserKeys)?.bool == true
-        if let status = first(object, StatusFields.keys), status.object != nil {
-            applyStatus(status, expires: status["expires"], to: &profile)
-        }
-        if liveStatus(profile) == nil, let shared = object[sharedStatusKey], shared.object != nil {
-            applyStatus(shared, expires: shared["org.wizardchat.expires_at"], to: &profile)
-            // The emoji only fills in for a status without one, as other clients want one
-            if shared["org.wizardchat.no_emoji"]?.bool == true { profile.statusEmoji = "" }
-            // A lone emoji is stored as the text too
-            if profile.statusText == profile.statusEmoji { profile.statusText = "" }
-        }
+        parseStatus(object, into: &profile)
         return profile
     }
 
-    private static func applyStatus(_ status: JSONValue, expires: JSONValue?, to profile: inout ExtendedProfile) {
+    /// The first live status with an emoji or text of the Mudrix field, the shared field and the upstream
+    /// name. The older Mudrix name only stands in for a missing current one: beside it, it is a copy that
+    /// may be out of date.
+    private static func parseStatus(_ object: [String: JSONValue], into profile: inout ExtendedProfile) {
+        let own = StatusFields.keys.first { object[$0] != nil && object[$0] != .null }
+        for key in [own, sharedStatusKey, upstreamStatusKey].compactMap({ $0 }) {
+            guard let status = object[key], status.object != nil else { continue }
+            var found = ExtendedProfile()
+            if key == sharedStatusKey {
+                applyStatus(status, expires: positive(status["org.wizardchat.expires_at"]), to: &found)
+                // The emoji only fills in for a status without one, as other clients want one
+                if status["org.wizardchat.no_emoji"]?.bool == true { found.statusEmoji = "" }
+                // A lone emoji is stored as the text too
+                if found.statusText == found.statusEmoji { found.statusText = "" }
+            } else {
+                applyStatus(status, expires: expiry(of: status), to: &found)
+            }
+            guard liveStatus(found) != nil else { continue }
+            profile.statusEmoji = found.statusEmoji
+            profile.statusText = found.statusText
+            profile.statusExpiresAt = found.statusExpiresAt
+            return
+        }
+    }
+
+    /// When a stored status expires, from `expires` (what Mudrix writes) or `expires_at` (what earlier
+    /// core versions wrote); 0 when it never does
+    static func expiry(of status: JSONValue) -> Int64 {
+        let expires = positive(status["expires"])
+        return expires > 0 ? expires : positive(status["expires_at"])
+    }
+
+    private static func applyStatus(_ status: JSONValue, expires: Int64, to profile: inout ExtendedProfile) {
         let emoji = stripControl(status["emoji"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         profile.statusEmoji = emoji.count <= maxStatusEmojiChars ? emoji : ""
         profile.statusText = limit(collapseSpaces(stripControl(status["text"]?.string ?? "")), maxStatusTextChars)
-        profile.statusExpiresAt = positive(expires)
+        profile.statusExpiresAt = expires
     }
 
     /// The status as one line ("emoji text"), or nil when there is none or it has run out

@@ -22,6 +22,7 @@ import {
   PROFILE_IS_MUDRIX_USER_KEYS,
   PROFILE_STATUS_KEYS,
   PROFILE_EFFECT_KEYS,
+  UPSTREAM_STATUS_KEY,
   normalizeHex,
   parseAvatarDecoration,
   parseNameplate,
@@ -238,8 +239,11 @@ export interface ExtendedProfileUpdate {
   pronouns?: string[];
   /** IANA zone. Pass null to clear. */
   timezone?: string | null;
-  /** Mudrix-only fields below (`io.github.kapsikkum.mudrix.*`). Pass null to clear. */
-  status?: ProfileStatus | null;
+  /**
+   * Mudrix-only fields below (`io.github.kapsikkum.mudrix.*`). Pass null to clear. A function gets
+   * the status as it is stored now, read for the write, and a failed read fails the save.
+   */
+  status?: ProfileStatus | null | ((current: ProfileStatus | null) => ProfileStatus | null);
   /** What the desktop app sees the user playing and listening to. */
   activities?: ProfileActivity[];
   accent?: string | null;
@@ -275,13 +279,22 @@ export function useExtendedProfileMutations(client: MatrixClient | null) {
         jobs.push(writeField(client, [PROFILE_TZ_KEY], update.timezone || null));
       }
       if (update.status !== undefined) {
-        jobs.push(writeField(client, PROFILE_STATUS_KEYS, statusToValue(update.status)));
-        // Clearing the status that shows also clears the one another client shared, which would
-        // come back otherwise
-        const fields = qc.getQueryData<ExtendedProfileFields>([EXTENDED_PROFILE_KEY, userId]);
+        let before = qc.getQueryData<ExtendedProfileFields>([EXTENDED_PROFILE_KEY, userId])?.status;
+        let next: ProfileStatus | null;
+        if (typeof update.status === 'function') {
+          before = (await fetchExtendedProfileFields(client, userId, { urgent: true })).status;
+          next = update.status(before);
+        } else {
+          next = update.status;
+        }
+        jobs.push(writeField(client, PROFILE_STATUS_KEYS, statusToValue(next)));
+        // Clearing the status that shows also clears the copies other clients wrote, which would
+        // come back otherwise. Setting one leaves them alone: the Mudrix field wins over them.
         const hasText = (status?: ProfileStatus | null) => !!status?.emoji || !!status?.text;
-        if (hasText(fields?.status) && !hasText(update.status)) {
-          jobs.push(client.deleteProfileField(SHARED_STATUS_KEY).catch(() => {}));
+        if (hasText(before) && !hasText(next)) {
+          for (const key of [SHARED_STATUS_KEY, UPSTREAM_STATUS_KEY]) {
+            jobs.push(client.deleteProfileField(key).catch(() => {}));
+          }
         }
       }
       if (update.activities !== undefined) {

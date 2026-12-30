@@ -17,6 +17,7 @@ import { getErrorMessage } from '@/util/error';
 import {
   MAX_STATUS_TEXT_CHARS,
   sanitizeStatusEmoji,
+  editedStatus,
   isStatusExpired,
   sanitizeStatusText,
   statusExpiryFor,
@@ -83,9 +84,12 @@ export function CustomStatusModal({ open, onClose }: Props) {
       void persist(null);
       return;
     }
+    const current = isStatusExpired(fields?.status) ? null : (fields?.status ?? null);
     const expiresAt =
-      clearAfter === 'keep' ? (fields?.status?.expiresAt ?? null) : statusExpiryFor(clearAfter);
-    void persist({ emoji: cleanEmoji, text: cleanText, mode: mode || null, expiresAt });
+      clearAfter === 'keep' ? (current?.expiresAt ?? null) : statusExpiryFor(clearAfter);
+    void persist(
+      editedStatus(current, { emoji: cleanEmoji, text: cleanText, mode: mode || null, expiresAt })
+    );
   };
 
   const modeOptions = [

@@ -43,6 +43,41 @@ final class ProfileFieldsTests: XCTestCase {
         XCTAssertNil(line(#"{"org.matrix.msc4426.status":{"text":"Lunch","org.wizardchat.expires_at":1}}"#))
     }
 
+    func testTheFirstLiveStatusWinsInOneOrder() {
+        func line(_ fields: String...) -> String? {
+            ProfileFields.liveStatus(ProfileFields.parse(json("{" + fields.joined(separator: ",") + "}")))
+        }
+        let own = #""io.github.kapsikkum.mudrix.status":{"text":"own"}"#
+        let older = #""chat.mudrix.status":{"text":"older"}"#
+        let shared = #""org.matrix.msc4426.status":{"text":"shared"}"#
+        let upstream = #""org.wizardchat.status":{"text":"upstream"}"#
+        XCTAssertEqual(line(upstream, shared, older, own), "own")
+        XCTAssertEqual(line(upstream, shared, older), "older")
+        XCTAssertEqual(line(upstream, shared), "shared")
+        XCTAssertEqual(line(upstream), "upstream")
+        let expiredOwn = #""io.github.kapsikkum.mudrix.status":{"text":"own","expires":1}"#
+        // Beside the current name, the older one is only a copy that may be out of date
+        XCTAssertEqual(line(expiredOwn, older, shared), "shared")
+        XCTAssertNil(line(expiredOwn, older))
+        // A Mudrix field with only a mode has no text, so the next one shows
+        let dnd = #""io.github.kapsikkum.mudrix.status":{"mode":"dnd"}"#
+        XCTAssertEqual(line(dnd, upstream), "upstream")
+        // An own status with only an emoji is a status
+        let emojiOnly = #""io.github.kapsikkum.mudrix.status":{"emoji":"🍜"}"#
+        XCTAssertEqual(line(emojiOnly, shared), "🍜")
+    }
+
+    func testBothExpiryKeysAreReadAndAnExpiredStatusIsHidden() {
+        func line(_ status: String) -> String? {
+            ProfileFields.liveStatus(ProfileFields.parse(json(#"{"io.github.kapsikkum.mudrix.status":"# + status + "}")))
+        }
+        XCTAssertNil(line(#"{"text":"a","expires":1}"#))
+        XCTAssertNil(line(#"{"text":"a","expires_at":1}"#))
+        XCTAssertEqual(line(#"{"text":"a","expires":4102444800000}"#), "a")
+        XCTAssertEqual(line(#"{"text":"a","expires_at":4102444800000}"#), "a")
+        XCTAssertNil(ProfileFields.liveStatus(ProfileFields.parse(json(#"{"org.wizardchat.status":{"text":"a","expires_at":1}}"#))))
+    }
+
     func testHtmlBioIsOnlyAFallback() {
         let both = json("""
             {"m.biography":{"m.text":[{"body":"<b>x</b><br>y","mimetype":"text/html"},{"body":"plain"}]}}

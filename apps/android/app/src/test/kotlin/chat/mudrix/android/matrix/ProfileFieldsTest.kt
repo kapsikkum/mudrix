@@ -135,6 +135,45 @@ class ProfileFieldsTest {
     }
 
     @Test
+    fun readsBothExpiryKeysAndHidesAnExpiredStatus() {
+        assertEquals(99L, ProfileFields.parseStatus(json("""{"text":"a","expires":99}"""))?.expiresAt)
+        assertEquals(99L, ProfileFields.parseStatus(json("""{"text":"a","expires_at":99}"""))?.expiresAt)
+        assertNull(ProfileFields.parse(json("""{"io.github.kapsikkum.mudrix.status":{"text":"a","expires":1}}""")).status)
+        assertNull(ProfileFields.parse(json("""{"io.github.kapsikkum.mudrix.status":{"text":"a","expires_at":1}}""")).status)
+        assertNull(ProfileFields.parse(json("""{"org.wizardchat.status":{"text":"a","expires_at":1}}""")).status)
+    }
+
+    @Test
+    fun theFirstLiveStatusWinsInOneOrder() {
+        val own = """"io.github.kapsikkum.mudrix.status":{"text":"own"}"""
+        val older = """"chat.mudrix.status":{"text":"older"}"""
+        val shared = """"org.matrix.msc4426.status":{"text":"shared"}"""
+        val upstream = """"org.wizardchat.status":{"text":"upstream"}"""
+        fun text(vararg fields: String) = ProfileFields.parse(json("{" + fields.joinToString(",") + "}")).status?.text
+        assertEquals("own", text(upstream, shared, older, own))
+        assertEquals("older", text(upstream, shared, older))
+        assertEquals("shared", text(upstream, shared))
+        assertEquals("upstream", text(upstream))
+        val expiredOwn = """"io.github.kapsikkum.mudrix.status":{"text":"own","expires":1}"""
+        // Beside the current name, the older one is only a copy that may be out of date
+        assertEquals("shared", text(expiredOwn, older, shared))
+        assertNull(text(expiredOwn, older))
+        // A Mudrix field with only a mode has no text, so the next one shows, with that mode
+        val dnd = """"io.github.kapsikkum.mudrix.status":{"mode":"dnd"}"""
+        assertEquals(ProfileStatus(text = "shared", mode = "dnd"), ProfileFields.parse(json("{$dnd,$older,$shared}")).status)
+        assertEquals(ProfileStatus(text = "upstream", mode = "dnd"), ProfileFields.parse(json("{$dnd,$upstream}")).status)
+        // The mode of the upstream field is not read
+        assertNull(ProfileFields.parse(json("""{"org.wizardchat.status":{"text":"x","mode":"idle"}}""")).status?.mode)
+    }
+
+    @Test
+    fun anOwnStatusWithOnlyAnEmojiCounts() {
+        val emojiOnly = """"io.github.kapsikkum.mudrix.status":{"emoji":"🍜"}"""
+        val shared = """"org.matrix.msc4426.status":{"text":"shared"}"""
+        assertEquals(ProfileStatus(emoji = "🍜"), ProfileFields.parse(json("{$emojiOnly,$shared}")).status)
+    }
+
+    @Test
     fun readsTheSharedStatusFormat() {
         assertEquals(ProfileStatus("🍜"), ProfileFields.parseSharedStatus(json("""{"emoji":"🍜","text":"🍜"}""")))
         assertEquals(

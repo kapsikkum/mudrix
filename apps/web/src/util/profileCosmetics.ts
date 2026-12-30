@@ -26,6 +26,8 @@ import {
 const profileKeys = (name: string) => [mudrixKey(name), legacyMudrixKey(name)] as const;
 
 export const PROFILE_STATUS_KEYS = profileKeys('status');
+/** Where the upstream base keeps it: read last, never written, only removed when the status is cleared */
+export const UPSTREAM_STATUS_KEY = upstreamKey('status');
 export const PROFILE_ACCENT_KEYS = profileKeys('accent');
 export const PROFILE_AVATAR_DECORATION_KEYS = profileKeys('avatar_decoration');
 export const PROFILE_EFFECT_KEYS = profileKeys('profile_effect');
@@ -58,8 +60,8 @@ export interface ProfileStatus {
   /** Epoch ms after which Mudrix clients treat the status as cleared; null = never. */
   expiresAt: number | null;
   /**
-   * The emoji, text and expiry were read from the field Matrix clients share, so only the mode is
-   * written back. A copy would hide what the other client sets next.
+   * The emoji, text and expiry were read from a field another client writes (the shared one or the
+   * upstream name), so only the mode is written back. A copy would hide what that client sets next.
    */
   shared?: true;
 }
@@ -127,7 +129,12 @@ export function parseStatusValue(value: unknown): ProfileStatus | null {
   const text = typeof value.text === 'string' ? sanitizeStatusText(value.text) : '';
   const mode = value.mode === 'idle' || value.mode === 'dnd' ? value.mode : null;
   if (!emoji && !text && !mode) return null;
-  return { emoji, text, mode, expiresAt: parseExpiry(value.expires) };
+  return {
+    emoji,
+    text,
+    mode,
+    expiresAt: parseExpiry(value.expires) ?? parseExpiry(value.expires_at),
+  };
 }
 
 function parseExpiry(value: unknown): number | null {
@@ -156,13 +163,54 @@ export function parseSharedStatus(value: unknown, now: number = Date.now()): Pro
   return isStatusExpired(status, now) ? null : status;
 }
 
-/** The Mudrix status, or the shared one when Mudrix has no emoji or text of its own to show. */
+const hasLine = (status: ProfileStatus | null | undefined): status is ProfileStatus =>
+  !!status && (!!status.emoji || !!status.text);
+
+/**
+ * The status that shows: the first live one with an emoji or text of the Mudrix field, the shared
+ * field and the upstream name. The older Mudrix name only stands in for a missing current one:
+ * beside it, it is a copy that may be out of date. The mode always comes from the Mudrix field.
+ */
 function statusOfProfile(raw: Record<string, unknown>): ProfileStatus | null {
-  const own = parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS));
-  const live = isStatusExpired(own) ? null : own;
-  if (live?.emoji || live?.text) return live;
-  const shared = parseSharedStatus(raw[SHARED_STATUS_KEY]);
-  return shared ? { ...shared, mode: live?.mode ?? null } : own;
+  const stored = parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS));
+  const own = isStatusExpired(stored) ? null : stored;
+  if (hasLine(own)) return own;
+  const upstream = parseStatusValue(raw[UPSTREAM_STATUS_KEY]);
+  const found =
+    parseSharedStatus(raw[SHARED_STATUS_KEY]) ??
+    (hasLine(upstream) && !isStatusExpired(upstream)
+      ? { ...upstream, shared: true as const }
+      : null);
+  return found ? { ...found, mode: own?.mode ?? null } : own;
+}
+
+/**
+ * The status to save from what the editor shows. One read from another client's field stays marked
+ * as theirs while its emoji, text and expiry are left as they are.
+ */
+export function editedStatus(
+  current: ProfileStatus | null,
+  edit: Omit<ProfileStatus, 'shared'>
+): ProfileStatus {
+  const unchanged =
+    current?.shared &&
+    current.emoji === edit.emoji &&
+    current.text === edit.text &&
+    current.expiresAt === edit.expiresAt;
+  return unchanged ? { ...edit, shared: true } : edit;
+}
+
+/**
+ * The status after the one-line editor saves `line` (or clears it with null): the mode stays
+ * either way, and the emoji is part of the line it shows. A clear keeps only the mode.
+ */
+export function statusWithLine(
+  current: ProfileStatus | null,
+  line: { text: string; expiresAt: number | null } | null
+): ProfileStatus | null {
+  const mode = current?.mode ?? null;
+  if (line) return { emoji: '', text: line.text, mode, expiresAt: line.expiresAt };
+  return mode ? { emoji: '', text: '', mode, expiresAt: null } : null;
 }
 
 /** The value we write, or null to clear the field. */

@@ -4,29 +4,23 @@ import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { ownCustomStatusAtom, statusMsgMapAtom, userIdAtom } from '@/app/store/atoms';
 import type { CustomStatus } from '@/app/store/atoms';
 import { useSyncReady } from '@/app/hooks/useSync';
-import { SHARED_STATUS_KEY, mudrixKey, upstreamKey } from '@/util/namespace';
-import { parseSharedStatus } from '@/util/profileCosmetics';
+import {
+  fetchExtendedProfileFields,
+  useExtendedProfileMutations,
+} from '@/app/hooks/useExtendedProfile';
+import {
+  MAX_STATUS_TEXT_CHARS,
+  PROFILE_STATUS_KEYS,
+  statusWithLine,
+  type ProfileStatus,
+} from '@/util/profileCosmetics';
 
-export const PROFILE_STATUS_KEY = mudrixKey('status');
-/** Where the upstream base keeps it: read, and cleared with the Mudrix field, never written */
-const UPSTREAM_STATUS_KEY = upstreamKey('status');
-export const MAX_STATUS_LENGTH = 128;
+export const MAX_STATUS_LENGTH = MAX_STATUS_TEXT_CHARS;
 
 export const customStatusDialogOpenAtom = atom(false);
 
 export function isExpired(status: CustomStatus, now = Date.now()): boolean {
   return typeof status.expiresAt === 'number' && status.expiresAt <= now;
-}
-
-export function parseCustomStatus(raw: unknown): CustomStatus | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const { text, expires_at: expiresAt } = raw as { text?: unknown; expires_at?: unknown };
-  if (typeof text !== 'string' || !text.trim()) return null;
-  const status: CustomStatus = {
-    text: text.slice(0, MAX_STATUS_LENGTH),
-    expiresAt: typeof expiresAt === 'number' ? expiresAt : null,
-  };
-  return isExpired(status) ? null : status;
 }
 
 const profileSupport = new WeakMap<MatrixClient, Promise<boolean>>();
@@ -44,41 +38,16 @@ function supportsProfileFields(client: MatrixClient): Promise<boolean> {
 function canWriteStatus(client: MatrixClient): Promise<boolean> {
   let writable = statusWritable.get(client);
   if (!writable) {
-    writable = client.canSetProfileField(PROFILE_STATUS_KEY).catch(() => false);
+    writable = client.canSetProfileField(PROFILE_STATUS_KEYS[0]).catch(() => false);
     statusWritable.set(client, writable);
   }
   return writable;
 }
 
-/** The status in the field Matrix clients share, as one line of text. */
-function sharedCustomStatus(raw: unknown): CustomStatus | null {
-  const status = parseSharedStatus(raw);
-  if (!status) return null;
-  const text = [status.emoji, status.text].filter(Boolean).join(' ');
-  return { text, expiresAt: status.expiresAt };
-}
-
-async function publishCustomStatus(
-  client: MatrixClient,
-  status: CustomStatus | null,
-  keepShared: boolean
-) {
-  if (!(await canWriteStatus(client))) return;
-  try {
-    if (status) {
-      await client.setProfileField(PROFILE_STATUS_KEY, {
-        text: status.text,
-        ...(status.expiresAt ? { expires_at: status.expiresAt } : {}),
-      });
-    } else {
-      await client.deleteProfileField(PROFILE_STATUS_KEY);
-    }
-    // A status set under another name would otherwise keep showing after it is replaced
-    await client.deleteProfileField(UPSTREAM_STATUS_KEY).catch(() => {});
-    if (!keepShared) await client.deleteProfileField(SHARED_STATUS_KEY).catch(() => {});
-  } catch {
-    // Not set / rejected: presence status_msg still carries the text
-  }
+/** The status as the one line this editor shows, or null when it has no emoji or text */
+function statusLine(status: ProfileStatus | null): CustomStatus | null {
+  const text = [status?.emoji, status?.text].filter(Boolean).join(' ');
+  return status && text ? { text, expiresAt: status.expiresAt } : null;
 }
 
 export async function fetchCustomStatus(
@@ -87,11 +56,7 @@ export async function fetchCustomStatus(
 ): Promise<CustomStatus | null | undefined> {
   if (!(await supportsProfileFields(client))) return undefined;
   try {
-    const current = parseCustomStatus(await client.profileField(userId, PROFILE_STATUS_KEY));
-    if (current) return current;
-    const shared = sharedCustomStatus(await client.profileField(userId, SHARED_STATUS_KEY));
-    if (shared) return shared;
-    return parseCustomStatus(await client.profileField(userId, UPSTREAM_STATUS_KEY));
+    return statusLine((await fetchExtendedProfileFields(client, userId)).status);
   } catch {
     return undefined;
   }
@@ -99,12 +64,22 @@ export async function fetchCustomStatus(
 
 export function useSetCustomStatus(client: MatrixClient | null) {
   const setOwn = useSetAtom(ownCustomStatusAtom);
+  const { saveFields } = useExtendedProfileMutations(client);
   return useCallback(
-    (status: CustomStatus | null, keepShared = false) => {
+    (status: CustomStatus | null) => {
       const next = status && status.text.trim() ? { ...status, text: status.text.trim() } : null;
       setOwn(next);
-      if (client) void publishCustomStatus(client, next, keepShared);
+      if (!client) return;
+      // Written like the profile editor writes it, from the status as stored now, so the mode stays
+      const write = (current: ProfileStatus | null) =>
+        statusWithLine(current, next && { text: next.text, expiresAt: next.expiresAt ?? null });
+      void canWriteStatus(client)
+        .then((writable) => (writable ? saveFields({ status: write }) : undefined))
+        // Not set / rejected: presence status_msg still carries the text
+        .catch(() => {});
     },
+    // saveFields is a fresh closure each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, setOwn]
   );
 }
@@ -112,7 +87,6 @@ export function useSetCustomStatus(client: MatrixClient | null) {
 export function useCustomStatusSync(client: MatrixClient | null): void {
   const own = useAtomValue(ownCustomStatusAtom);
   const setOwn = useSetAtom(ownCustomStatusAtom);
-  const setStatus = useSetCustomStatus(client);
   const syncReady = useSyncReady();
 
   useEffect(() => {
@@ -138,10 +112,14 @@ export function useCustomStatusSync(client: MatrixClient | null): void {
   useEffect(() => {
     if (expiresAt === null) return;
     const delay = Math.min(Math.max(expiresAt - Date.now(), 0), 2 ** 31 - 1);
-    // The shared field may hold a newer status from another client by now; readers skip a stale one
-    const timer = setTimeout(() => setStatus(null, true), delay);
+    // Only hidden here: another device may have replaced the stored status by now, and every
+    // reader skips an expired one
+    const timer = setTimeout(
+      () => setOwn((prev) => (prev?.expiresAt === expiresAt ? null : prev)),
+      delay
+    );
     return () => clearTimeout(timer);
-  }, [expiresAt, setStatus]);
+  }, [expiresAt, setOwn]);
 }
 
 export function useUserStatusText(

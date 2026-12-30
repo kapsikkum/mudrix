@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   EyeSlashIcon,
   GearIcon,
@@ -25,11 +25,7 @@ import { useGlobalVoiceState } from '@/app/features/voice/useGlobalVoice';
 import { useCallSnapshot } from '@/app/features/calls/stage/useCallSnapshot';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useProfile } from '@/app/data';
-import {
-  useActiveStatus,
-  useExtendedProfile,
-  useExtendedProfileMutations,
-} from '@/app/hooks/useExtendedProfile';
+import { useActiveStatus, useExtendedProfile } from '@/app/hooks/useExtendedProfile';
 import { CustomStatusModal } from '@/app/features/profile/CustomStatusModal';
 import { DecoratedAvatar } from '@/app/features/profile/ProfileCosmetics';
 import { effectiveDotPresence } from '@/util/profileCosmetics';
@@ -57,7 +53,6 @@ export function UserPanel() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: ownFields } = useExtendedProfile(client, userId, { urgent: true });
-  const { saveFields } = useExtendedProfileMutations(client);
   const ownStatus = useActiveStatus(ownFields?.status);
 
   const { data: user } = useProfile(userId);
@@ -85,26 +80,6 @@ export function UserPanel() {
   const syncReady = useSyncReady();
   const hasPresence = showPresence && syncReady;
   const presence = hasPresence ? effectiveDotPresence(ownPresence, ownStatus?.mode) : undefined;
-
-  // Clear a status client-side once its "clear after" time passes (also checked on startup,
-  // when a stale value may still be stored in the profile).
-  const rawStatus = ownFields?.status ?? null;
-  const rawExpiry = rawStatus?.expiresAt ?? null;
-  useEffect(() => {
-    if (rawExpiry === null) return;
-    const clear = () => {
-      saveFields({ status: null }).catch(() => {});
-    };
-    const delay = rawExpiry - Date.now();
-    if (delay <= 0) {
-      clear();
-      return;
-    }
-    const id = window.setTimeout(clear, Math.min(delay, 2 ** 31 - 1));
-    return () => window.clearTimeout(id);
-    // saveFields is a fresh closure each render; only the expiry should re-arm the timer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawExpiry]);
 
   return (
     <div ref={panelRef} className={css.userPanel}>
