@@ -2602,6 +2602,24 @@ fn strip_reply_fallback(body: &str) -> &str {
     }
 }
 
+/// A message's text for a notification, without the quote that some clients put before a reply.
+/// Newer clients send none, so only the quote's own form (`> <@user:server> `, or `> * <` for an
+/// action) goes: any other quote was typed.
+pub(crate) fn without_reply_quote<'a>(content: &Value, body: &'a str) -> &'a str {
+    let is_reply = content
+        .pointer("/m.relates_to/m.in_reply_to/event_id")
+        .is_some();
+    if !is_reply || !(body.starts_with("> <@") || body.starts_with("> * <@")) {
+        return body;
+    }
+    let reply = strip_reply_fallback(body);
+    if reply.trim().is_empty() {
+        body
+    } else {
+        reply
+    }
+}
+
 /// `body` as a one-line preview: whitespace collapsed, control characters dropped, at most
 /// [`MAX_PREVIEW_CHARS`] characters (the last one is `…` when the text was cut).
 fn preview_text(body: &str, is_reply: bool) -> String {
@@ -3560,9 +3578,9 @@ mod tests {
         feed_candidates_for_room, feed_kind, feed_preview_of_event, invite_dm_partner, is_mention,
         is_thread_reply, merge_mention_events, pending_created_dm_usable, pick_room_avatar,
         preview_of_content, preview_of_event, preview_text, replacement_content,
-        strip_reply_fallback, thread_root_of, unread_counts_from, DmOpenState, FeedCandidate,
-        LastMessageKind, OwnedRoomId, ThreadScan, UnreadCounts, UnreadFeedKind, UnreadScan,
-        MAX_UNREAD_FEED_ITEMS,
+        strip_reply_fallback, thread_root_of, unread_counts_from, without_reply_quote, DmOpenState,
+        FeedCandidate, LastMessageKind, OwnedRoomId, ThreadScan, UnreadCounts, UnreadFeedKind,
+        UnreadScan, MAX_UNREAD_FEED_ITEMS,
     };
 
     /// Messages, notifications and mentions, in that order
@@ -3754,6 +3772,22 @@ mod tests {
         );
         // The same body once the fallback is stripped by hand
         assert_eq!(preview_text("my answer", true), "my answer");
+    }
+
+    #[test]
+    fn a_notification_leaves_out_the_quote_before_a_reply() {
+        let reply = json!({ "m.relates_to": { "m.in_reply_to": { "event_id": "$original" } } });
+        let quoted = "> <@alice:example.org> the original\n> message\n\nmy answer";
+        assert_eq!(without_reply_quote(&reply, quoted), "my answer");
+        let action = "> * <@alice:example.org> waves\n\nmy answer";
+        assert_eq!(without_reply_quote(&reply, action), "my answer");
+        // Not a reply, or a quote typed by hand: it is part of the message
+        assert_eq!(without_reply_quote(&json!({}), quoted), quoted);
+        let typed = "> a quote\n\nmy answer";
+        assert_eq!(without_reply_quote(&reply, typed), typed);
+        // Nothing but the quote: better than an empty notification
+        let only = "> <@alice:example.org> quoted only";
+        assert_eq!(without_reply_quote(&reply, only), only);
     }
 
     #[test]

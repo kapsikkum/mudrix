@@ -803,6 +803,7 @@ pub(crate) async fn notification_for(
                 let body = text("/body")
                     .or_else(|| text("/itemtypes/0/body"))
                     .unwrap_or_default();
+                let body = crate::rooms::without_reply_quote(content, body);
                 crate::persona::strip_body_fallback(body, fallback)
             }
             NotificationKind::Poll => poll_question(content).unwrap_or_default(),
