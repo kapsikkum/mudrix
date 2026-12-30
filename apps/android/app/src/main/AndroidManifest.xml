@@ -130,16 +130,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FOREGROUND_SERVICE_SUBTYPE"
                 android:value="Keeps the Matrix connection open to deliver message notifications" />
         </service>
-        <!-- Notification access, which lets the app read the playing song for "listening to" (off until the person asks) -->
-        <service
-            android:name=".matrix.MediaListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
         <receiver
             android:name=".push.KeepAliveBootReceiver"
             android:exported="false">

@@ -132,6 +132,11 @@ jobs:
         working-directory: apps/android
         run: ./gradlew --no-daemon --stacktrace :app:assembleFdroidDebug
 
+      # Play Protect refuses to install a downloaded APK that declares any of these, even when the app
+      # never asks for them (#532). Checked in the APK, so a library can't bring one in either.
+      - name: Permissions that Play Protect blocks
+        run: node tools/ci/play-protect-gate.mjs apps/android/app/build/outputs/apk/fdroid/debug/*.apk
+
       - name: Unit tests
         working-directory: apps/android
         run: ./gradlew --no-daemon --stacktrace :app:testFdroidDebugUnitTest
@@ -168,10 +173,12 @@ jobs:
         working-directory: apps/android
         run: ./gradlew --no-daemon --stacktrace :app:assembleFdroidRelease
 
-      - name: Verify the release signature
+      - name: Verify the release signature and permissions
         if: steps.release.outputs.enabled == 'true' && steps.signing.outputs.enabled == 'true'
         run: |
           node tools/ci/sign-android.mjs verify \
+            apps/android/app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
+          node tools/ci/play-protect-gate.mjs \
             apps/android/app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
 
       - name: Name the signed APK and checksum it

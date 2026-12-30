@@ -60,7 +60,6 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     soundboard("settings.soundboard.title", "speaker-high"),
     personas("settings.personas.title", "mask-happy"),
     media("settings.media.title", "film-strip"),
-    activity("settings.activity.title", "waveform"),
     integrations("settings.integrations.title", "plugs-connected"),
     notifications("settings.notifications.title", "bell"),
     voiceVideo("settings.voiceVideo.title", "microphone"),
@@ -116,7 +115,6 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
             SettingsPageId.soundboard -> SoundboardSettings(pop)
             SettingsPageId.personas -> PersonasSettings(pop)
             SettingsPageId.media -> MediaSettings(pop)
-            SettingsPageId.activity -> ActivitySettings(pop)
             SettingsPageId.integrations -> IntegrationsSettings(pop)
             SettingsPageId.notifications -> NotificationSettingsPage(pop, openVoice = { if (stack.lastOrNull() != SettingsPageId.voiceVideo) stack = stack + SettingsPageId.voiceVideo })
             SettingsPageId.voiceVideo -> VoiceVideoSettings(pop)
@@ -182,7 +180,7 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                     }
                 }
             }
-            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.cosmetics, SettingsPageId.soundboard, SettingsPageId.personas, SettingsPageId.media, SettingsPageId.activity, SettingsPageId.integrations), open)
+            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.cosmetics, SettingsPageId.soundboard, SettingsPageId.personas, SettingsPageId.media, SettingsPageId.integrations), open)
             PageRows(listOf(SettingsPageId.voiceVideo, SettingsPageId.appearance, SettingsPageId.accessibility, SettingsPageId.language), open)
             PageRows(listOf(SettingsPageId.sessions, SettingsPageId.encryption, SettingsPageId.developer, SettingsPageId.about), open)
             }

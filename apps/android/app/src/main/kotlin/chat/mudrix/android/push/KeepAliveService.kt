@@ -19,7 +19,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import chat.mudrix.android.MainActivity
 import chat.mudrix.android.MudrixApplication
-import chat.mudrix.android.matrix.ListeningSharing
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.SessionStore
@@ -75,7 +74,6 @@ class KeepAliveService : Service() {
         val roomList = session.roomList ?: return
         MessageNotifier.shared.start(roomList, app.prefs)
         session.resumeSync()
-        if (app.prefs.shareListening) ListeningSharing.start(session)
     }
 
     override fun onDestroy() {

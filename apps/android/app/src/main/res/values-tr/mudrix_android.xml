@@ -5,10 +5,6 @@
     <string name="mobile_imageFailed">Bu resim yüklenemedi. Tekrar denemek için dokun.</string>
     <string name="mobile_keepAlive_channel">Arka plan bağlantısı</string>
     <string name="mobile_keepAlive_text">Mesaj bildirimleri için bağlı</string>
-    <string name="mobile_listening_needsAccess">Mudrix\'in bildirim erişimi yok, bu yüzden hiçbir şey paylaşılmıyor. Android ayarlarında Mudrix için açın.</string>
-    <string name="mobile_listening_note">Bu telefonda çalan şarkıyı profilinde gösterir. Android ayarlarında bildirim erişimi gerekir.</string>
-    <string name="mobile_listening_openAccess">Bildirim erişimi ayarlarını aç</string>
-    <string name="mobile_listening_share">Dinlediğimi paylaş</string>
     <string name="mobile_lowPriority">Düşük öncelik</string>
     <string name="mobile_presence_invisible">Görünmez</string>
     <string name="mobile_profileChanged">%1$s profilini güncelledi</string>

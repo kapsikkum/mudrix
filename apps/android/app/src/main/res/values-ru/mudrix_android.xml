@@ -5,10 +5,6 @@
     <string name="mobile_imageFailed">Не удалось загрузить это изображение. Нажмите, чтобы повторить.</string>
     <string name="mobile_keepAlive_channel">Фоновое соединение</string>
     <string name="mobile_keepAlive_text">Подключено для уведомлений о сообщениях</string>
-    <string name="mobile_listening_needsAccess">У Mudrix нет доступа к уведомлениям, поэтому ничего не передаётся. Включите его для Mudrix в настройках Android.</string>
-    <string name="mobile_listening_note">Показывает в профиле трек, играющий на этом телефоне. Нужен доступ к уведомлениям в настройках Android.</string>
-    <string name="mobile_listening_openAccess">Открыть настройки доступа к уведомлениям</string>
-    <string name="mobile_listening_share">Показывать, что я слушаю</string>
     <string name="mobile_lowPriority">Низкий приоритет</string>
     <string name="mobile_presence_invisible">Невидимка</string>
     <string name="mobile_profileChanged">%1$s обновил(а) профиль</string>

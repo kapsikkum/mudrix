@@ -5,10 +5,6 @@
     <string name="mobile_imageFailed">Deze afbeelding kon niet worden geladen. Tik om opnieuw te proberen.</string>
     <string name="mobile_keepAlive_channel">Achtergrondverbinding</string>
     <string name="mobile_keepAlive_text">Verbonden voor berichtmeldingen</string>
-    <string name="mobile_listening_needsAccess">Mudrix heeft geen toegang tot meldingen, dus er wordt niets gedeeld. Zet dit aan voor Mudrix in de Android-instellingen.</string>
-    <string name="mobile_listening_note">Toont het nummer dat op deze telefoon speelt op je profiel. Vereist toegang tot meldingen in de Android-instellingen.</string>
-    <string name="mobile_listening_openAccess">Instellingen voor toegang tot meldingen openen</string>
-    <string name="mobile_listening_share">Delen waar ik naar luister</string>
     <string name="mobile_lowPriority">Lage prioriteit</string>
     <string name="mobile_presence_invisible">Onzichtbaar</string>
     <string name="mobile_profileChanged">%1$s heeft het profiel bijgewerkt</string>

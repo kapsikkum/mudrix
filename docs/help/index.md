@@ -156,8 +156,7 @@ address. What Mudrix itself sends is described in the [privacy policy](privacy.m
 ## Show what you're playing
 
 Mudrix can show the game you're playing and the music you're listening to on your profile. It is off until you turn it
-on in the desktop app's **Settings → Activity**. The Android app can share music, but not games. The iOS app and the web
-app only show what others share.
+on in the desktop app's **Settings → Activity**. The mobile apps and the web app only show what others share.
 
 - **Games** are recognised on Windows and Linux, including Windows games in Steam's Proton or Wine. If yours isn't,
   open it and choose **Add an application** on the same page. macOS isn't supported yet.
