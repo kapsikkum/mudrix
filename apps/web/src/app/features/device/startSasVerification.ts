@@ -1,8 +1,39 @@
-import type { VerificationFlow } from '@mudrix/core';
+import type { VerificationEmoji, VerificationFlow } from '@mudrix/core';
 import type { SetStateAction } from 'jotai';
 import type { EmojiVerificationState } from '@/app/store/atoms';
 
 type EmojiVerificationSetter = (update: SetStateAction<EmojiVerificationState>) => void;
+
+export type VerificationComparison =
+  | { kind: 'emojis'; emojis: VerificationEmoji[] }
+  | { kind: 'numbers'; numbers: [number, number, number] }
+  | null;
+
+function validDecimals(
+  decimals: readonly number[] | undefined
+): decimals is [number, number, number] {
+  return (
+    decimals !== undefined &&
+    decimals.length === 3 &&
+    decimals.every((n) => Number.isInteger(n) && n >= 1000 && n <= 9191)
+  );
+}
+
+export function verificationComparison(
+  emojis: VerificationEmoji[] | undefined,
+  decimals: readonly number[] | undefined
+): VerificationComparison {
+  if (emojis && emojis.length > 0) return { kind: 'emojis', emojis };
+  if (validDecimals(decimals)) return { kind: 'numbers', numbers: decimals };
+  return null;
+}
+
+export function canConfirmVerification(
+  emojis: VerificationEmoji[] | undefined,
+  decimals: readonly number[] | undefined
+): boolean {
+  return verificationComparison(emojis, decimals) !== null;
+}
 
 export function startSasVerification(
   request: VerificationFlow,
@@ -45,7 +76,9 @@ export function startSasVerification(
       case 'emojis':
         // Sent again when the other side confirms first, also while ours is on its way
         setEmojiModal((prev) =>
-          prev.phase === 'confirmed' ? prev : { ...prev, phase: 'comparing', emojis: status.emojis }
+          prev.phase === 'confirmed'
+            ? prev
+            : { ...prev, phase: 'comparing', emojis: status.emojis, decimals: status.decimals }
         );
         return;
       case 'done':

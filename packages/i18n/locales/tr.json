@@ -3202,6 +3202,7 @@
     "waitingFor": "{{user}} doğrulama isteğini kabul etmesi bekleniyor…",
     "waitingForOther": "Diğer cihazın doğrulama isteğini kabul etmesi bekleniyor…",
     "compareEmojisDevices": "Bu emojileri iki cihazda karşılaştırın. Tamamen eşleşirlerse cihazlar doğrulanmış olur.",
+    "compareNumbersDevices": "Bu sayıları iki cihazda karşılaştırın. Tamamen eşleşirlerse cihazlar doğrulanmış olur.",
     "theyMatch": "Eşleşiyor",
     "theyDontMatch": "Eşleşmiyor",
     "complete": "Doğrulama tamamlandı",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "İki cihazdan birinin şifreleme anahtarları sunucunuzdakilerle eşleşmiyor, bu yüzden güvenilir değil. O cihazda oturumu kapatın, yeniden oturum açın ve tekrar deneyin. Kurtarma anahtarınızı elinizin altında bulundurun.",
     "verifyUser": "Kullanıcıyı doğrula",
     "compareEmojisUser": "Bu emojileri {{user}} ile karşılaştır. Tam olarak eşleşiyorsa birbirinizi doğrulamış olursunuz.",
+    "compareNumbersUser": "Bu sayıları {{user}} ile karşılaştır. Tam olarak eşleşiyorsa birbirinizi doğrulamış olursunuz.",
+    "nothingToCompare": "Karşılaştırılacak emoji veya sayı yok. İptal edip yeniden deneyin.",
     "setupOverwritesTitle": "Mevcut şifreleme kurulumu değiştirilsin mi?",
     "setupOverwritesConfirm": "Hesabında zaten bir şifreleme kurulumu var. Burada yeni bir kurtarma anahtarı ve çapraz imzalama kimliği oluşturmak mevcut olanın yerini alır ve diğer cihazların şifreli mesajlarına erişimini kaybedebilir. Mümkünse bunun yerine geri yükle veya doğrula. Yeni kuruluma devam edilsin mi?",
     "session": {

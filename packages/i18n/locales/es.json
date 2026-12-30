@@ -3202,6 +3202,7 @@
     "waitingFor": "Esperando a que {{user}} acepte la solicitud de verificación…",
     "waitingForOther": "Esperando a que el otro dispositivo acepte la solicitud de verificación…",
     "compareEmojisDevices": "Compara estos emojis en ambos dispositivos. Si coinciden exactamente, los dispositivos quedan verificados.",
+    "compareNumbersDevices": "Compara estos números en ambos dispositivos. Si coinciden exactamente, los dispositivos quedan verificados.",
     "theyMatch": "Coinciden",
     "theyDontMatch": "No coinciden",
     "complete": "¡Verificación completada",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "Uno de los dos dispositivos tiene claves de cifrado que no coinciden con las de tu servidor, por lo que no es de confianza. Cierra sesión en ese dispositivo, vuelve a iniciarla e inténtalo de nuevo. Ten a mano tu clave de recuperación.",
     "verifyUser": "Verificar usuario",
     "compareEmojisUser": "Compara estos emojis con {{user}}. Si coinciden exactamente, os habéis verificado mutuamente.",
+    "compareNumbersUser": "Compara estos números con {{user}}. Si coinciden exactamente, os habéis verificado mutuamente.",
+    "nothingToCompare": "No hay emojis ni números que comparar. Cancela e inténtalo de nuevo.",
     "setupOverwritesTitle": "¿Sustituir la configuración de cifrado existente?",
     "setupOverwritesConfirm": "Tu cuenta ya tiene el cifrado configurado. Crear aquí una clave de recuperación y una identidad de firma cruzada nuevas sustituirá las existentes, y tus otros dispositivos podrían perder el acceso a tus mensajes cifrados. Si es posible, restaura o verifica en su lugar. ¿Continuar con una configuración nueva?",
     "session": {

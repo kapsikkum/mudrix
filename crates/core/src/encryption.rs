@@ -157,6 +157,10 @@ fn cancelled(info: &CancelInfo) -> VerificationStatus {
     }
 }
 
+fn can_confirm(state: &SasState) -> bool {
+    matches!(state, SasState::KeysExchanged { .. })
+}
+
 fn sas_status(_sas: &SasVerification, state: SasState) -> VerificationStatus {
     match state {
         // The other side proposed the comparison and it's ours to accept. This doesn't follow
@@ -319,9 +323,14 @@ impl VerificationFlow {
         Ok(self.sas()?.accept().await?)
     }
 
-    /// The emojis match.
+    /// The emojis or numbers match. The SDK ignores a confirmation before the keys were
+    /// exchanged, so refuse it here instead of reporting a success that did nothing.
     pub async fn confirm(&self) -> Result<()> {
-        Ok(self.sas()?.confirm().await?)
+        let sas = self.sas()?;
+        if !can_confirm(&sas.state()) {
+            return Err(Error::Sdk("there is nothing to confirm yet".into()));
+        }
+        Ok(sas.confirm().await?)
     }
 
     /// The emojis don't match: cancels, as someone may be intercepting.
@@ -664,6 +673,22 @@ impl MudrixClient {
 fn is_fallback_device_name(name: &str) -> bool {
     let name = name.trim();
     name.is_empty() || name.to_lowercase().ends_with("unknown device")
+}
+
+#[cfg(test)]
+mod verification_tests {
+    use matrix_sdk::encryption::verification::SasState;
+
+    use super::can_confirm;
+
+    #[test]
+    fn only_exchanged_keys_can_be_confirmed() {
+        assert!(can_confirm(&SasState::KeysExchanged {
+            emojis: None,
+            decimals: (1000, 2000, 3000),
+        }));
+        assert!(!can_confirm(&SasState::Confirmed));
+    }
 }
 
 #[cfg(test)]
