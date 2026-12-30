@@ -615,6 +615,7 @@ function RoomMediaLightbox({
         onShowAll={viewer?.openAllMedia}
         client={client}
         onClose={onClose}
+        onDownload={isCovered(current) ? undefined : () => void saveMedia(current.media)}
         onSaveAll={gallery.length > 1 ? () => void saveAll() : undefined}
         saveAllCount={gallery.length}
         saveAllBusy={savingAll}

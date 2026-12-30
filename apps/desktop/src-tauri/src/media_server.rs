@@ -211,6 +211,8 @@ async fn serve(app: crate::rt::AppHandle, mut socket: TcpStream) -> std::io::Res
         }
         match stream.read(position, CHUNK).await {
             // A failed read must not look like the end of the file: close without the terminator
+            // The size the head gave was wrong: the player has to notice, not end early
+            Ok((_, now)) if total.is_some() && now != total => return Ok(()),
             Ok((bytes, _)) if !bytes.is_empty() => chunk = bytes,
             Ok(_) => {
                 if total.is_some_and(|total| position < total) {

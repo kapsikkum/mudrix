@@ -356,6 +356,8 @@ export function useDecryptedMedia(
       const opened = openedStreamRef.current;
       if (opened?.key !== streamKey) return;
       openedStreamRef.current = null;
+      // Its URL is gone with it: playing again opens a new one
+      setStream((current) => (current?.key === streamKey ? null : current));
       void closeMediaStream(client as unknown as { ready: Promise<number> }, opened.source).catch(
         () => {}
       );

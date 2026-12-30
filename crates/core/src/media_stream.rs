@@ -56,6 +56,8 @@ struct Cipher {
 struct Progress {
     len: u64,
     total: Option<u64>,
+    /// Whether `total` is more than what the message says
+    confirmed: bool,
     done: bool,
     failed: Option<String>,
 }
@@ -173,6 +175,9 @@ impl MediaStream {
         let ready = progress
             .wait_for(|p| {
                 let reaches_end = p.total.is_some_and(|total| want >= total);
+                // The end of an encrypted file waits for its hash, and one whose size only the
+                // message gives for the size to turn out right
+                let verify = verify || !p.confirmed;
                 p.failed.is_some()
                     || p.done
                     || (!(verify && reaches_end)
@@ -297,9 +302,10 @@ impl MediaStream {
         };
         let announced = response.content_length();
         if let Some(stream) = this.upgrade() {
-            stream
-                .progress
-                .send_modify(|p| p.total = announced.or(stream.size_hint));
+            stream.progress.send_modify(|p| {
+                p.total = announced.or(stream.size_hint);
+                p.confirmed = announced.is_some();
+            });
         }
         let mut sha = Sha256::new();
         let mut len = 0u64;
@@ -339,6 +345,7 @@ impl MediaStream {
         }
         stream.progress.send_modify(|p| {
             p.total = Some(p.len);
+            p.confirmed = true;
             p.done = true;
         });
         *stream.download.lock().unwrap() = None;

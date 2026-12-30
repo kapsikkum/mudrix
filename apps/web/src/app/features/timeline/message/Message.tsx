@@ -1588,6 +1588,7 @@ export const Message = memo(function Message({
           avatarId={senderId}
           onShowInChat={mediaViewer?.showInChat(event)}
           onShowAll={mediaViewer?.openAllMedia}
+          onDownload={media ? () => void saveMedia(media) : undefined}
           onClose={handleLightboxClose}
         />
       )}
