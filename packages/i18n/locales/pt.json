@@ -3202,6 +3202,7 @@
     "waitingFor": "Aguardando {{user}} aceitar a solicitação de verificação…",
     "waitingForOther": "Aguardando o outro dispositivo aceitar a solicitação de verificação…",
     "compareEmojisDevices": "Compare estes emojis nos dois dispositivos. Se forem exatamente iguais, os dispositivos estão verificados.",
+    "compareNumbersDevices": "Compare estes números nos dois dispositivos. Se forem exatamente iguais, os dispositivos estão verificados.",
     "theyMatch": "São iguais",
     "theyDontMatch": "Não são iguais",
     "complete": "Verificação concluída",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "Um dos dois dispositivos tem chaves de criptografia que não correspondem às do seu servidor, por isso não é confiável. Saia da conta nesse dispositivo, entre novamente e tente outra vez. Tenha sua chave de recuperação em mãos.",
     "verifyUser": "Verificar utilizador",
     "compareEmojisUser": "Compara estes emojis com {{user}}. Se coincidirem exatamente, verificaram-se mutuamente.",
+    "compareNumbersUser": "Compara estes números com {{user}}. Se coincidirem exatamente, verificaram-se mutuamente.",
+    "nothingToCompare": "Não há emojis nem números para comparar. Cancele e tente novamente.",
     "setupOverwritesTitle": "Substituir a configuração de criptografia existente?",
     "setupOverwritesConfirm": "Sua conta já tem a criptografia configurada. Criar aqui uma nova chave de recuperação e uma nova identidade de assinatura cruzada substituirá as existentes, e seus outros dispositivos podem perder o acesso às suas mensagens criptografadas. Se possível, restaure ou verifique. Continuar com uma nova configuração?",
     "session": {

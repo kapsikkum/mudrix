@@ -3202,6 +3202,7 @@
     "waitingFor": "Waiting for {{user}} to accept the verification request…",
     "waitingForOther": "Waiting for the other device to accept the verification request…",
     "compareEmojisDevices": "Compare these emojis on both devices. If they match exactly, the devices are verified.",
+    "compareNumbersDevices": "Compare these numbers on both devices. If they match exactly, the devices are verified.",
     "theyMatch": "They match",
     "theyDontMatch": "They don't match",
     "complete": "Verification complete",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "One of the two devices has encryption keys that don't match the ones on your server, so it can't be trusted. Sign out of that device, sign in again and retry. Keep your recovery key at hand.",
     "verifyUser": "Verify user",
     "compareEmojisUser": "Compare these emojis with {{user}}. If they match exactly, you've verified each other.",
+    "compareNumbersUser": "Compare these numbers with {{user}}. If they match exactly, you've verified each other.",
+    "nothingToCompare": "There are no emojis or numbers to compare. Cancel and start again.",
     "setupOverwritesTitle": "Replace existing encryption setup?",
     "setupOverwritesConfirm": "Your account already has an encryption setup. Creating a new recovery key and cross-signing identity here will replace the existing one, which can lock your other devices out of your encrypted messages. Restore or verify instead where possible. Continue with a new setup?",
     "session": {

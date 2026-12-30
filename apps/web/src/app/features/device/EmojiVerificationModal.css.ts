@@ -30,6 +30,22 @@ export const emojiName = style({
   textTransform: 'capitalize',
 });
 
+export const numberRow = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '12px',
+  justifyContent: 'center',
+  padding: '8px 0',
+});
+
+export const number = style({
+  fontSize: fontSize.xxl,
+  lineHeight: '1',
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+  color: vars.color.textPrimary,
+});
+
 export const instructions = style({
   fontSize: fontSize.sm,
   color: vars.color.textMuted,

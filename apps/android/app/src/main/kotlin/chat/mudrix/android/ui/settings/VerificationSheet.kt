@@ -3,6 +3,8 @@ package chat.mudrix.android.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +49,26 @@ import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.CloseButton
 
+internal sealed interface VerificationComparison {
+    data class Emojis(val emojis: List<VerificationEmoji>) : VerificationComparison
+    data class Numbers(val numbers: List<Long>) : VerificationComparison
+    data object None : VerificationComparison
+}
+
+private val SAS_DECIMAL_RANGE = 1000L..9191L
+
+internal fun verificationComparison(
+    emojis: List<VerificationEmoji>,
+    decimals: List<Long>,
+): VerificationComparison = when {
+    emojis.isNotEmpty() -> VerificationComparison.Emojis(emojis)
+    decimals.size == 3 && decimals.all { it in SAS_DECIMAL_RANGE } -> VerificationComparison.Numbers(decimals)
+    else -> VerificationComparison.None
+}
+
+internal fun canConfirmVerification(emojis: List<VerificationEmoji>, decimals: List<Long>) =
+    verificationComparison(emojis, decimals) != VerificationComparison.None
+
 internal class VerificationModel(val start: Start) {
     sealed interface Start {
         data object OwnDevice : Start
@@ -58,7 +82,7 @@ internal class VerificationModel(val start: Start) {
         data object WaitingForOtherDevice : Step
         data object WaitingForEmojis : Step
         data class Incoming(val otherUser: String, val isSelf: Boolean) : Step
-        data class Compare(val emojis: List<VerificationEmoji>) : Step
+        data class Compare(val emojis: List<VerificationEmoji>, val decimals: List<Long>) : Step
         data object Done : Step
         data class Failed(val message: String) : Step
         data object Cancelled : Step
@@ -119,7 +143,7 @@ internal class VerificationModel(val start: Start) {
                 run { it.acceptSas() }
             }
             VerificationStatus.SasStarted, VerificationStatus.Confirmed -> step = Step.WaitingForEmojis
-            is VerificationStatus.Emojis -> step = Step.Compare(status.emojis)
+            is VerificationStatus.Emojis -> step = Step.Compare(status.emojis, status.decimals)
             VerificationStatus.Done -> step = Step.Done
             is VerificationStatus.Cancelled -> {
                 if (step == Step.Done) return
@@ -140,6 +164,10 @@ internal class VerificationModel(val start: Start) {
     }
 
     suspend fun confirm(matches: Boolean) {
+        if (matches) {
+            val compare = step as? Step.Compare ?: return
+            if (!canConfirmVerification(compare.emojis, compare.decimals)) return
+        }
         try {
             if (matches) flow?.confirm() else flow?.mismatch()
         } catch (error: Exception) {
@@ -155,6 +183,7 @@ internal class VerificationModel(val start: Start) {
     fun stopWatching() = subscription?.cancel()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) {
     val session = LocalSession.current
@@ -223,33 +252,71 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                     Text(tr("verification.waitingForOtherDevice"), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                 }
                 is VerificationModel.Step.Compare -> {
-                    val compare = if (userStart != null) L10n.format("verification.compareEmojisUser", userStart.userId) else tr("verification.compareEmojis")
-                    Text(compare, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
-                    step.emojis.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth()) {
-                            row.forEach { emoji ->
-                                Column(
-                                    Modifier.weight(1f).padding(vertical = WZ.Space.space2),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                                ) {
-                                    Text(emoji.symbol, style = TextStyle(fontSize = WZ.FontSize.display))
+                    when (val comparison = verificationComparison(step.emojis, step.decimals)) {
+                        is VerificationComparison.Emojis -> {
+                            val compare = if (userStart != null) L10n.format("verification.compareEmojisUser", userStart.userId) else tr("verification.compareEmojis")
+                            Text(compare, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                            comparison.emojis.chunked(4).forEach { row ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { emoji ->
+                                        Column(
+                                            Modifier.weight(1f).padding(vertical = WZ.Space.space2),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                                        ) {
+                                            Text(emoji.symbol, style = TextStyle(fontSize = WZ.FontSize.display))
+                                            Text(
+                                                emoji.description,
+                                                style = wizardFont(WZ.FontSize.xs),
+                                                color = theme.textMuted,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                    repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                                PrimaryButton(tr("verification.theyMatch"), { scope.launch { model.confirm(true) } })
+                                SecondaryButton(tr("verification.theyDontMatch"), { scope.launch { model.confirm(false) } })
+                            }
+                        }
+                        is VerificationComparison.Numbers -> {
+                            val compare = if (userStart != null) L10n.format("verification.compareNumbersUser", userStart.userId) else tr("verification.compareNumbersDevices")
+                            Text(compare, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                            FlowRow(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clearAndSetSemantics { contentDescription = comparison.numbers.joinToString(" ") },
+                                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                            ) {
+                                comparison.numbers.forEach { number ->
                                     Text(
-                                        emoji.description,
-                                        style = wizardFont(WZ.FontSize.xs),
-                                        color = theme.textMuted,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
+                                        number.toString(),
+                                        style = TextStyle(
+                                            fontSize = WZ.FontSize.display,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        color = theme.textPrimary,
                                     )
                                 }
                             }
-                            repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+                            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                                PrimaryButton(tr("verification.theyMatch"), { scope.launch { model.confirm(true) } })
+                                SecondaryButton(tr("verification.theyDontMatch"), { scope.launch { model.confirm(false) } })
+                            }
                         }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        PrimaryButton(tr("verification.theyMatch"), { scope.launch { model.confirm(true) } })
-                        SecondaryButton(tr("verification.theyDontMatch"), { scope.launch { model.confirm(false) } })
+                        VerificationComparison.None -> {
+                            Text(tr("verification.nothingToCompare"), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                            SecondaryButton(tr("common.cancel"), {
+                                scope.launch { model.cancel() }
+                                onDismiss()
+                            })
+                        }
                     }
                 }
                 VerificationModel.Step.Done -> {

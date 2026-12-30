@@ -1,6 +1,25 @@
 import MudrixCore
 import SwiftUI
 
+enum VerificationComparison {
+    case emojis([VerificationEmoji])
+    case numbers([Int])
+    case none
+}
+
+func verificationComparison(emojis: [VerificationEmoji], decimals: [Int]) -> VerificationComparison {
+    if !emojis.isEmpty { return .emojis(emojis) }
+    if decimals.count == 3, decimals.allSatisfy({ (1000...9191).contains($0) }) {
+        return .numbers(decimals)
+    }
+    return .none
+}
+
+func canConfirmVerification(emojis: [VerificationEmoji], decimals: [Int]) -> Bool {
+    if case .none = verificationComparison(emojis: emojis, decimals: decimals) { return false }
+    return true
+}
+
 @MainActor
 final class VerificationModel: ObservableObject, Identifiable {
     enum Start {
@@ -13,7 +32,7 @@ final class VerificationModel: ObservableObject, Identifiable {
     enum Step {
         case starting, waitingForOtherDevice, waitingForEmojis
         case incoming(otherUser: String, isSelf: Bool)
-        case compare([VerificationEmoji])
+        case compare(emojis: [VerificationEmoji], decimals: [Int])
         case done, failed, cancelled
     }
 
@@ -87,7 +106,7 @@ final class VerificationModel: ObservableObject, Identifiable {
             sasAccepted = true
             run { try await $0.acceptSas() }
         case .sasStarted, .confirmed: step = .waitingForEmojis
-        case .emojis(let sas): step = .compare(sas.emojis)
+        case .emojis(let sas): step = .compare(emojis: sas.emojis, decimals: sas.decimals)
         case .done: step = .done
         case .cancelled(let cancelled):
             if case .done = step { return }
@@ -113,6 +132,10 @@ final class VerificationModel: ObservableObject, Identifiable {
     }
 
     func confirm(_ matches: Bool) async {
+        if matches {
+            guard case .compare(let emojis, let decimals) = step,
+                  canConfirmVerification(emojis: emojis, decimals: decimals) else { return }
+        }
         do {
             if matches { try await flow?.confirm() } else { try await flow?.mismatch() }
         } catch {
@@ -178,33 +201,62 @@ struct VerificationSheet: View {
                         Text(String(localized: "verification.waitingForOtherDevice"))
                             .foregroundStyle(theme.textMuted)
                             .multilineTextAlignment(.center)
-                    case .compare(let emojis):
-                        Group {
-                            if case .user(let userId) = model.start {
-                                Text(L10n.format("verification.compareEmojisUser", userId))
-                            } else {
-                                Text(String(localized: "verification.compareEmojis"))
-                            }
-                        }
-                        .foregroundStyle(theme.textMuted)
-                        .multilineTextAlignment(.center)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 4), spacing: WZ.Space.space6) {
-                            ForEach(Array(emojis.enumerated()), id: \.offset) { _, emoji in
-                                VStack(spacing: WZ.Space.space2) {
-                                    Text(emoji.symbol).font(.system(size: WZ.SizeIcon.xxl))
-                                    Text(emoji.description)
-                                        .font(.wizard(WZ.FontSize.xs))
-                                        .foregroundStyle(theme.textMuted)
-                                        .multilineTextAlignment(.center)
-                                        .lineLimit(2)
+                    case .compare(let emojis, let decimals):
+                        switch verificationComparison(emojis: emojis, decimals: decimals) {
+                        case .emojis(let emojis):
+                            Group {
+                                if case .user(let userId) = model.start {
+                                    Text(L10n.format("verification.compareEmojisUser", userId))
+                                } else {
+                                    Text(String(localized: "verification.compareEmojis"))
                                 }
                             }
-                        }
-                        VStack(spacing: WZ.Space.space4) {
-                            Button(String(localized: "verification.theyMatch")) { Task { await model.confirm(true) } }
-                                .buttonStyle(PrimaryButtonStyle())
-                            Button(String(localized: "verification.theyDontMatch")) { Task { await model.confirm(false) } }
-                                .buttonStyle(SecondaryButtonStyle())
+                            .foregroundStyle(theme.textMuted)
+                            .multilineTextAlignment(.center)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 4), spacing: WZ.Space.space6) {
+                                ForEach(Array(emojis.enumerated()), id: \.offset) { _, emoji in
+                                    VStack(spacing: WZ.Space.space2) {
+                                        Text(emoji.symbol).font(.system(size: WZ.SizeIcon.xxl))
+                                        Text(emoji.description)
+                                            .font(.wizard(WZ.FontSize.xs))
+                                            .foregroundStyle(theme.textMuted)
+                                            .multilineTextAlignment(.center)
+                                            .lineLimit(2)
+                                    }
+                                }
+                            }
+                            VStack(spacing: WZ.Space.space4) {
+                                Button(String(localized: "verification.theyMatch")) { Task { await model.confirm(true) } }
+                                    .buttonStyle(PrimaryButtonStyle())
+                                Button(String(localized: "verification.theyDontMatch")) { Task { await model.confirm(false) } }
+                                    .buttonStyle(SecondaryButtonStyle())
+                            }
+                        case .numbers(let numbers):
+                            Group {
+                                if case .user(let userId) = model.start {
+                                    Text(L10n.format("verification.compareNumbersUser", userId))
+                                } else {
+                                    Text(String(localized: "verification.compareNumbersDevices"))
+                                }
+                            }
+                            .foregroundStyle(theme.textMuted)
+                            .multilineTextAlignment(.center)
+                            numberRow(numbers)
+                            VStack(spacing: WZ.Space.space4) {
+                                Button(String(localized: "verification.theyMatch")) { Task { await model.confirm(true) } }
+                                    .buttonStyle(PrimaryButtonStyle())
+                                Button(String(localized: "verification.theyDontMatch")) { Task { await model.confirm(false) } }
+                                    .buttonStyle(SecondaryButtonStyle())
+                            }
+                        case .none:
+                            Text(String(localized: "verification.nothingToCompare"))
+                                .foregroundStyle(theme.textMuted)
+                                .multilineTextAlignment(.center)
+                            Button(String(localized: "common.cancel")) {
+                                Task { await model.cancel() }
+                                dismiss()
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
                         }
                     case .done:
                         Image("ph-shield-check-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.success)
@@ -256,6 +308,31 @@ struct VerificationSheet: View {
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(isWaitingOnYou)
         .task { await model.begin(client: session.client) }
+    }
+
+    private func numberRow(_ numbers: [Int]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: WZ.Space.space5) {
+                ForEach(Array(numbers.enumerated()), id: \.offset) { _, number in
+                    numberText(number)
+                }
+            }
+            VStack(spacing: WZ.Space.space2) {
+                ForEach(Array(numbers.enumerated()), id: \.offset) { _, number in
+                    numberText(number)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(numbers.map(String.init).joined(separator: " "))
+    }
+
+    private func numberText(_ number: Int) -> some View {
+        Text(String(number))
+            .font(.wizard(WZ.FontSize.display, .semibold).monospacedDigit())
+            .foregroundStyle(theme.textPrimary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     /// Swiping away mid-comparison would leave the other device waiting, so Cancel is the way out

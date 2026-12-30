@@ -3324,6 +3324,7 @@
     "waitingFor": "Oczekiwanie, aż {{user}} zaakceptuje prośbę o weryfikację…",
     "waitingForOther": "Oczekiwanie, aż drugie urządzenie zaakceptuje prośbę o weryfikację…",
     "compareEmojisDevices": "Porównaj te emoji na obu urządzeniach. Jeśli są dokładnie takie same, urządzenia zostaną zweryfikowane.",
+    "compareNumbersDevices": "Porównaj te liczby na obu urządzeniach. Jeśli są dokładnie takie same, urządzenia zostaną zweryfikowane.",
     "theyMatch": "Pasują",
     "theyDontMatch": "Nie pasują",
     "complete": "Weryfikacja zakończona",
@@ -3336,6 +3337,8 @@
     "cancelledKeys": "Jedno z urządzeń ma klucze szyfrowania, które nie zgadzają się z kluczami na serwerze, więc nie można mu zaufać. Wyloguj się na tym urządzeniu, zaloguj ponownie i spróbuj jeszcze raz. Miej pod ręką klucz odzyskiwania.",
     "verifyUser": "Zweryfikuj użytkownika",
     "compareEmojisUser": "Porównaj te emoji z {{user}}. Jeśli dokładnie się zgadzają, zweryfikowaliście się nawzajem.",
+    "compareNumbersUser": "Porównaj te liczby z {{user}}. Jeśli dokładnie się zgadzają, zweryfikowaliście się nawzajem.",
+    "nothingToCompare": "Brak emoji ani liczb do porównania. Anuluj i spróbuj ponownie.",
     "setupOverwritesTitle": "Zastąpić istniejącą konfigurację szyfrowania?",
     "setupOverwritesConfirm": "Twoje konto ma już skonfigurowane szyfrowanie. Utworzenie tutaj nowego klucza odzyskiwania i tożsamości podpisywania krzyżowego zastąpi obecne, a pozostałe urządzenia mogą stracić dostęp do zaszyfrowanych wiadomości. Jeśli to możliwe, przywróć dane lub zweryfikuj sesję. Kontynuować z nową konfiguracją?",
     "session": {

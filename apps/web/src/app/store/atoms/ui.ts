@@ -332,6 +332,7 @@ export interface EmojiVerificationState {
   open: boolean;
   request?: VerificationFlow;
   emojis?: VerificationEmoji[];
+  decimals?: [number, number, number];
   otherUserId?: string;
   /** `confirmed`: the emojis match here, and the other side hasn't said so yet */
   phase: 'waiting' | 'comparing' | 'confirmed' | 'done' | 'cancelled';

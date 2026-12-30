@@ -3202,6 +3202,7 @@
     "waitingFor": "Wachten tot {{user}} het verificatieverzoek accepteert…",
     "waitingForOther": "Wachten tot het andere apparaat het verificatieverzoek accepteert…",
     "compareEmojisDevices": "Vergelijk deze emoji's op beide apparaten. Als ze exact overeenkomen, zijn de apparaten geverifieerd.",
+    "compareNumbersDevices": "Vergelijk deze nummers op beide apparaten. Als ze exact overeenkomen, zijn de apparaten geverifieerd.",
     "theyMatch": "Ze komen overeen",
     "theyDontMatch": "Ze komen niet overeen",
     "complete": "Verificatie voltooid",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "Een van de twee apparaten heeft versleutelingssleutels die niet overeenkomen met die op je server en is daarom niet te vertrouwen. Meld je op dat apparaat af, meld je opnieuw aan en probeer het nog eens. Houd je herstelsleutel bij de hand.",
     "verifyUser": "Gebruiker verifiëren",
     "compareEmojisUser": "Vergelijk deze emoji's met {{user}}. Als ze precies overeenkomen, hebben jullie elkaar geverifieerd.",
+    "compareNumbersUser": "Vergelijk deze nummers met {{user}}. Als ze precies overeenkomen, hebben jullie elkaar geverifieerd.",
+    "nothingToCompare": "Er zijn geen emoji's of nummers om te vergelijken. Annuleer en probeer het opnieuw.",
     "setupOverwritesTitle": "Bestaande versleuteling vervangen?",
     "setupOverwritesConfirm": "Je account heeft al versleuteling ingesteld. Als je hier een nieuwe herstelsleutel en cross-signing-identiteit aanmaakt, wordt de bestaande vervangen en kunnen je andere apparaten de toegang tot je versleutelde berichten verliezen. Herstel of verifieer liever als dat kan. Doorgaan met een nieuwe instelling?",
     "session": {

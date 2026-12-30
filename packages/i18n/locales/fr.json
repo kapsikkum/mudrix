@@ -3202,6 +3202,7 @@
     "waitingFor": "En attente de l'acceptation de la demande de vérification par {{user}}…",
     "waitingForOther": "En attente de l'acceptation de la demande de vérification par l'autre appareil…",
     "compareEmojisDevices": "Comparez ces émojis sur les deux appareils. S'ils correspondent exactement, les appareils sont vérifiés.",
+    "compareNumbersDevices": "Comparez ces nombres sur les deux appareils. S'ils correspondent exactement, les appareils sont vérifiés.",
     "theyMatch": "Ils correspondent",
     "theyDontMatch": "Ils ne correspondent pas",
     "complete": "Vérification terminée ",
@@ -3214,6 +3215,8 @@
     "cancelledKeys": "L'un des deux appareils a des clés de chiffrement qui ne correspondent pas à celles de votre serveur et n'est donc pas fiable. Déconnectez-vous de cet appareil, reconnectez-vous et réessayez. Gardez votre clé de récupération à portée de main.",
     "verifyUser": "Vérifier l'utilisateur",
     "compareEmojisUser": "Compare ces émojis avec {{user}}. S'ils correspondent exactement, vous vous êtes vérifiés mutuellement.",
+    "compareNumbersUser": "Compare ces nombres avec {{user}}. S'ils correspondent exactement, vous vous êtes vérifiés mutuellement.",
+    "nothingToCompare": "Il n'y a ni émojis ni nombres à comparer. Annulez et recommencez.",
     "setupOverwritesTitle": "Remplacer la configuration de chiffrement existante ?",
     "setupOverwritesConfirm": "Le chiffrement est déjà configuré pour votre compte. Créer ici une nouvelle clé de récupération et une nouvelle identité de signature croisée remplacera l'existant, et vos autres appareils pourraient perdre l'accès à vos messages chiffrés. Si possible, restaurez ou vérifiez plutôt. Continuer avec une nouvelle configuration ?",
     "session": {

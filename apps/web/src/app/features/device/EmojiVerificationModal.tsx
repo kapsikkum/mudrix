@@ -14,6 +14,11 @@ import { Button } from '@/app/components/Button';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { vars } from '@/theme/vars.css';
 import { evaluateSessionVerification, waitForDeviceVerified } from './sessionVerification';
+import {
+  canConfirmVerification,
+  stopSasVerification,
+  verificationComparison,
+} from './startSasVerification';
 import * as css from './EmojiVerificationModal.css';
 
 function cancelNote(code: string | undefined) {
@@ -46,18 +51,23 @@ export function EmojiVerificationModal() {
   }, [state.phase, state.request, setVerification]);
 
   const close = () => {
+    stopSasVerification();
     setAtom({ open: false, phase: 'waiting' });
   };
 
   const handleConfirm = async () => {
     const request = state.request;
-    if (!request) return;
+    if (!request || !canConfirmVerification(state.emojis, state.decimals)) return;
     // Not verified until the other side confirms as well: the flow reports `done` then
-    setAtom((prev) => ({ ...prev, phase: 'confirmed' }));
+    setAtom((prev) => (prev.request === request ? { ...prev, phase: 'confirmed' } : prev));
     try {
       await request.confirm();
     } catch {
-      setAtom((prev) => (prev.phase === 'confirmed' ? { ...prev, phase: 'cancelled' } : prev));
+      setAtom((prev) =>
+        prev.request === request && prev.phase === 'confirmed'
+          ? { ...prev, phase: 'cancelled' }
+          : prev
+      );
     }
   };
 
@@ -65,7 +75,7 @@ export function EmojiVerificationModal() {
     const request = state.request;
     if (!request) return;
     void request.mismatch().catch(() => {});
-    setAtom((prev) => ({ ...prev, phase: 'cancelled' }));
+    setAtom((prev) => (prev.request === request ? { ...prev, phase: 'cancelled' } : prev));
   };
 
   const handleCancel = () => {
@@ -96,7 +106,28 @@ export function EmojiVerificationModal() {
     }
 
     if (state.phase === 'comparing') {
-      const emojis = state.emojis ?? [];
+      const comparison = verificationComparison(state.emojis, state.decimals);
+      if (!comparison) {
+        return <p className={css.instructions}>{t('verification.nothingToCompare')}</p>;
+      }
+      if (comparison.kind === 'numbers') {
+        return (
+          <>
+            <p className={css.instructions}>
+              {isUserVerification
+                ? t('verification.compareNumbersUser', { user: state.otherUserId })
+                : t('verification.compareNumbersDevices')}
+            </p>
+            <div className={css.numberRow} role="list">
+              {comparison.numbers.map((number, index) => (
+                <span key={index} className={css.number} role="listitem">
+                  {number}
+                </span>
+              ))}
+            </div>
+          </>
+        );
+      }
       return (
         <>
           <p className={css.instructions}>
@@ -105,7 +136,7 @@ export function EmojiVerificationModal() {
               : t('verification.compareEmojisDevices')}
           </p>
           <div className={css.emojiGrid}>
-            {emojis.map(({ symbol: emoji, description: name }) => (
+            {comparison.emojis.map(({ symbol: emoji, description: name }) => (
               <div key={emoji} className={css.emojiItem}>
                 <span className={css.emojiChar}>{emoji}</span>
                 <span className={css.emojiName}>{name}</span>
@@ -152,6 +183,13 @@ export function EmojiVerificationModal() {
       );
     }
     if (state.phase === 'comparing') {
+      if (!canConfirmVerification(state.emojis, state.decimals)) {
+        return (
+          <Button variant="secondary" size="md" onClick={handleCancel}>
+            {t('common.cancel')}
+          </Button>
+        );
+      }
       return (
         <>
           <Button variant="secondary" size="md" onClick={handleMismatch}>
