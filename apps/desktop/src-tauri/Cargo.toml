@@ -68,6 +68,8 @@ tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", 
 zbus = "5"
 x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
 rustix = { version = "1", features = ["mm", "param"] }
+# The name of the window's Chromium profile (src/cef_quiet.rs)
+sha2 = "0.10"
 # Asks the kernel whether Chromium's sandbox can start (src/sandbox.rs)
 libc = "0.2"
 # "Check for updates" in a Flatpak reads the repository's ref (src/flatpak_update.rs)

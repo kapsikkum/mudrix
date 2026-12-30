@@ -679,8 +679,13 @@ fn cef_profile_path(app_data: &Path, legacy_cache: Option<&Path>, debug: bool) -
     resolve_cef_path(&app_data.join("cef"), legacy_cache)
 }
 
+/// The app data directory as Tauri resolves it, for code that runs before the app exists
+pub(crate) fn app_data_path() -> Option<PathBuf> {
+    Some(xdg_dir("XDG_DATA_HOME", ".local/share")?.join("chat.mudrix.desktop"))
+}
+
 pub(crate) fn cef_cache_path() -> Option<PathBuf> {
-    let app_data = xdg_dir("XDG_DATA_HOME", ".local/share")?.join("chat.mudrix.desktop");
+    let app_data = app_data_path()?;
     let legacy =
         xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("chat.mudrix.desktop").join("cef"));
     Some(cef_profile_path(

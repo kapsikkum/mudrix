@@ -7,6 +7,8 @@ mod badge;
 mod browser_call;
 #[cfg(target_os = "linux")]
 mod cef_migration;
+#[cfg(target_os = "linux")]
+mod cef_quiet;
 mod clipboard;
 mod dev;
 mod downloads;
@@ -249,10 +251,10 @@ fn chromium_args() -> Vec<(String, Option<String>)> {
     // themes (#101010 is shown as #171717). Without it surfaces stay untagged
     // sRGB, as on XWayland and in WebKitGTK. The runtime merges this into CEF's
     // own disabled features.
-    let mut args = vec![(
-        "--disable-features".to_owned(),
-        Some("WaylandWpColorManagerV1".to_owned()),
-    )];
+    let mut features = vec!["WaylandWpColorManagerV1"];
+    features.extend(cef_quiet::FEATURES);
+    let mut args = vec![("--disable-features".to_owned(), Some(features.join(",")))];
+    args.extend(cef_quiet::args());
     // Inside the Flatpak sandbox Chromium reaches webcams only through the
     // PipeWire camera portal (upstream `ec3651f0e`); without the feature the
     // page sees no camera at all. The portal still asks the person per use,
@@ -513,6 +515,8 @@ pub fn run() {
         sandbox::explain(blocked);
         std::process::exit(1);
     }
+    #[cfg(target_os = "linux")]
+    cef_quiet::prepare_profiles();
     #[cfg(all(debug_assertions, windows))]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         if let Ok(local_data) = std::env::var("LOCALAPPDATA") {
