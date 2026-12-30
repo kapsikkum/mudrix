@@ -77,7 +77,8 @@ final class ShareViewController: UIViewController {
     private func send(to rooms: [ShareInbox.RoomEntry], message: String) {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try ShareInbox.enqueue(roomIds: rooms.map(\.id), text: text.isEmpty ? nil : text, files: model.items.map(\.file))
+            try ShareInbox.enqueue(roomIds: rooms.map(\.id), text: text.isEmpty ? nil : text,
+                                   files: model.items.map(\.file), account: model.account)
         } catch {
             extensionContext?.cancelRequest(withError: error)
             return
@@ -111,8 +112,16 @@ struct SharedItem: Identifiable {
 
 @MainActor
 final class ShareModel: ObservableObject {
-    @Published var rooms = ShareInbox.loadRooms()
+    @Published var rooms: [ShareInbox.RoomEntry]
+    let account: String?
     var suggestedRoom: String?
+
+    init() {
+        let stored = ShareInbox.loadRoomsWithAccount()
+        rooms = stored.rooms
+        account = stored.account
+    }
+
     @Published var items: [SharedItem] = []
     @Published var message = ""
     @Published var loading = true

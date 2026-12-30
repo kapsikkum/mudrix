@@ -523,7 +523,7 @@ final class MatrixSession: ObservableObject {
         DraftStore.shared.clear(account: userId)
         MediaLoader.purge(account: userId)
         ShareSender.cancelPublishing(account: userId)
-        ShareInbox.clear()
+        ShareInbox.clear(account: userId)
         INInteraction.deleteAll(completion: nil)
         Reminders.cancelAll(for: userId)
         MessageNotifier.removePending(userId: userId)

@@ -29,11 +29,14 @@ enum ShareSender {
         guard !busy else { return }
         busy = true
         defer { busy = false }
+        guard let account = roomList.client.userId else { return }
         // Shared photos and videos follow the Media settings like the ones picked in the composer
         let prep = UploadPrep(prefs: prefs, maxUploadBytes: uploadLimit)
         // Shares from an account that never came back are dropped rather than sent by this one
         ShareInbox.expireStale()
-        let pending = ShareInbox.pending()
+        let pending = ShareInbox.pending().filter {
+            ShareInbox.belongsToAccount(owner: $0.account, account: account)
+        }
         if !pending.isEmpty { await BackgroundSync.openStores() }
         for item in pending {
             // What is still owed, trimmed and persisted as each piece lands: a retry (or a kill
@@ -136,7 +139,7 @@ enum ShareSender {
                 }
                 return ShareInbox.RoomEntry(id: room.id, name: room.displayName, isDirect: room.isDirect, avatar: avatar,
                                             avatarId: room.avatarId)
-            })
+            }, account: account)
         }
         avatarTask?.cancel()
         publishedAccount = account
