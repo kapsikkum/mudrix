@@ -174,7 +174,7 @@ const hasLine = (status: ProfileStatus | null | undefined): status is ProfileSta
 function statusOfProfile(raw: Record<string, unknown>): ProfileStatus | null {
   const stored = parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS));
   const own = isStatusExpired(stored) ? null : stored;
-  if (hasLine(own)) return own;
+  if (own?.emoji || own?.text) return own;
   const upstream = parseStatusValue(raw[UPSTREAM_STATUS_KEY]);
   const found =
     parseSharedStatus(raw[SHARED_STATUS_KEY]) ??
