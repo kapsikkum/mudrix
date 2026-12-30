@@ -3,8 +3,12 @@ import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
 import { flipX } from '@/theme/direction';
 import { chatSize } from '../chatDisplay';
+import { msgContentClassicGroupedOwn, msgContentClassicOwn } from '../Timeline.css';
 
 const MEDIA_WIDTH = '320px';
+
+// The own bubble has the accent colour itself, so there the bar and its text take the bubble's
+const inOwnBubble = `${msgContentClassicOwn} &, ${msgContentClassicGroupedOwn} &`;
 
 export const sender = style({ color: vars.color.accent });
 
@@ -56,6 +60,8 @@ export const status = style({
   maxWidth: '100%',
 });
 
+export const cancel = style({ selectors: { [inOwnBubble]: { color: 'inherit' } } });
+
 export const track = style({
   flex: 1,
   minWidth: 0,
@@ -63,6 +69,9 @@ export const track = style({
   borderRadius: '999px',
   backgroundColor: vars.color.bgActive,
   overflow: 'hidden',
+  selectors: {
+    [inOwnBubble]: { backgroundColor: 'color-mix(in srgb, currentColor 25%, transparent)' },
+  },
 });
 
 export const fill = style({
@@ -70,6 +79,7 @@ export const fill = style({
   borderRadius: '999px',
   backgroundColor: vars.color.accent,
   transition: `width ${med} ease`,
+  selectors: { [inOwnBubble]: { backgroundColor: 'currentColor' } },
 });
 
 const slide = keyframes({
@@ -87,4 +97,5 @@ export const label = style({
   fontSize: chatSize(0.78),
   color: vars.color.textMuted,
   fontVariantNumeric: 'tabular-nums',
+  selectors: { [inOwnBubble]: { color: 'inherit' } },
 });

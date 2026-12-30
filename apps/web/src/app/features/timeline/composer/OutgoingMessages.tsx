@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { FileAudioIcon, FileTextIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
+import { isDesktop } from '@/bridge/desktop';
 import { prettifyLinksAtom } from '@/app/store/atoms';
 import { Avatar } from '@/app/components/Avatar';
 import { IconButton } from '@/app/components/Button';
@@ -111,6 +112,7 @@ function OutgoingStatus({ message }: { message: OutgoingMessage }) {
       {phase !== 'sending' && (
         <IconButton
           size="xs"
+          className={css.cancel}
           onClick={() => cancelOutgoing(id)}
           aria-label={t('composer.cancelUpload')}
         >
@@ -164,6 +166,8 @@ const OutgoingRow = memo(function OutgoingRow({ message, isGrouped, client, room
   const media = files.filter((f) => /^(image|video)\//.test(f.file.type) && f.previewUrl);
   const others = files.filter((f) => !media.includes(f));
   const isBubble = layout === 'classic';
+  // Its red doesn't show on the bubble's own colour
+  const failedBelow = isBubble && message.phase === 'failed';
   const body = html && (
     <div className={css.text} dir="auto" dangerouslySetInnerHTML={{ __html: html }} />
   );
@@ -189,7 +193,7 @@ const OutgoingRow = memo(function OutgoingRow({ message, isGrouped, client, room
         <FilePreview key={item.id} item={item} single />
       ))}
       {isCaption && body}
-      <OutgoingStatus message={message} />
+      {!failedBelow && <OutgoingStatus message={message} />}
     </div>
   );
 
@@ -225,6 +229,7 @@ const OutgoingRow = memo(function OutgoingRow({ message, isGrouped, client, room
             </div>
           )}
           {isBubble ? <div className={timelineCss.msgBubbleRowOwn}>{content}</div> : content}
+          {failedBelow && <OutgoingStatus message={message} />}
         </div>
       </div>
     </div>
@@ -256,11 +261,14 @@ export function OutgoingMessages({
   ));
 }
 
-/** Asks before the page is closed or reloaded while something is still uploading. */
+/**
+ * Asks before a browser tab is closed or reloaded while something is still uploading. The desktop
+ * app stays in the tray when its window closes, and a question must not hold up quitting it.
+ */
 export function useOutboxGuard(): void {
   const busy = useOutboxBusy();
   useEffect(() => {
-    if (!busy) return undefined;
+    if (!busy || isDesktop) return undefined;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { planParts, type PartFile } from '../src/app/features/timeline/composer/outgoingParts.ts';
 import {
   cancelOutgoing,
+  clearOutbox,
   getOutbox,
   retryOutgoing,
   sendWithFiles,
@@ -192,4 +193,16 @@ test('a big file does not hold up what is sent after it', async () => {
   assert.deepEqual(room.sent, ['r5-small.bin']);
   assert.equal(getOutbox('r5').length, 1);
   cancelOutgoing(getOutbox('r5')[0].id);
+});
+
+test('switching accounts drops what was still uploading', async () => {
+  const room = fakeRoom();
+  const message = send(room, 'r6', ['a'], 'hello');
+  await settle();
+  clearOutbox();
+  assert.equal(getOutbox('r6').length, 0);
+  room.uploads[0].finish();
+  await settle();
+  assert.deepEqual(room.sent, []);
+  assert.equal(message.restored(), 0);
 });

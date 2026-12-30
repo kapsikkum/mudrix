@@ -250,9 +250,9 @@ async function run(job: Job): Promise<void> {
         })
       )
     );
-    signal.throwIfAborted();
     update(job, { phase: 'sending', progress: 1 });
     while (job.parts.length > 0) {
+      signal.throwIfAborted();
       const part = job.parts[0];
       await sendPart(job, part, uploads);
       // Out for good: another try after a later failure must not send it twice
@@ -305,17 +305,26 @@ export function retryOutgoing(id: string): void {
   void run(job);
 }
 
-/** Drops the message; what is already out stays out. Its text goes back to the composer. */
-export function cancelOutgoing(id: string): void {
-  const job = jobs.get(id);
-  // Being sent: there is nothing left to stop
-  if (!job || job.message.phase === 'sending') return;
+function drop(job: Job): void {
   job.controller.abort(new DOMException('Upload cancelled', 'AbortError'));
-  jobs.delete(id);
+  jobs.delete(job.message.id);
   for (const file of job.message.files) {
     cancelAttachmentUpload(file.id);
     release(file);
   }
   publish(job.message.key);
+}
+
+/** Drops the message; what is already out stays out. Its text goes back to the composer. */
+export function cancelOutgoing(id: string): void {
+  const job = jobs.get(id);
+  // Being sent: there is nothing left to stop
+  if (!job || job.message.phase === 'sending') return;
+  drop(job);
   if (job.message.text) job.context.restoreText();
+}
+
+/** The account was switched or signed out: its uploads can't finish and aren't the next one's. */
+export function clearOutbox(): void {
+  [...jobs.values()].forEach(drop);
 }
