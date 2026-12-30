@@ -112,7 +112,17 @@ impl From<matrix_sdk::HttpError> for Error {
 
 impl From<matrix_sdk_ui::timeline::Error> for Error {
     fn from(error: matrix_sdk_ui::timeline::Error) -> Self {
-        Error::Sdk(error.to_string())
+        use matrix_sdk::send_queue::RoomSendQueueError;
+        match error {
+            matrix_sdk_ui::timeline::Error::Sdk(error) => Error::from(error),
+            matrix_sdk_ui::timeline::Error::SendQueueError(RoomSendQueueError::RoomNotJoined) => {
+                Error::Matrix {
+                    errcode: "M_FORBIDDEN".to_owned(),
+                    message: "the room isn't in the joined state".to_owned(),
+                }
+            }
+            other => Error::Sdk(other.to_string()),
+        }
     }
 }
 

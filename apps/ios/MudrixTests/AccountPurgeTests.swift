@@ -1,4 +1,5 @@
 import XCTest
+import MudrixCore
 @testable import Mudrix
 
 final class AccountPurgeTests: XCTestCase {
@@ -74,6 +75,23 @@ final class AccountPurgeTests: XCTestCase {
         XCTAssertNil(legacyItem.account)
         XCTAssertFalse(ShareInbox.belongsToAccount(owner: legacyItem.account, account: "@alice:example.org"))
         XCTAssertTrue(ShareInbox.clearsOnSignOut(owner: legacyItem.account, account: "@alice:example.org"))
+    }
+
+    func testSharePermanentFailuresAreNotRetried() {
+        XCTAssertTrue(ShareSender.isPermanentFailure(WizardError(code: "matrix", message: "x", errcode: "M_TOO_LARGE")))
+        XCTAssertTrue(ShareSender.isPermanentFailure(WizardError(code: "matrix", message: "x", errcode: "M_FORBIDDEN")))
+        XCTAssertTrue(ShareSender.isPermanentFailure(WizardError(code: "matrix", message: "x", errcode: "M_NOT_FOUND")))
+        XCTAssertTrue(ShareSender.isPermanentFailure(WizardError(code: "unknownRoom", message: "x")))
+        XCTAssertTrue(ShareSender.isPermanentFailure(CocoaError(.fileNoSuchFile)))
+        XCTAssertTrue(ShareSender.isPermanentFailure(CocoaError(.fileReadCorruptFile)))
+        XCTAssertTrue(ShareSender.isPermanentFailure(ImagePrep.PrepareError()))
+        XCTAssertFalse(ShareSender.isPermanentFailure(WizardError(code: "matrix", message: "x", errcode: "M_LIMIT_EXCEEDED")))
+        XCTAssertFalse(ShareSender.isPermanentFailure(WizardError(code: "matrix", message: "x", errcode: "M_UNKNOWN")))
+        XCTAssertFalse(ShareSender.isPermanentFailure(WizardError(code: "sdk", message: "x")))
+        XCTAssertFalse(ShareSender.isPermanentFailure(WizardError(code: "homeserver", message: "x")))
+        XCTAssertFalse(ShareSender.isPermanentFailure(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(ShareSender.isPermanentFailure(CancellationError()))
+        XCTAssertFalse(ShareSender.isPermanentFailure(nil))
     }
 
     func testVoiceTempFilesAreRecognised() {
