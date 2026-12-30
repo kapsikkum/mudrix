@@ -120,7 +120,7 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var threadRoomIds: Set<String> = []
     /// Told the rooms just marked read here (`MessageNotifier` clears their notifications and the badge)
     var onMarkedRead: (@MainActor ([String]) -> Void)?
-    /// Told when a room's notification mode changes, so a ring can stop or start
+    /// Told when a room's notification mode changes, so a ring can stop
     var onNotificationModeChanged: (@MainActor (String) -> Void)?
 
     static let roomsAnchor = "chats"

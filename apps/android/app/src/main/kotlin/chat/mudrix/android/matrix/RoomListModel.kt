@@ -171,7 +171,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     suspend fun decline(invite: RoomSummary) = client.declineInvite(invite.id)
 
     private val notificationOverrides = mutableStateMapOf<String, NotificationMode?>()
-    /** Called with a room id when its notification mode changes, so a ring can stop or start */
+    /** Called with a room id when its notification mode changes, so a ring can stop */
     var onNotificationModeChanged: ((String) -> Unit)? = null
     val linkNames = RoomLinkNames(client, scope)
 
