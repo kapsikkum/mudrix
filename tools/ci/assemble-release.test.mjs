@@ -245,3 +245,25 @@ test('--dry-run writes nothing', (t) => {
   assert.match(stdout, /would ship Mudrix-26\.12\.6-release\.apk/);
   assert.equal(existsSync(out), false);
 });
+
+test('the Mac and iPhone builds can be left out, and nothing else', (t) => {
+  // A Mac build that is still uploading must not end up in the release half done
+  const files = stableFiles();
+  delete files['mudrix-desktop-updater-macOS']['macos/Mudrix.app.tar.gz.sig'];
+  const { artifacts, out } = fixture(t, files);
+  const args = ['--artifacts', artifacts, '--out', out, '--version', VERSION];
+  run([...args, '--without', 'macos,ios']);
+  assert.equal(
+    names(out).some((name) => /\.(dmg|ipa)$|^Mudrix\.app/.test(name)),
+    false
+  );
+  const latest = JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'));
+  assert.deepEqual(Object.keys(latest.platforms).sort(), ['linux-x86_64', 'windows-x86_64']);
+  assert.match(runFailing([...args, '--without', 'windows']).stderr, /only takes macos and ios/);
+});
+
+test('an empty --without ships everything', (t) => {
+  const { artifacts, out } = fixture(t, stableFiles());
+  run(['--artifacts', artifacts, '--out', out, '--version', VERSION, '--without', '']);
+  assert.equal(names(out).includes('Mudrix-unsigned.ipa'), true);
+});

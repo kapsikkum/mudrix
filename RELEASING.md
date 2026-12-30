@@ -21,7 +21,8 @@ and creates the GitHub release with the notes in `whatsnew/`. The web client is 
   (Windows, Linux and macOS installers plus the signed updater bundles), `android.yml` (the signed APK, built from a
   release core), `ios.yml` with `device-ipa=true` (the unsigned IPA) and `flatpak.yml`, downloads their artifacts,
   and runs `tools/ci/assemble-release.mjs` to write the release assets, `latest.json` and `SHA256SUMS` before
-  `gh release create`. The default `desktop.yml` runs are debug builds for testers and expire after 14 days.
+  `gh release create`. The release goes out without the Mac and iPhone files; they are added when a Mac has built them
+  ([docs/CI.md](docs/CI.md#releaseyml)). The default `desktop.yml` runs are debug builds for testers and expire after 14 days.
 - The old repositories had `check.yml`, `release.yml`, `pages.yml` (web), `release.yml` (desktop) and `android.yml` /
   `ios.yml` (mobile). They are the model for `release.yml`.
 

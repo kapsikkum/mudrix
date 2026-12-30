@@ -1,0 +1,50 @@
+name: Mac retry
+
+# GitHub gives a job up after 15 minutes when it has no free Mac, which looks like a failed build.
+# This starts such jobs again; a build that really failed is left alone.
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: mac-retry
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  retry:
+    name: Restart jobs that found no Mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - shell: bash
+        run: |
+          set -euo pipefail
+          since=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          for workflow in release.yml desktop.yml ios.yml; do
+            gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?status=completed&created=>=$since&per_page=30" \
+              --jq '.workflow_runs[] | select(.conclusion != "success" and .run_attempt < 20 and .event != "pull_request") | [.id, .head_branch, .head_sha] | @tsv' |
+              while IFS=$'\t' read -r id branch sha; do
+                # A branch that has moved on has newer runs
+                if [ "$workflow" != release.yml ] &&
+                  [ "$(gh api "repos/$GH_REPO/branches/$branch" --jq .commit.sha 2>/dev/null || true)" != "$sha" ]; then
+                  continue
+                fi
+                bad=$(gh api "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" \
+                  --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
+                [ -n "$bad" ] || continue
+                for job in $bad; do
+                  gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' |
+                    grep 'not acquired by Runner' >/dev/null || continue 2
+                done
+                echo "no Mac for $workflow run $id ($branch), trying again"
+                gh run rerun "$id" --failed || true
+              done
+          done

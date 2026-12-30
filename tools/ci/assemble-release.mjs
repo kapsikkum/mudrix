@@ -6,11 +6,12 @@
 //
 // Usage:
 //   node tools/ci/assemble-release.mjs --artifacts <dir> --out <dir> --version 26.12.5 \
-//     [--tag v26.12.5] [--repo owner/name] [--prerelease] [--dry-run]
+//     [--tag v26.12.5] [--repo owner/name] [--prerelease] [--without macos,ios] [--dry-run]
 //
 // `--artifacts` is the tree `actions/download-artifact` writes: one directory per artifact name.
 // Every input is found by file name, so the layout inside an artifact does not matter. A missing
-// input is an error: a release is never published with a hole in it. `--dry-run` prints the plan
+// input is an error: a release is never published with a hole in it. Only the Mac and iPhone builds can
+// be left out, by name with `--without`: they are added to the release later. `--dry-run` prints the plan
 // without writing or hashing.
 import { createHash } from 'node:crypto';
 import {
@@ -36,6 +37,12 @@ const repo = flag('--repo') ?? 'kapsikkum/mudrix';
 const artifacts = flag('--artifacts');
 const out = flag('--out');
 const dryRun = has('--dry-run');
+const without = (flag('--without') ?? '').split(',').filter(Boolean);
+const unknown = without.filter((name) => name !== 'macos' && name !== 'ios');
+if (unknown.length > 0) {
+  console.error(`--without only takes macos and ios, not ${unknown.join(', ')}`);
+  process.exit(1);
+}
 // A pre-release tag carries a suffix (26.12.6-next.1). WiX only takes numeric versions and deb/rpm
 // reject a '-' in the version, so those three are left out, as RELEASING.md says.
 const prerelease = has('--prerelease') || version.includes('-');
@@ -100,8 +107,14 @@ const wanted = [
     name: `Mudrix_${version}_aarch64.dmg`,
     sources: [`Mudrix_${version}_aarch64.dmg`],
     required: true,
+    platform: 'macos',
   },
-  { name: `Mudrix.app.tar.gz`, sources: ['Mudrix.app.tar.gz'], required: true },
+  {
+    name: `Mudrix.app.tar.gz`,
+    sources: ['Mudrix.app.tar.gz'],
+    required: true,
+    platform: 'macos',
+  },
   {
     name: `Mudrix_${version}_amd64.AppImage`,
     sources: [`Mudrix_${version}_amd64.AppImage`],
@@ -146,7 +159,12 @@ const wanted = [
     sources: [`Mudrix-${version}-release.apk`],
     required: true,
   },
-  { name: 'Mudrix-unsigned.ipa', sources: ['Mudrix-unsigned.ipa'], required: true },
+  {
+    name: 'Mudrix-unsigned.ipa',
+    sources: ['Mudrix-unsigned.ipa'],
+    required: true,
+    platform: 'ios',
+  },
   {
     name: `mudrix-${version}.flatpak`,
     sources: [`mudrix-${version}.flatpak`, 'mudrix.flatpak'],
@@ -160,6 +178,7 @@ const missing = [];
 for (const item of wanted) {
   // A pre-release never ships the stable-only msi/deb/rpm, even if a build produced one.
   if (prerelease && item.stableOnly) continue;
+  if (without.includes(item.platform)) continue;
   const path =
     find(files, ...item.sources) ?? (item.match ? findMatching(files, item.match) : undefined);
   if (!path) {
@@ -202,6 +221,7 @@ const latest = {
   pub_date: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   platforms: {},
 };
+if (without.includes('macos')) delete updater['darwin-aarch64'];
 const failures = [];
 for (const [platform, item] of Object.entries(updater)) {
   if (!item) {

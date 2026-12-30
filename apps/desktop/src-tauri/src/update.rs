@@ -9,7 +9,7 @@ use tauri::{utils::config::BundleType, Emitter, Manager, State, Url};
 
 use crate::rt::AppHandle;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 /// The feed Mudrix publishes with every stable release (`latest.json`, signed with the minisign key
 /// whose public half is `plugins.updater.pubkey`). GitHub's "latest" is the newest release that is
@@ -383,8 +383,11 @@ async fn check_feed(
         .updater_builder()
         .endpoints(vec![feed.clone()])?
         .build()?;
-    let Some(update) = updater.check().await? else {
-        return Ok(None);
+    let update = match updater.check().await {
+        Ok(Some(update)) => update,
+        // The Mac build is added to a release after the others, so until then there is nothing for it
+        Ok(None) | Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => return Ok(None),
+        Err(error) => return Err(error),
     };
     let version = semver::Version::parse(&update.version)?;
     Ok(Some((version, update)))

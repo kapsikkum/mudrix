@@ -108,7 +108,8 @@ on:
 concurrency:
   # A literal name keeps this distinct from the other workflows Release calls;
   # inside a reusable workflow `github.workflow` is the caller ("Release").
-  group: desktop-${{ github.ref }}
+  # The platforms keep the two calls of a release (macOS builds on its own) from waiting for each other.
+  group: desktop-${{ github.ref }}-${{ inputs.platforms || 'all' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

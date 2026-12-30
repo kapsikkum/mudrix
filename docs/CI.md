@@ -15,6 +15,7 @@ minutes bill 10x; see
 | [desktop.yml](../.github/workflows/desktop.yml)             | push to `main` or `next` / PR touching `apps/desktop`, `apps/web`, `crates`, `packages`, `packaging`, `flake.nix`, `nix` (and build inputs), manual | `tauri build --debug` on Windows, Linux and macOS: installers + raw binary; then Arch (`makepkg`), Fedora (`rpmbuild`) and Nix (`nix build` + module) packages from the Linux tarball, and an install test of the deb on Ubuntu |
 | [flatpak.yml](../.github/workflows/flatpak.yml)             | manual, PR touching `packaging/flatpak/**` or the workflow, called by `release.yml`                                                                 | Stages the release CEF binary behind Zypak and uploads `mudrix-flatpak-<version>` (`mudrix.flatpak` + SHA-256). Prereleases use `next`; stable builds use `stable`. Updates follow the installed remote and branch.             |
 | [release.yml](../.github/workflows/release.yml)             | `v*` tag, manual with a tag                                                                                                                         | Calls the four build workflows on the tag, assembles the release assets with `tools/ci/assemble-release.mjs` and publishes the GitHub release                                                                                   |
+| [mac-retry.yml](../.github/workflows/mac-retry.yml)         | every 20 minutes, manual                                                                                                                            | Restarts the Mac and iPhone jobs GitHub gave up on because it had no free Mac                                                                                                                                                   |
 | [pages.yml](../.github/workflows/pages.yml)                 | push to `main` or `next`, `v*` tag (pre-release tags do not deploy), manual                                                                         | Builds the newest stable tag and the pushed branch (or `next`/`main`) web builds and deploys them to GitHub Pages (`/app/` and `/next/`), with the front page and the help pages                                                |
 | [branding-gate.yml](../.github/workflows/branding-gate.yml) | push to `main`, `next`, every pull request                                                                                                          | Fails when the upstream name shows up in user-visible text                                                                                                                                                                      |
 
@@ -138,8 +139,8 @@ does not match it, and refuses a tag that is not on `origin/main` (stable) or `o
 a pre-release). It then calls `desktop.yml` (`profile=release`), `android.yml`, `ios.yml` (`device-ipa=true` and
 `simulator=false`: a release needs the IPA, not the Simulator build and XCTest) and `flatpak.yml` as reusable
 workflows on the same tag, with `secrets: inherit`; the signing gates inside those workflows still key on the ref, so
-only this path ever sees the keys. `publish` is the only job with
-`contents: write`: it downloads the run's artifacts, runs `tools/ci/assemble-release.mjs` (which fails rather than
+only this path ever sees the keys. `publish`
+downloads the run's artifacts, runs `tools/ci/assemble-release.mjs` (which fails rather than
 leave a file out), writes the body from `whatsnew/<version>.md`, and runs `gh release create` (or
 `gh release upload --clobber` on a manual re-run with `replace`). A pre-release is marked as one and leaves out the
 msi/deb/rpm; it ships its own signed `latest.json`, which is also copied onto the rolling `next`
@@ -148,6 +149,12 @@ release — the feed only clients who opted into pre-release updates poll, so th
 bundle is on `stable` (the `26.12.22-next.2` bundle predates branch selection and is on `stable`).
 The optional `APPS_REPO_TOKEN`
 secret makes the last step refresh the F-Droid and SideStore repos; without it the step is skipped.
+
+`publish` does not wait for the Mac and iPhone builds, because GitHub can take hours to find a free Mac: `apple` adds
+the DMG, the Mac updater bundle and the IPA when they are done, and replaces `latest.json` and `SHA256SUMS`. Until
+then a Mac finds no update and SideStore keeps the version before. `mac-retry.yml` runs every 20 minutes and restarts
+jobs of `release.yml`, `desktop.yml` and `ios.yml` that GitHub gave up on for lack of a Mac ("not acquired by
+Runner"); a build that really failed is left alone. Only `publish` and `apple` have `contents: write`.
 
 Run by hand: Actions -> Release -> Run workflow with an existing tag, and `replace` when the release is already
 there. The four build workflows also still run on their own triggers for test builds; `flatpak.yml` no longer
