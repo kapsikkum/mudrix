@@ -1,13 +1,11 @@
 //! Saving downloads: webview `<a download>` links do nothing in the shell (and several of them
-//! in a row make WebView2 ask to "download multiple files"), so the web app hands the bytes over
-//! (`window.desktopAPI.saveDownload` for one file, `saveFiles` for a save-all action) and they
-//! are written to disk here.
+//! in a row make WebView2 ask to "download multiple files"), so the shell writes them to disk
+//! here: `save_download` for bytes the web app already has, `save_media` for a file the core
+//! downloads itself, so a big one never crosses the webview.
 
-use base64::Engine as _;
 use tauri::Manager;
 
-use crate::rt::AppHandle;
-use tauri_plugin_dialog::DialogExt;
+use crate::{rpc, rt::AppHandle};
 
 /// Keeps a file name safe to create: no directories, no characters Windows rejects.
 fn sanitize_file_name(raw: &str) -> String {
@@ -92,21 +90,75 @@ fn stem_and_extension(name: &str) -> (&str, Option<&str>) {
     (&stem[..end], extension)
 }
 
-/// Writes `bytes` as `name`, `name (1).ext`, `name (2).ext`..., whichever is still free. The file
-/// is created anew, so nothing that exists (or appears meanwhile) is overwritten or followed.
+/// Writes `bytes` as `name`, `name (1).ext`, `name (2).ext`..., whichever is still free. The
+/// bytes go to a hidden `.part` file first and get their final name only when complete, so a
+/// half-written file is never visible under it. Nothing that exists (or appears meanwhile) is
+/// overwritten or followed.
 fn write_new(
     dir: &std::path::Path,
     name: &str,
     bytes: &[u8],
 ) -> std::io::Result<std::path::PathBuf> {
+    let temp = write_temp(dir, bytes)?;
+    let result = claim_name(dir, name, &temp, bytes);
+    let _ = std::fs::remove_file(&temp);
+    result
+}
+
+/// Writes `bytes` to a new hidden file in `dir` that no other file shares a name with.
+fn write_temp(dir: &std::path::Path, bytes: &[u8]) -> std::io::Result<std::path::PathBuf> {
+    use std::io::{ErrorKind, Write};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        let path = dir.join(format!(
+            ".mudrix-{}-{}.part",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut file = match std::fs::File::create_new(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        if let Err(e) = file.write_all(bytes).and_then(|()| file.flush()) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(e);
+        }
+        return Ok(path);
+    }
+}
+
+/// Gives the finished `temp` file its final name by hard-linking it, which fails instead of
+/// replacing a file that exists. On a filesystem without hard links the bytes are written under
+/// the name directly, which is then briefly visible half written.
+fn claim_name(
+    dir: &std::path::Path,
+    name: &str,
+    temp: &std::path::Path,
+    bytes: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
     use std::io::{Error, ErrorKind, Write};
     let (stem, extension) = stem_and_extension(name);
     let extension = extension.map_or(String::new(), |e| format!(".{e}"));
+    let mut linking = true;
     for n in 0..1000 {
         let path = dir.join(match n {
             0 => format!("{stem}{extension}"),
             n => format!("{stem} ({n}){extension}"),
         });
+        if linking {
+            match std::fs::hard_link(temp, &path) {
+                Ok(()) => {
+                    #[cfg(windows)]
+                    mark_downloaded(&path);
+                    return Ok(path);
+                }
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+                Err(_) => linking = false,
+            }
+        }
         let mut file = match std::fs::File::create_new(&path) {
             Ok(file) => file,
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
@@ -121,6 +173,33 @@ fn write_new(
         return Ok(path);
     }
     Err(Error::from(ErrorKind::AlreadyExists))
+}
+
+/// The user's Downloads folder, created when it is missing.
+fn downloads_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|e| format!("no downloads folder: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Writes a file into the Downloads folder off the async threads and returns where it went.
+async fn save_to_downloads(
+    app: &AppHandle,
+    file_name: String,
+    bytes: impl AsRef<[u8]> + Send + 'static,
+) -> Result<String, String> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = downloads_dir(&app)?;
+        let path = write_new(&dir, &sanitize_file_name(&file_name), bytes.as_ref())
+            .map_err(|e| e.to_string())?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Saves a downloaded attachment into the user's Downloads folder (webview `<a download>` links
@@ -139,55 +218,39 @@ pub async fn save_download(
         .get("x-filename")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("download");
-    let decoded = percent_decode(raw_name);
-    let dir = app
-        .path()
-        .download_dir()
-        .map_err(|e| format!("no downloads folder: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = write_new(&dir, &sanitize_file_name(&decoded), bytes).map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().into_owned())
+    save_to_downloads(&app, percent_decode(raw_name), bytes.clone()).await
 }
 
-/// One file of a save-all action: the name to save it under and its bytes, base64 (the IPC is
-/// JSON).
-#[derive(serde::Deserialize)]
-pub struct SaveFile {
-    pub filename: String,
-    /// Standard base64, padding included.
-    pub data: String,
-}
-
-/// Saves several files from one action (a whole gallery, say). Asks once for a folder and writes
-/// them all there, so the shell never has to open a dialog per file. Returns the saved paths, or
-/// `None` when the user cancelled the folder dialog.
+/// Downloads a message's media in the core and saves it into the Downloads folder, so the bytes
+/// never go through the webview. `token` is the caller's, unique per download: the
+/// `cancelMediaDownload` call with it ends this one with the error `cancelled`. Progress goes
+/// to `on_progress` as `{ received, total }`. Returns the path it was saved to.
 #[tauri::command]
-pub async fn save_files(
+#[allow(clippy::too_many_arguments)]
+pub async fn save_media(
     app: AppHandle,
-    files: Vec<SaveFile>,
-) -> Result<Option<Vec<String>>, String> {
-    if files.is_empty() {
-        return Ok(Some(Vec::new()));
-    }
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().pick_folder(move |path| {
-        let _ = tx.send(path);
-    });
-    let Some(folder) = rx.await.map_err(|e| e.to_string())? else {
-        return Ok(None);
-    };
-    let dir = folder.into_path().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut saved = Vec::with_capacity(files.len());
-    for file in files {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(file.data.as_bytes())
-            .map_err(|e| format!("bad file data: {e}"))?;
-        let path = write_new(&dir, &sanitize_file_name(&file.filename), &bytes)
-            .map_err(|e| e.to_string())?;
-        saved.push(path.to_string_lossy().into_owned());
-    }
-    Ok(Some(saved))
+    core: tauri::State<'_, rpc::Core>,
+    client: u64,
+    source: serde_json::Value,
+    filename: String,
+    size: Option<u64>,
+    token: String,
+    on_progress: tauri::ipc::Channel<mudrix_core::DownloadProgress>,
+) -> Result<String, String> {
+    let client = core.client(client).ok_or("this client was released")?;
+    let bytes = client
+        .download_media(source, size, &token, |progress| {
+            let _ = on_progress.send(progress);
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    save_to_downloads(&app, filename, bytes).await
+}
+
+/// Shows a saved file in the file manager, selected. Only reveals: it never opens the file.
+#[tauri::command]
+pub async fn reveal_file(path: String) -> Result<(), String> {
+    crate::reveal::reveal(path.into()).await
 }
 
 /// Minimal `%XX` decoder for the file name header (invalid sequences are kept as they are).
@@ -270,6 +333,67 @@ mod download_tests {
             );
             assert!(!dir.join("elsewhere").exists());
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn scratch_dir(label: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("mudrix-downloads-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn names(dir: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn no_temporary_file_is_left_behind() {
+        let dir = scratch_dir("temp");
+        write_new(&dir, "a.txt", b"one").unwrap();
+        write_new(&dir, "a.txt", b"two").unwrap();
+        write_new(&dir, "a.txt", b"three").unwrap();
+        assert_eq!(names(&dir), ["a (1).txt", "a (2).txt", "a.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_save_leaves_nothing() {
+        let dir = scratch_dir("failed");
+        let missing = dir.join("missing");
+        assert!(write_new(&missing, "a.txt", b"one").is_err());
+        assert!(!missing.exists());
+        // Every name taken: the temporary file still goes
+        for n in 0..1000 {
+            let name = if n == 0 {
+                "a.txt".to_string()
+            } else {
+                format!("a ({n}).txt")
+            };
+            std::fs::write(dir.join(name), b"old").unwrap();
+        }
+        assert!(write_new(&dir, "a.txt", b"new").is_err());
+        assert!(names(&dir).iter().all(|name| !name.ends_with(".part")));
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"old");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn numbering_skips_names_in_use_and_keeps_their_content() {
+        let dir = scratch_dir("numbering");
+        std::fs::write(dir.join("a.txt"), b"mine").unwrap();
+        std::fs::write(dir.join("a (1).txt"), b"mine too").unwrap();
+        let saved = write_new(&dir, "a.txt", b"new").unwrap();
+        assert_eq!(saved, dir.join("a (2).txt"));
+        assert_eq!(std::fs::read(&saved).unwrap(), b"new");
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"mine");
+        assert_eq!(std::fs::read(dir.join("a (1).txt")).unwrap(), b"mine too");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

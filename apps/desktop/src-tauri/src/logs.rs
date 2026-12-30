@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_opener::OpenerExt;
 
 const LOG_NAME: &str = "mudrix";
 
@@ -12,21 +11,25 @@ fn log_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     app.path().app_log_dir().map_err(|e| e.to_string())
 }
 
-/// Shows the log file in the file manager, or opens its folder when there is no file yet
+/// Shows the log file in the file manager. With no file yet it is created empty, so there is
+/// something to select and the folder opens even in a Flatpak, where the portal only takes a file.
 #[tauri::command]
-pub fn open_log_dir<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+pub async fn open_log_dir<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     let dir = log_dir(&app)?;
     let file = dir.join(format!("{LOG_NAME}.log"));
-    if file.exists() {
-        return app
-            .opener()
-            .reveal_item_in_dir(file)
-            .map_err(|e| e.to_string());
-    }
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+    let target = file.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&dir)?;
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&target)
+            .map(drop)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    crate::reveal::reveal(file).await
 }
 
 /// The line a finished main-page load logs under `mudrix::web`, or `None` when this
