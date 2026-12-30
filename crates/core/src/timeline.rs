@@ -3507,7 +3507,7 @@ impl RoomTimeline {
     /// the platform can; returns its source (`{ url }` or `{ file }`) for `send_uploaded`.
     pub async fn upload_file(
         &self,
-        data: Vec<u8>,
+        mut data: Vec<u8>,
         mimetype: &str,
         mut on_progress: impl FnMut(UploadProgress),
     ) -> Result<serde_json::Value> {
@@ -3515,6 +3515,9 @@ impl RoomTimeline {
         let room = timeline.room();
         let client = room.client();
         let total = data.len() as u64;
+        if matches!(mimetype, "video/mp4" | "video/quicktime" | "audio/mp4") {
+            crate::faststart::move_index_first(&mut data);
+        }
         let encrypted = room.latest_encryption_state().await?.is_encrypted();
         on_progress(UploadProgress { current: 0, total });
         let source = if encrypted {

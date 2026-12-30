@@ -26,6 +26,7 @@ mod encryption;
 mod error;
 mod event_history;
 mod extras;
+mod faststart;
 mod features;
 mod fences;
 pub mod friends;

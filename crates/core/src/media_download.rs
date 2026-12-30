@@ -106,20 +106,20 @@ fn decrypt_media(
 }
 
 /// Decides which chunks are worth reporting: about every percent, and not below 64 KB
-struct Throttle {
+pub(crate) struct Throttle {
     step: u64,
     next: u64,
 }
 
 impl Throttle {
-    fn new(total: Option<u64>) -> Self {
+    pub(crate) fn new(total: Option<u64>) -> Self {
         Throttle {
             step: (total.unwrap_or(0) / 100).max(MIN_PROGRESS_STEP),
             next: 0,
         }
     }
 
-    fn due(&mut self, received: u64) -> bool {
+    pub(crate) fn due(&mut self, received: u64) -> bool {
         if received < self.next {
             return false;
         }
@@ -164,7 +164,20 @@ impl MudrixClient {
         token: &str,
         mut on_progress: impl FnMut(DownloadProgress),
     ) -> Result<Vec<u8>> {
-        let (task, handle) = abortable(self.fetch_media(source, None, size_hint, &mut on_progress));
+        self.cancellable(
+            token,
+            self.fetch_media(source, None, size_hint, &mut on_progress),
+        )
+        .await
+    }
+
+    /// Runs a download that `cancel_media_download` can end with `token`
+    pub(crate) async fn cancellable<T>(
+        &self,
+        token: &str,
+        download: impl std::future::Future<Output = Result<T>>,
+    ) -> Result<T> {
+        let (task, handle) = abortable(download);
         {
             let mut downloads = self.downloads.lock().unwrap();
             if let Some(at) = downloads.early_cancels.iter().position(|t| t == token) {

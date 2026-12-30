@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mudrix_core::MediaStream;
+use tauri::Manager;
 
 use crate::rpc;
 
@@ -72,14 +73,28 @@ fn playable_mime(mime: Option<String>) -> String {
     .unwrap_or_else(|| "application/octet-stream".into())
 }
 
+/// Where media is kept while it downloads: on the disk, as `/tmp` can be memory
+pub fn buffer_dir(app: &crate::rt::AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("media");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn media_stream_open(
+    app: crate::rt::AppHandle,
     core: tauri::State<'_, rpc::Core>,
     streams: tauri::State<'_, Streams>,
     server: tauri::State<'_, crate::media_server::Server>,
     client: u64,
     source: serde_json::Value,
     mimetype: Option<String>,
+    size: Option<u64>,
 ) -> Result<String, String> {
     let key = format!("{client}:{source}");
     {
@@ -94,7 +109,7 @@ pub async fn media_stream_open(
     }
     let client = core.client(client).ok_or("this client was released")?;
     let stream = client
-        .media_stream(source)
+        .media_stream(source, size, &buffer_dir(&app)?)
         .await
         .map_err(|e| e.to_string())?;
     let mut entries = streams.0.lock().unwrap();

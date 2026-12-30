@@ -323,7 +323,12 @@ export function useDecryptedMedia(
     if (!streaming || streamUrl || streamKey === null) return;
     let cancelled = false;
     const source = streamSourceRef.current;
-    openMediaStream(client as unknown as { ready: Promise<number> }, source, fullMimeType).then(
+    openMediaStream(
+      client as unknown as { ready: Promise<number> },
+      source,
+      fullMimeType,
+      videoSize
+    ).then(
       (url) => {
         if (cancelled) {
           // The effect went away while the shell was still opening it: release it right away
@@ -342,7 +347,7 @@ export function useDecryptedMedia(
     return () => {
       cancelled = true;
     };
-  }, [client, streaming, streamKey, streamUrl, fullMimeType]);
+  }, [client, streaming, streamKey, streamUrl, fullMimeType, videoSize]);
 
   // Close the stream when its source changes or the message unmounts, not when the URL arrives
   useEffect(() => {

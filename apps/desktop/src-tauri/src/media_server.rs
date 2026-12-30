@@ -16,8 +16,9 @@ const CHUNK: u64 = 64 * 1024;
 const MAX_CONNECTIONS: usize = 48;
 /// How long a client may take to send its request head
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
-/// How long one write may take before the client is considered gone and the connection closed
-const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long one write may take before the client is considered gone and the connection closed.
+/// A paused player stops reading once it has buffered enough, so not too soon.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 /// Pause after a failed accept (out of descriptors, ...), so the loop does not spin hot
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
 

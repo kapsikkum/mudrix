@@ -65,13 +65,15 @@ function mediaStreamKey(client: number, source: unknown): string {
 export async function openMediaStream(
   client: { ready: Promise<number> },
   source: unknown,
-  mimetype: string | null | undefined
+  mimetype: string | null | undefined,
+  size: number | undefined
 ): Promise<string> {
   const clientId = await client.ready;
   const url = await invoke<string>('media_stream_open', {
     client: clientId,
     source,
     mimetype: mimetype ?? null,
+    size: size ?? null,
   });
   const key = mediaStreamKey(clientId, source);
   openStreams.set(key, (openStreams.get(key) ?? 0) + 1);

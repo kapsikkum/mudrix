@@ -90,6 +90,9 @@ fn stem_and_extension(name: &str) -> (&str, Option<&str>) {
     (&stem[..end], extension)
 }
 
+/// Writes a whole file; it may be asked to more than once
+type Contents<'a> = dyn Fn(&mut std::fs::File) -> std::io::Result<()> + 'a;
+
 /// Writes `bytes` as `name`, `name (1).ext`, `name (2).ext`..., whichever is still free. The
 /// bytes go to a hidden `.part` file first and get their final name only when complete, so a
 /// half-written file is never visible under it. Nothing that exists (or appears meanwhile) is
@@ -97,16 +100,16 @@ fn stem_and_extension(name: &str) -> (&str, Option<&str>) {
 fn write_new(
     dir: &std::path::Path,
     name: &str,
-    bytes: &[u8],
+    write: &Contents,
 ) -> std::io::Result<std::path::PathBuf> {
-    let temp = write_temp(dir, bytes)?;
-    let result = claim_name(dir, name, &temp, bytes);
+    let temp = write_temp(dir, write)?;
+    let result = claim_name(dir, name, &temp, write);
     let _ = std::fs::remove_file(&temp);
     result
 }
 
-/// Writes `bytes` to a new hidden file in `dir` that no other file shares a name with.
-fn write_temp(dir: &std::path::Path, bytes: &[u8]) -> std::io::Result<std::path::PathBuf> {
+/// Writes a file's contents to a new hidden file in `dir` that no other file shares a name with.
+fn write_temp(dir: &std::path::Path, write: &Contents) -> std::io::Result<std::path::PathBuf> {
     use std::io::{ErrorKind, Write};
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -121,7 +124,7 @@ fn write_temp(dir: &std::path::Path, bytes: &[u8]) -> std::io::Result<std::path:
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         };
-        if let Err(e) = file.write_all(bytes).and_then(|()| file.flush()) {
+        if let Err(e) = write(&mut file).and_then(|()| file.flush()) {
             drop(file);
             let _ = std::fs::remove_file(&path);
             return Err(e);
@@ -137,9 +140,9 @@ fn claim_name(
     dir: &std::path::Path,
     name: &str,
     temp: &std::path::Path,
-    bytes: &[u8],
+    write: &Contents,
 ) -> std::io::Result<std::path::PathBuf> {
-    use std::io::{Error, ErrorKind, Write};
+    use std::io::{Error, ErrorKind};
     let (stem, extension) = stem_and_extension(name);
     let extension = extension.map_or(String::new(), |e| format!(".{e}"));
     let mut linking = true;
@@ -164,7 +167,7 @@ fn claim_name(
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         };
-        if let Err(e) = file.write_all(bytes) {
+        if let Err(e) = write(&mut file) {
             let _ = std::fs::remove_file(&path);
             return Err(e);
         }
@@ -197,13 +200,13 @@ fn downloads_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 async fn save_to_downloads(
     app: &AppHandle,
     file_name: String,
-    bytes: impl AsRef<[u8]> + Send + 'static,
+    write: impl Fn(&mut std::fs::File) -> std::io::Result<()> + Send + 'static,
 ) -> Result<String, String> {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let dir = downloads_dir(&app)?;
-        let path = write_new(&dir, &sanitize_file_name(&file_name), bytes.as_ref())
-            .map_err(|e| e.to_string())?;
+        let path =
+            write_new(&dir, &sanitize_file_name(&file_name), &write).map_err(|e| e.to_string())?;
         Ok(path.to_string_lossy().into_owned())
     })
     .await
@@ -226,7 +229,11 @@ pub async fn save_download(
         .get("x-filename")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("download");
-    save_to_downloads(&app, percent_decode(raw_name), bytes.clone()).await
+    let bytes = bytes.clone();
+    save_to_downloads(&app, percent_decode(raw_name), move |file| {
+        std::io::Write::write_all(file, &bytes)
+    })
+    .await
 }
 
 /// Downloads a message's media in the core and saves it into the Downloads folder, so the bytes
@@ -248,13 +255,19 @@ pub async fn save_media(
     let client = core.client(client).ok_or("this client was released")?;
     // Before the download, which may be a big one
     downloads_dir(&app)?;
-    let bytes = client
-        .download_media(source, size, &token, |progress| {
-            let _ = on_progress.send(progress);
-        })
+    let media = client
+        .download_media_to_disk(
+            source,
+            size,
+            &token,
+            &crate::media_stream::buffer_dir(&app)?,
+            |progress| {
+                let _ = on_progress.send(progress);
+            },
+        )
         .await
         .map_err(|e| e.to_string())?;
-    save_to_downloads(&app, filename, bytes).await
+    save_to_downloads(&app, filename, move |file| media.copy_to(file)).await
 }
 
 /// Shows a saved file in the file manager, selected. Only reveals: it never opens the file.
@@ -286,6 +299,10 @@ fn percent_decode(input: &str) -> String {
 #[cfg(test)]
 mod download_tests {
     use super::*;
+
+    fn contents(bytes: &'static [u8]) -> impl Fn(&mut std::fs::File) -> std::io::Result<()> {
+        move |file| std::io::Write::write_all(file, bytes)
+    }
 
     #[test]
     fn file_names_are_made_safe() {
@@ -328,8 +345,8 @@ mod download_tests {
         let dir = std::env::temp_dir().join(format!("mudrix-downloads-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let first = write_new(&dir, "a.txt", b"one").unwrap();
-        let second = write_new(&dir, "a.txt", b"two").unwrap();
+        let first = write_new(&dir, "a.txt", &contents(b"one")).unwrap();
+        let second = write_new(&dir, "a.txt", &contents(b"two")).unwrap();
         assert_eq!(first, dir.join("a.txt"));
         assert_eq!(second, dir.join("a (1).txt"));
         assert_eq!(std::fs::read(&first).unwrap(), b"one");
@@ -338,7 +355,7 @@ mod download_tests {
             // A dangling link is not free to write through
             std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join("b.txt")).unwrap();
             assert_eq!(
-                write_new(&dir, "b.txt", b"x").unwrap(),
+                write_new(&dir, "b.txt", &contents(b"x")).unwrap(),
                 dir.join("b (1).txt")
             );
             assert!(!dir.join("elsewhere").exists());
@@ -366,9 +383,9 @@ mod download_tests {
     #[test]
     fn no_temporary_file_is_left_behind() {
         let dir = scratch_dir("temp");
-        write_new(&dir, "a.txt", b"one").unwrap();
-        write_new(&dir, "a.txt", b"two").unwrap();
-        write_new(&dir, "a.txt", b"three").unwrap();
+        write_new(&dir, "a.txt", &contents(b"one")).unwrap();
+        write_new(&dir, "a.txt", &contents(b"two")).unwrap();
+        write_new(&dir, "a.txt", &contents(b"three")).unwrap();
         assert_eq!(names(&dir), ["a (1).txt", "a (2).txt", "a.txt"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -377,7 +394,7 @@ mod download_tests {
     fn a_failed_save_leaves_nothing() {
         let dir = scratch_dir("failed");
         let missing = dir.join("missing");
-        assert!(write_new(&missing, "a.txt", b"one").is_err());
+        assert!(write_new(&missing, "a.txt", &contents(b"one")).is_err());
         assert!(!missing.exists());
         // Every name taken: the temporary file still goes
         for n in 0..1000 {
@@ -388,7 +405,7 @@ mod download_tests {
             };
             std::fs::write(dir.join(name), b"old").unwrap();
         }
-        assert!(write_new(&dir, "a.txt", b"new").is_err());
+        assert!(write_new(&dir, "a.txt", &contents(b"new")).is_err());
         assert!(names(&dir).iter().all(|name| !name.ends_with(".part")));
         assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"old");
         let _ = std::fs::remove_dir_all(&dir);
@@ -399,7 +416,7 @@ mod download_tests {
         let dir = scratch_dir("numbering");
         std::fs::write(dir.join("a.txt"), b"mine").unwrap();
         std::fs::write(dir.join("a (1).txt"), b"mine too").unwrap();
-        let saved = write_new(&dir, "a.txt", b"new").unwrap();
+        let saved = write_new(&dir, "a.txt", &contents(b"new")).unwrap();
         assert_eq!(saved, dir.join("a (2).txt"));
         assert_eq!(std::fs::read(&saved).unwrap(), b"new");
         assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"mine");
