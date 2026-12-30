@@ -35,6 +35,7 @@ import {
   type NameplateId,
   type ProfileFrameId,
 } from '@/util/profileCosmetics';
+import { SHARED_STATUS_KEY } from '@/util/namespace';
 import {
   ACTIVITY_EMOJI,
   PROFILE_ACTIVITY_KEYS,
@@ -275,6 +276,13 @@ export function useExtendedProfileMutations(client: MatrixClient | null) {
       }
       if (update.status !== undefined) {
         jobs.push(writeField(client, PROFILE_STATUS_KEYS, statusToValue(update.status)));
+        // Clearing the status that shows also clears the one another client shared, which would
+        // come back otherwise
+        const fields = qc.getQueryData<ExtendedProfileFields>([EXTENDED_PROFILE_KEY, userId]);
+        const hasText = (status?: ProfileStatus | null) => !!status?.emoji || !!status?.text;
+        if (hasText(fields?.status) && !hasText(update.status)) {
+          jobs.push(client.deleteProfileField(SHARED_STATUS_KEY).catch(() => {}));
+        }
       }
       if (update.activities !== undefined) {
         jobs.push(writeField(client, PROFILE_ACTIVITY_KEYS, activityToValue(update.activities)));

@@ -13,7 +13,13 @@ import {
   parseActivityValue,
   type ProfileActivity,
 } from '@/util/profileActivity';
-import { firstKeyOf, legacyMudrixKey, mudrixKey } from '@/util/namespace';
+import {
+  SHARED_STATUS_KEY,
+  firstKeyOf,
+  legacyMudrixKey,
+  mudrixKey,
+  upstreamKey,
+} from '@/util/namespace';
 
 // Each field is stored under its current name and the one earlier versions used. Reads take the
 // first that is set; writes set both, so older clients keep seeing it.
@@ -51,6 +57,11 @@ export interface ProfileStatus {
   mode: StatusMode | null;
   /** Epoch ms after which Mudrix clients treat the status as cleared; null = never. */
   expiresAt: number | null;
+  /**
+   * The emoji, text and expiry were read from the field Matrix clients share, so only the mode is
+   * written back. A copy would hide what the other client sets next.
+   */
+  shared?: true;
 }
 
 export type StatusClearAfter = 'never' | '1h' | '4h' | 'today';
@@ -116,10 +127,42 @@ export function parseStatusValue(value: unknown): ProfileStatus | null {
   const text = typeof value.text === 'string' ? sanitizeStatusText(value.text) : '';
   const mode = value.mode === 'idle' || value.mode === 'dnd' ? value.mode : null;
   if (!emoji && !text && !mode) return null;
-  const expires = value.expires;
-  const expiresAt =
-    typeof expires === 'number' && Number.isFinite(expires) && expires > 0 ? expires : null;
-  return { emoji, text, mode, expiresAt };
+  return { emoji, text, mode, expiresAt: parseExpiry(value.expires) };
+}
+
+function parseExpiry(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * The status in the field Matrix clients share (MSC4426), or null when it is empty or has run out.
+ * Other clients ignore a status without an emoji or text, so a lone emoji is stored as both, and
+ * `no_emoji` marks one that only fills in.
+ */
+export function parseSharedStatus(value: unknown, now: number = Date.now()): ProfileStatus | null {
+  if (!isRecord(value)) return null;
+  const filledIn = value[upstreamKey('no_emoji')] === true;
+  const emoji =
+    typeof value.emoji === 'string' && !filledIn ? sanitizeStatusEmoji(value.emoji) : '';
+  const text = typeof value.text === 'string' ? sanitizeStatusText(value.text) : '';
+  if (!emoji && !text) return null;
+  const status: ProfileStatus = {
+    emoji,
+    text: text === emoji ? '' : text,
+    mode: null,
+    expiresAt: parseExpiry(value[upstreamKey('expires_at')]),
+    shared: true,
+  };
+  return isStatusExpired(status, now) ? null : status;
+}
+
+/** The Mudrix status, or the shared one when Mudrix has no emoji or text of its own to show. */
+function statusOfProfile(raw: Record<string, unknown>): ProfileStatus | null {
+  const own = parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS));
+  const live = isStatusExpired(own) ? null : own;
+  if (live?.emoji || live?.text) return live;
+  const shared = parseSharedStatus(raw[SHARED_STATUS_KEY]);
+  return shared ? { ...shared, mode: live?.mode ?? null } : own;
 }
 
 /** The value we write, or null to clear the field. */
@@ -127,6 +170,7 @@ export function statusToValue(
   status: ProfileStatus | null
 ): { emoji?: string; text?: string; mode?: StatusMode; expires?: number } | null {
   if (!status) return null;
+  if (status.shared) return status.mode ? { mode: status.mode } : null;
   const emoji = sanitizeStatusEmoji(status.emoji);
   const text = sanitizeStatusText(status.text);
   if (!emoji && !text && !status.mode) return null;
@@ -453,7 +497,7 @@ export const EMPTY_COSMETICS: MudrixCosmetics = {
 
 export function parseCosmetics(raw: Record<string, unknown>): MudrixCosmetics {
   return {
-    status: parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS)),
+    status: statusOfProfile(raw),
     activities: parseActivityValue(firstKeyOf(raw, PROFILE_ACTIVITY_KEYS)),
     accent: normalizeHex(firstKeyOf(raw, PROFILE_ACCENT_KEYS)),
     avatarDecoration: parseAvatarDecoration(firstKeyOf(raw, PROFILE_AVATAR_DECORATION_KEYS)),

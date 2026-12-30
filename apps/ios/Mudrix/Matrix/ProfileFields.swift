@@ -108,6 +108,9 @@ enum ProfileFields {
     static let isUserKeys = mudrix("is_user")
     static let activityKeys = mudrix("activity")
 
+    /// The status field Matrix clients share (MSC4426): read when Mudrix has no text of its own, never written
+    static let sharedStatusKey = "org.matrix.msc4426.status"
+
     private static func first(_ raw: [String: JSONValue], _ keys: [String]) -> JSONValue? {
         for key in keys {
             if let value = raw[key], value != .null { return value }
@@ -308,12 +311,23 @@ enum ProfileFields {
         profile.profileFrame = CosmeticPacks.parseFrame(first(object, frameKeys))
         profile.isMudrixUser = first(object, isUserKeys)?.bool == true
         if let status = first(object, StatusFields.keys), status.object != nil {
-            let emoji = stripControl(status["emoji"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            profile.statusEmoji = emoji.count <= maxStatusEmojiChars ? emoji : ""
-            profile.statusText = limit(collapseSpaces(stripControl(status["text"]?.string ?? "")), maxStatusTextChars)
-            profile.statusExpiresAt = positive(status["expires"])
+            applyStatus(status, expires: status["expires"], to: &profile)
+        }
+        if liveStatus(profile) == nil, let shared = object[sharedStatusKey], shared.object != nil {
+            applyStatus(shared, expires: shared["org.wizardchat.expires_at"], to: &profile)
+            // The emoji only fills in for a status without one, as other clients want one
+            if shared["org.wizardchat.no_emoji"]?.bool == true { profile.statusEmoji = "" }
+            // A lone emoji is stored as the text too
+            if profile.statusText == profile.statusEmoji { profile.statusText = "" }
         }
         return profile
+    }
+
+    private static func applyStatus(_ status: JSONValue, expires: JSONValue?, to profile: inout ExtendedProfile) {
+        let emoji = stripControl(status["emoji"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        profile.statusEmoji = emoji.count <= maxStatusEmojiChars ? emoji : ""
+        profile.statusText = limit(collapseSpaces(stripControl(status["text"]?.string ?? "")), maxStatusTextChars)
+        profile.statusExpiresAt = positive(expires)
     }
 
     /// The status as one line ("emoji text"), or nil when there is none or it has run out

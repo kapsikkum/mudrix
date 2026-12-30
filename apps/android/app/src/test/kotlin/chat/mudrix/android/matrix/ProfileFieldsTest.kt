@@ -117,6 +117,39 @@ class ProfileFieldsTest {
     }
 
     @Test
+    fun showsTheSharedStatusWhenMudrixHasNoTextOfItsOwn() {
+        val shared = """"org.matrix.msc4426.status":{"emoji":"🍜","text":"Lunch"}"""
+        assertEquals(ProfileStatus("🍜", "Lunch"), ProfileFields.parse(json("{$shared}")).status)
+        assertEquals(
+            ProfileStatus("🍜", "Lunch", "dnd"),
+            ProfileFields.parse(json("""{$shared,"io.github.kapsikkum.mudrix.status":{"mode":"dnd"}}""")).status,
+        )
+        assertEquals(
+            ProfileStatus(text = "Own"),
+            ProfileFields.parse(json("""{$shared,"io.github.kapsikkum.mudrix.status":{"text":"Own"}}""")).status,
+        )
+        assertEquals(
+            ProfileStatus("🍜", "Lunch"),
+            ProfileFields.parse(json("""{$shared,"io.github.kapsikkum.mudrix.status":{"text":"Old","expires":1}}""")).status,
+        )
+    }
+
+    @Test
+    fun readsTheSharedStatusFormat() {
+        assertEquals(ProfileStatus("🍜"), ProfileFields.parseSharedStatus(json("""{"emoji":"🍜","text":"🍜"}""")))
+        assertEquals(
+            ProfileStatus(text = "Lunch", expiresAt = 99),
+            ProfileFields.parseSharedStatus(
+                json("""{"emoji":"💬","text":"Lunch","org.wizardchat.no_emoji":true,"org.wizardchat.expires_at":99}"""),
+            ),
+        )
+        assertNull(ProfileFields.parseSharedStatus(json("""{"text":" "}""")))
+        assertNull(
+            ProfileFields.parse(json("""{"org.matrix.msc4426.status":{"text":"Lunch","org.wizardchat.expires_at":1}}""")).status,
+        )
+    }
+
+    @Test
     fun writesAStatusBackInTheWebShape() {
         val status = ProfileStatus("🎧", "Listening", "dnd", 99)
         val value = ProfileFields.statusValue(status) as JsonObject

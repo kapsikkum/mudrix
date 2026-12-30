@@ -9,8 +9,9 @@ Decisions from the project owner that every port package follows. Newest at the 
   lines, the "Based on WizardChat" credit) stays.
 - **Data namespaces: read theirs, write ours.** Read `org.wizardchat.*` (and `chat.mudrix.*`) so people coming from
   WizardChat keep their data; always write `io.github.kapsikkum.mudrix.*`, never a WizardChat key. This covers custom
-  status (`io.github.kapsikkum.mudrix.status`, with `chat.mudrix.status` / `org.wizardchat.status` read and the expiry
-  in `expires` milliseconds), the watch-together topic and every other account-data / state / profile key.
+  status (`io.github.kapsikkum.mudrix.status`, with `chat.mudrix.status` / `org.wizardchat.status` and the shared
+  `org.matrix.msc4426.status` read and the expiry in `expires` milliseconds), the watch-together topic and every other
+  account-data / state / profile key.
 - **Rename compatibility: some names stay forever.** These are wire names other software or stored data depends on, so
   they keep their pre-rename value and are not user-visible: the Android keystore alias `org.wizardchat.session`
   (`matrix/SessionStore.kt`), the OAuth/SSO callback scheme `org.wizardchat` (`matrix/MatrixSession.kt`), the built-in
