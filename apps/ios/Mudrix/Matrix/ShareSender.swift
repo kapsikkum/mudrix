@@ -113,11 +113,22 @@ enum ShareSender {
     }
 
     private static var avatarTask: Task<Void, Never>?
+    /// The account [avatarTask] publishes for
+    private static var publishedAccount: String?
+
+    /// Stops the room list and avatar task of an account that signs out or is replaced
+    static func cancelPublishing(account: String) {
+        guard publishedAccount == account else { return }
+        avatarTask?.cancel()
+        avatarTask = nil
+        publishedAccount = nil
+    }
 
     /// The rooms the share sheet lists, with the avatars it can show (fetched here, as the extension has no client)
     static func publishRooms(_ roomList: RoomListModel) {
         let rooms = Array(roomList.joinedRooms.prefix(200))
         let client = roomList.client
+        guard let account = client.userId else { return }
         func save() {
             ShareInbox.saveRooms(rooms.map { room in
                 let avatar = room.avatarUrl.flatMap { url in
@@ -127,21 +138,26 @@ enum ShareSender {
                                             avatarId: room.avatarId)
             })
         }
-        save()
         avatarTask?.cancel()
+        publishedAccount = account
+        save()
         avatarTask = Task {
             let urls = Set(rooms.compactMap(\.avatarUrl))
             var fetched = false
             for url in urls {
                 guard !Task.isCancelled else { return }
-                guard let file = ShareInbox.avatarFile(url), !FileManager.default.fileExists(atPath: file.path),
-                      let data = try? await client.thumbnail(mxc: url, width: 96, height: 96, crop: true) else { continue }
+                guard let file = ShareInbox.avatarFile(url), !FileManager.default.fileExists(atPath: file.path) else { continue }
+                guard let data = try? await client.thumbnail(mxc: url, width: 96, height: 96, crop: true) else { continue }
+                guard !Task.isCancelled else { return }
                 ShareInbox.saveAvatar(data, for: url)
                 fetched = true
             }
             guard !Task.isCancelled else { return }
             ShareInbox.keepAvatars(urls)
-            if fetched { save() }
+            if fetched {
+                guard !Task.isCancelled else { return }
+                save()
+            }
         }
     }
 }
