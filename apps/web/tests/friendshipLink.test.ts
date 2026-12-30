@@ -4,6 +4,8 @@ import type { Friend } from '@mudrix/core';
 import {
   FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS,
   friendshipLinkDecision,
+  friendshipListMatchKey,
+  friendshipLookupStale,
   friendshipRedirectKey,
 } from '../src/app/pages/client/friendshipLink.ts';
 
@@ -227,4 +229,37 @@ test('the redirect guard key is stable per room and person, and re-arms for a ne
   assert.equal(friendshipRedirectKey(FRIENDSHIP_ROOM, OTHER), key);
   assert.notEqual(friendshipRedirectKey(DM_ROOM, OTHER), key);
   assert.notEqual(friendshipRedirectKey(FRIENDSHIP_ROOM, '@someone-else:example.org'), key);
+});
+
+test('a settled-none lookup is asked again once a matching friendship arrives, then settles', () => {
+  const none = { peerUserId: null, failed: false, matchKey: null };
+  const key = friendshipListMatchKey(FRIENDSHIP_ROOM, true, [friend({ status: 'incoming' })]);
+  assert.ok(key);
+  // Nothing matched when the lookup started: ask again, for an incoming row too (the core
+  // decides what it reveals).
+  assert.equal(friendshipLookupStale(none, key), true);
+  // The fresh lookup records the key it started with, so a second none does not loop.
+  assert.equal(friendshipLookupStale({ ...none, matchKey: key }, key), false);
+  // A changed row (request accepted) is a new match worth one more look.
+  const accepted = friendshipListMatchKey(FRIENDSHIP_ROOM, true, [friend()]);
+  assert.equal(friendshipLookupStale({ ...none, matchKey: key }, accepted), true);
+});
+
+test('only an unmatched, unloaded or non-none lookup is left alone', () => {
+  assert.equal(friendshipListMatchKey(FRIENDSHIP_ROOM, false, [friend()]), null);
+  assert.equal(friendshipListMatchKey(FRIENDSHIP_ROOM, true, [friend({ roomId: DM_ROOM })]), null);
+  assert.equal(friendshipListMatchKey(null, true, [friend()]), null);
+  const key = friendshipListMatchKey(FRIENDSHIP_ROOM, true, [friend()]);
+  assert.equal(
+    friendshipLookupStale({ peerUserId: null, failed: false, matchKey: null }, null),
+    false
+  );
+  assert.equal(
+    friendshipLookupStale({ peerUserId: OTHER, failed: false, matchKey: null }, key),
+    false
+  );
+  assert.equal(
+    friendshipLookupStale({ peerUserId: null, failed: true, matchKey: null }, key),
+    false
+  );
 });

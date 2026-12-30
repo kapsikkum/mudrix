@@ -32,6 +32,8 @@ export interface IncomingCall {
   voiceOnly: boolean;
   /** Ring audibly (DMs and small rooms); otherwise it's a quiet "call started" notice */
   ring: boolean;
+  /** The room is muted: shown on screen, but it neither rings nor asks for attention */
+  muted: boolean;
   /** Set for group rooms, which name the room too */
   roomName: string | null;
 }

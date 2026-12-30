@@ -67,6 +67,12 @@ interface BuiltSubtree {
  * cannot loop forever or repeat the cyclic space. The guard is per path, not
  * global, so a space reached through two different parents (a diamond) is
  * still visited under each parent; its rooms are claimed once, on first visit.
+ *
+ * A space that was already expanded under a joined chain is not expanded
+ * again: all its rooms are claimed by then, so a second pass could only add
+ * empty headers, and re-walking shared branches grows exponentially with
+ * layers of shared spaces. The repeat keeps its own header (with
+ * `includeEmpty`) but not a copy of its sub-spaces.
  */
 export function buildHierarchyItems(
   rootSpaceId: string,
@@ -74,6 +80,7 @@ export function buildHierarchyItems(
 ): HierarchyItem[] {
   const includeEmpty = deps.includeEmpty ?? false;
   const claimed = new Set<string>();
+  const expanded = new Set<string>();
 
   const buildTree = (
     nodeId: string,
@@ -82,6 +89,7 @@ export function buildHierarchyItems(
     ancestorsJoined: boolean,
     ancestors: ReadonlySet<string>
   ): BuiltSubtree => {
+    if (expanded.has(nodeId)) return { rooms: [], spaces: [], activeChain: true };
     const path = new Set(ancestors);
     path.add(nodeId);
     const children = deps.childIds(nodeId);
@@ -118,6 +126,7 @@ export function buildHierarchyItems(
       rooms.push(item);
     }
 
+    if (activeChain) expanded.add(nodeId);
     return { rooms, spaces, activeChain };
   };
 

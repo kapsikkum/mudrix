@@ -19,14 +19,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ThreadList
@@ -63,34 +62,61 @@ fun ThreadListSheet(
     onMarkRead: (String) -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val prefs = LocalPrefs.current
     var sortOpen by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf<List<ThreadInfo>>(emptyList()) }
     var next by remember { mutableStateOf<String?>(null) }
+    var pages by remember { mutableStateOf(0) }
+    var pageFailed by remember { mutableStateOf(false) }
+    var scrollRequested by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    suspend fun load(more: Boolean) {
-        if (!more) {
-            threads = emptyList()
-            next = null
-        }
+    // Cancelling the effect that runs this (a filter switch, closing the sheet) drops the answer, so
+    // pages of one filter never land in the other's list.
+    suspend fun loadPage(from: String?) {
+        val askedMine = mine
         loading = true
         error = null
-        runCatching { client.threads(room.id, mine, if (more) next else null) }
-            .onSuccess { page ->
-                threads = threads + page.threads.filter { new -> threads.none { it.rootEventId == new.rootEventId } }
-                next = page.next
+        try {
+            val page = client.threads(room.id, askedMine, from)
+            if (askedMine != mine || next != from) return
+            threads = threads + page.threads.filter { new -> threads.none { it.rootEventId == new.rootEventId } }
+            next = page.next
+            pages += 1
+            pageFailed = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (askedMine == mine) {
+                error = e.message
+                pageFailed = true
             }
-            .onFailure { error = it.message }
-        loading = false
+        } finally {
+            if (askedMine == mine) {
+                loading = false
+                scrollRequested = false
+            }
+        }
     }
 
-    LaunchedEffect(mine) { load(more = false) }
+    LaunchedEffect(mine) {
+        threads = emptyList()
+        next = null
+        pages = 0
+        pageFailed = false
+        scrollRequested = false
+        loadPage(null)
+    }
 
-    val sorted = threads.sortedByDescending { ThreadList.timeOf(it, prefs.threadSort) }
+    // Newest-first waits for more pages, one after the other, so its top row is not a partial answer
+    val aheadWanted = ThreadList.wantsMorePages(prefs.threadSort, next, pages, pageFailed, threads.size)
+    LaunchedEffect(mine, aheadWanted || scrollRequested, next) {
+        if ((aheadWanted || scrollRequested) && next != null && !loading) loadPage(next)
+    }
+
+    val sorted = if (aheadWanted) emptyList() else threads.sortedByDescending { ThreadList.timeOf(it, prefs.threadSort) }
 
     WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
@@ -124,7 +150,7 @@ fun ThreadListSheet(
                 error?.let { message ->
                     item { Text(message, Modifier.padding(WZ.Space.space6), style = wizardFont(WZ.FontSize.md), color = theme.danger) }
                 }
-                if (threads.isEmpty() && !loading && error == null) {
+                if (threads.isEmpty() && !loading && !aheadWanted && error == null) {
                     item {
                         Text(
                             tr(if (mine) "timeline.threadListEmptyMy" else "timeline.threadListEmpty"),
@@ -144,10 +170,10 @@ fun ThreadListSheet(
                         onMarkRead = { onMarkRead(thread.rootEventId) },
                     ) { onOpen(thread.rootEventId) }
                     if (thread.rootEventId == sorted.lastOrNull()?.rootEventId && next != null && !loading) {
-                        LaunchedEffect(thread.rootEventId) { scope.launch { load(more = true) } }
+                        LaunchedEffect(thread.rootEventId) { scrollRequested = true }
                     }
                 }
-                if (loading) {
+                if (loading || aheadWanted) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
                     }

@@ -26,12 +26,19 @@ interface FakeOptions {
   includeEmpty?: boolean;
 }
 
-const build = (children: Record<string, string[]>, opts: FakeOptions = {}): HierarchyItem[] => {
+const build = (
+  children: Record<string, string[]>,
+  opts: FakeOptions = {},
+  onChildIds: (id: string) => void = () => {}
+): HierarchyItem[] => {
   const spaces = new Set(opts.spaces ?? []);
   const joined = new Set(opts.joined ?? opts.spaces ?? []);
   const rooms = new Set(opts.rooms ?? []);
   const deps: HierarchyBuildDeps = {
-    childIds: (id) => children[id] ?? [],
+    childIds: (id) => {
+      onChildIds(id);
+      return children[id] ?? [];
+    },
     isSpace: (id) => spaces.has(id),
     isJoinedSpace: (id) => joined.has(id),
     includeEmpty: opts.includeEmpty ?? false,
@@ -146,6 +153,38 @@ test('diamond: the shared space is visited under each parent, its room claimed o
     .map((it) => it.categoryKey);
   assert.deepEqual(dKeys, [`${ROOT}::${ROOT}::${L}::${D}`, `${ROOT}::${ROOT}::${R}::${D}`]);
   assert.equal(count(withEmpty, 'shared-room'), 1);
+});
+
+test('layers of shared spaces expand each space once, not once per path', () => {
+  const layers = 16;
+  const spaces = [ROOT];
+  const children: Record<string, string[]> = {};
+  let parents = [ROOT];
+  for (let layer = 0; layer < layers; layer++) {
+    const next = [`!l${layer}a:example.org`, `!l${layer}b:example.org`];
+    for (const parent of parents) children[parent] = next;
+    spaces.push(...next);
+    parents = next;
+  }
+  let lookups = 0;
+  const items = build(children, { spaces }, () => lookups++);
+  assert.deepEqual(items, []);
+  assert.equal(lookups, spaces.length);
+
+  // The shared space still shows under each parent, without its sub-spaces repeated.
+  lookups = 0;
+  const withEmpty = build(children, { spaces, includeEmpty: true }, () => lookups++);
+  assert.equal(lookups, spaces.length);
+  assert.equal(count(withEmpty, '!l15a:example.org'), 2);
+  assert.equal(count(withEmpty, '!l0a:example.org'), 1);
+});
+
+test('a shared space under an unjoined parent still lists its rooms under a joined one', () => {
+  const items = build(
+    { [ROOT]: [L, R], [L]: [D], [R]: [D], [D]: ['shared-room'] },
+    { spaces: [ROOT, L, R, D], joined: [ROOT, R, D], rooms: ['shared-room'] }
+  );
+  assert.deepEqual(labels(items), [`#${R}`, `#${D}`, 'shared-room']);
 });
 
 const foldOptions = (closed: string[] = []): CollectSpaceItemsOptions => ({

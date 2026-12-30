@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  incomingCallMayAlert,
   shouldNotifyReminderInBackground,
   shouldRequestAttentionForIncomingCall,
 } from '../src/bridge/backgroundAlerts.ts';
@@ -35,4 +36,21 @@ test('reminder and incoming-call delivery use the desktop-aware helpers, not doc
   );
   assert.match(call, /shouldRequestAttentionForIncomingCall\(isAppFocused\(\)\)/);
   assert.doesNotMatch(call, /document\.hasFocus\(\)/);
+});
+
+test('a call in a muted room stays quiet, any other room may alert', () => {
+  assert.equal(incomingCallMayAlert({ notificationMode: 'mute' }), false);
+  assert.equal(incomingCallMayAlert({ notificationMode: 'all' }), true);
+  assert.equal(incomingCallMayAlert({ notificationMode: 'mentions' }), true);
+  assert.equal(incomingCallMayAlert({}), true);
+  assert.equal(incomingCallMayAlert(undefined), true);
+});
+
+test('the incoming-call hook gates ringing and attention on the mute check', () => {
+  const call = readFileSync(
+    new URL('../src/app/features/calls/useIncomingCall.ts', import.meta.url),
+    'utf8'
+  );
+  assert.match(call, /ring && !ui\.incoming\.muted/);
+  assert.match(call, /incomingCallMayAlert\(room\) &&\s+shouldRequestAttentionForIncomingCall/);
 });
