@@ -37,8 +37,9 @@ enum ShareSender {
             return ["unknownRoom", "invalidId", "unsupported"].contains(wizard.code)
         }
         if error is URLError || error is CancellationError { return false }
-        let nsError = error as NSError
-        if nsError.domain == NSCocoaErrorDomain { return nsError.code != NSUserCancelledError }
+        if let file = error as? CocoaError {
+            return [.fileNoSuchFile, .fileReadNoSuchFile, .fileReadCorruptFile].contains(file.code)
+        }
         return error is ImagePrep.PrepareError
     }
 
@@ -57,8 +58,9 @@ enum ShareSender {
         let prep = UploadPrep(prefs: prefs, maxUploadBytes: uploadLimit)
         // Shares from an account that never came back are dropped rather than sent by this one
         ShareInbox.expireStale()
+        let onlyAccount = SessionStore.all().count == 1
         let pending = ShareInbox.pending().filter {
-            ShareInbox.belongsToAccount(owner: $0.account, account: account)
+            ShareInbox.belongsToAccount(owner: $0.account, account: account, onlyAccount: onlyAccount)
         }
         if !pending.isEmpty { await BackgroundSync.openStores() }
         for item in pending {
@@ -68,7 +70,8 @@ enum ShareSender {
             let targets = item.effectiveTargets
             var resolved = 0
             var sentRooms: [RoomSummary] = []
-            var permanentFailure = false
+            // Something can never be sent: it is given up, and the rest of the share still goes
+            var gaveUp = false
             func markSent(roomId: String, files: Set<String>, textSent: Bool) {
                 guard let before = current else { return }
                 if let updated = before.removingSent(roomId: roomId, sentFiles: files, textSent: textSent) {
@@ -79,50 +82,40 @@ enum ShareSender {
                 }
             }
             for target in targets {
-                guard !permanentFailure else { break }
-                guard let now = current, now.effectiveTargets.contains(where: { $0.roomId == target.roomId }) else { continue }
-                guard let room = roomList.room(id: target.roomId) else {
-                    // A loaded room list that no longer has the room: the account left it
-                    if roomList.isLoaded { permanentFailure = true }
-                    continue
-                }
+                guard let now = current, now.effectiveTargets.contains(where: { $0.roomId == target.roomId }),
+                      let room = roomList.room(id: target.roomId) else { continue }
                 resolved += 1
                 let timeline = TimelineModel(client: roomList.client, roomId: room.id)
                 await timeline.start()
                 var roomFailed = false
                 for name in target.files {
-                    guard !permanentFailure else { break }
-                    guard let url = ShareInbox.fileURL(name, in: item) else {
-                        roomFailed = true
-                        permanentFailure = true
-                        break
-                    }
+                    guard let url = ShareInbox.fileURL(name, in: item) else { roomFailed = true; continue }
                     if await timeline.sendFile(at: url, prep: prep) {
                         markSent(roomId: target.roomId, files: [name], textSent: false)
                     } else {
                         roomFailed = true
-                        if isPermanentFailure(timeline.sendFailure) { permanentFailure = true }
+                        if isPermanentFailure(timeline.sendFailure) {
+                            gaveUp = true
+                            markSent(roomId: target.roomId, files: [name], textSent: false)
+                        }
                     }
                 }
-                if !permanentFailure, let text = target.text {
+                if let text = target.text {
                     if await timeline.send(text) {
                         markSent(roomId: target.roomId, files: [], textSent: true)
                     } else {
                         roomFailed = true
-                        if isPermanentFailure(timeline.sendFailure) { permanentFailure = true }
+                        if isPermanentFailure(timeline.sendFailure) {
+                            gaveUp = true
+                            markSent(roomId: target.roomId, files: [], textSent: true)
+                        }
                     }
                 }
-                guard !permanentFailure else { break }
                 if !roomFailed {
                     sentRooms.append(room)
                     let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
                     donate(room, avatar: avatar)
                 }
-            }
-            if permanentFailure {
-                ShareInbox.remove(item)
-                CopyToast.shared.show(L10n.format("timeline.sendFailedGeneric"), .error)
-                continue
             }
             // Only a share owed nowhere any more is done with: a failed send keeps its (trimmed) item queued
             switch outcome(remaining: current?.effectiveTargets.count ?? 0, resolved: resolved) {
@@ -135,7 +128,7 @@ enum ShareSender {
                 }
             case .failed:
                 if let current { ShareInbox.update(current) }
-                if handoff { CopyToast.shared.show(L10n.format("timeline.sendFailedGeneric"), .error) }
+                if handoff || gaveUp { CopyToast.shared.show(L10n.format("timeline.sendFailedGeneric"), .error) }
             case .pending:
                 break
             }

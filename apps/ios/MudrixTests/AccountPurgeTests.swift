@@ -38,9 +38,10 @@ final class AccountPurgeTests: XCTestCase {
     }
 
     func testShareOwnershipKeepsAnotherAccountsFiles() {
-        XCTAssertTrue(ShareInbox.belongsToAccount(owner: "@alice:example.org", account: "@alice:example.org"))
-        XCTAssertFalse(ShareInbox.belongsToAccount(owner: "@bob:example.org", account: "@alice:example.org"))
-        XCTAssertFalse(ShareInbox.belongsToAccount(owner: nil, account: "@alice:example.org"))
+        XCTAssertTrue(ShareInbox.belongsToAccount(owner: "@alice:example.org", account: "@alice:example.org", onlyAccount: false))
+        XCTAssertFalse(ShareInbox.belongsToAccount(owner: "@bob:example.org", account: "@alice:example.org", onlyAccount: true))
+        XCTAssertFalse(ShareInbox.belongsToAccount(owner: nil, account: "@alice:example.org", onlyAccount: false))
+        XCTAssertTrue(ShareInbox.belongsToAccount(owner: nil, account: "@alice:example.org", onlyAccount: true))
         // Clearing the account signing out keeps another account's entry and removes legacy ownerless ones
         XCTAssertTrue(ShareInbox.clearsOnSignOut(owner: "@alice:example.org", account: "@alice:example.org"))
         XCTAssertFalse(ShareInbox.clearsOnSignOut(owner: "@alice:example.org", account: "@bob:example.org"))
@@ -69,11 +70,10 @@ final class AccountPurgeTests: XCTestCase {
         XCTAssertEqual(roundTrip.account, "@alice:example.org")
         XCTAssertNil(item.removingSent(roomId: "!a:example.org", sentFiles: ["0/a.jpg"], textSent: true))
 
-        // An item queued before the owner was stored still decodes; no account may send it
+        // An item queued before the owner was stored still decodes
         let legacyItem = try JSONDecoder().decode(ShareInbox.Item.self, from: Data(
             #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","roomId":"!a:example.org","text":"hi","files":["0/a.jpg"]}"#.utf8))
         XCTAssertNil(legacyItem.account)
-        XCTAssertFalse(ShareInbox.belongsToAccount(owner: legacyItem.account, account: "@alice:example.org"))
         XCTAssertTrue(ShareInbox.clearsOnSignOut(owner: legacyItem.account, account: "@alice:example.org"))
     }
 
@@ -91,6 +91,7 @@ final class AccountPurgeTests: XCTestCase {
         XCTAssertFalse(ShareSender.isPermanentFailure(WizardError(code: "homeserver", message: "x")))
         XCTAssertFalse(ShareSender.isPermanentFailure(URLError(.notConnectedToInternet)))
         XCTAssertFalse(ShareSender.isPermanentFailure(CancellationError()))
+        XCTAssertFalse(ShareSender.isPermanentFailure(CocoaError(.fileWriteOutOfSpace)))
         XCTAssertFalse(ShareSender.isPermanentFailure(nil))
     }
 

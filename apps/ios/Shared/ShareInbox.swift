@@ -53,7 +53,7 @@ enum ShareInbox {
         let text: String?
         let files: [String]
         /// The account whose share sheet queued the share; missing in items queued by older
-        /// versions, which no account sends
+        /// versions
         var account: String? = nil
         /// Per-room progress once a send has partly succeeded; missing in items queued by older versions,
         /// which are then owed the whole share in every room
@@ -128,10 +128,10 @@ enum ShareInbox {
         var rooms: [RoomEntry]
     }
 
-    /// Whether a share or room list stamped with [owner] belongs to [account]. Entries from older
-    /// versions have no owner and match no account, so no account uses or sends them.
-    static func belongsToAccount(owner: String?, account: String) -> Bool {
-        owner == account
+    /// Whether [account] may send a share queued by [owner]. Shares from older versions have no owner:
+    /// they can only be this account's when it is the only one on the device.
+    static func belongsToAccount(owner: String?, account: String, onlyAccount: Bool) -> Bool {
+        owner == account || (owner == nil && onlyAccount)
     }
 
     /// Whether an entry owned by [owner] is removed when [account] signs out. Ownerless entries
