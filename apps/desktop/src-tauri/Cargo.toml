@@ -83,9 +83,6 @@ webkit2gtk = { version = "2.0", features = ["v2_40"] }
 # Read-only WebKitGTK local-storage import (#436). The desktop Matrix core's
 # bundled-sqlite feature already enables bundling for this same rusqlite version.
 rusqlite = { version = "0.43", default-features = false }
-# Previews of videos (src/video_frame.rs); the versions that go with gtk 0.18
-gst = { package = "gstreamer", version = "0.21" }
-gst-app = { package = "gstreamer-app", version = "0.21" }
 
 [target.'cfg(windows)'.dependencies]
 # The version tauri-plugin-notification uses; toasts under our own AppUserModelID (see toast.rs)

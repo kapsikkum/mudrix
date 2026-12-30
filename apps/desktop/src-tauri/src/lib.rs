@@ -34,8 +34,6 @@ mod time_format;
 mod toast;
 mod tray;
 mod update;
-#[cfg(target_os = "linux")]
-mod video_frame;
 
 use std::sync::Mutex;
 
@@ -763,10 +761,6 @@ pub fn run() {
             logs::write_web_log,
             media_stream::media_stream_open,
             media_stream::media_stream_close,
-            #[cfg(target_os = "linux")]
-            video_frame::video_frame_of,
-            #[cfg(target_os = "linux")]
-            video_frame::video_frame,
             clipboard::clipboard_files,
             clipboard::read_file_paths,
             set_background_color,

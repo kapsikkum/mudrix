@@ -1,5 +1,5 @@
-//! Serves timeline media to the webview over `http://127.0.0.1:<port>/<id>`. WebKitGTK refuses to
-//! play a `<video>` from a custom URI scheme, and HTTP gives the player byte ranges it can seek in.
+//! Serves timeline media to the webview over `http://127.0.0.1:<port>/<id>`. HTTP gives the
+//! player byte ranges it can seek in.
 
 use std::sync::Arc;
 use tauri::Manager;
