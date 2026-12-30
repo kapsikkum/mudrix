@@ -37,6 +37,15 @@ import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
+import {
+  applyFirstPage,
+  applyFirstPageError,
+  applyNextPage,
+  emptyThreadListView,
+  threadListKey,
+  viewFor,
+  type ThreadListView,
+} from './threadListView';
 import * as css from './ThreadListPanel.css';
 import * as panelCss from './SidePanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
@@ -91,73 +100,52 @@ export function ThreadListPanel({
   const isDesktop = useMediaQuery('(min-width: 769px)') && !overlay;
   const sheetRef = useRef<HTMLElement>(null);
   useSwipeDownDismiss({ enabled: overlay, sheetRef, onClose });
-  const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const viewKey = threadListKey(roomId, filter);
+  const [storedView, setStoredView] = useState<ThreadListView>(() => emptyThreadListView(viewKey));
+  const { threads: allThreads, status } = viewFor(storedView, viewKey);
   const [retryTick, setRetryTick] = useState(0);
-  const nextRef = useRef<string | null>(null);
-  const paginatingRef = useRef(false);
+  const paginatingRef = useRef<string | null>(null);
   const { data: members } = useMembers(roomId);
   const lastActivity = useRoom(roomId)?.lastActivity;
 
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
 
   useEffect(() => {
-    setAllThreads([]);
-    setStatus('loading');
-    nextRef.current = null;
-    paginatingRef.current = false;
-  }, [roomId]);
-
-  useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const page = await client.threads(roomId, false, null);
+        const page = await client.threads(roomId, filter === 'my', null);
         if (cancelled) return;
-        setAllThreads((prev) => {
-          if (prev.length === 0) {
-            nextRef.current = page.next;
-            return page.threads;
-          }
-          const fresh = new Set(page.threads.map((th) => th.rootEventId));
-          return [...page.threads, ...prev.filter((th) => !fresh.has(th.rootEventId))];
-        });
-        setStatus('ready');
+        setStoredView((prev) => applyFirstPage(prev, viewKey, page));
       } catch (err) {
         console.error('[ThreadListPanel] failed to fetch thread list', err);
-        // A refresh that fails keeps the list already shown.
-        if (!cancelled) setStatus((prev) => (prev === 'ready' ? prev : 'error'));
+        if (!cancelled) setStoredView((prev) => applyFirstPageError(prev, viewKey));
       }
     };
     load();
     return () => {
       cancelled = true;
     };
-  }, [client, roomId, lastActivity, retryTick]);
+  }, [client, roomId, filter, viewKey, lastActivity, retryTick]);
 
+  const next = viewFor(storedView, viewKey).next;
   const loadMore = useCallback(async () => {
-    const from = nextRef.current;
-    if (!from || paginatingRef.current) return;
-    paginatingRef.current = true;
+    if (!next || paginatingRef.current === viewKey) return;
+    paginatingRef.current = viewKey;
     try {
-      const page = await client.threads(roomId, false, from);
-      nextRef.current = page.next;
-      setAllThreads((prev) => {
-        const known = new Set(prev.map((th) => th.rootEventId));
-        return [...prev, ...page.threads.filter((th) => !known.has(th.rootEventId))];
-      });
+      const page = await client.threads(roomId, filter === 'my', next);
+      setStoredView((prev) => applyNextPage(prev, viewKey, next, page));
     } catch (err) {
       console.error('[ThreadListPanel] failed to paginate thread list', err);
     } finally {
-      paginatingRef.current = false;
+      if (paginatingRef.current === viewKey) paginatingRef.current = null;
     }
-  }, [client, roomId]);
+  }, [client, roomId, filter, viewKey, next]);
 
   const threads = useMemo(() => {
-    const list = filter === 'my' ? allThreads.filter((th) => th.participated) : allThreads;
     const sortTs = sort === 'newest' ? (th: ThreadInfo) => th.timestamp : latestTs;
-    return [...list].sort((a, b) => sortTs(b) - sortTs(a));
-  }, [allThreads, filter, sort]);
+    return [...allThreads].sort((a, b) => sortTs(b) - sortTs(a));
+  }, [allThreads, sort]);
 
   const hasAnyUnread = allThreads.some((th) => threadUnreads.has(th.rootEventId));
 
@@ -316,7 +304,7 @@ export function ThreadListPanel({
               variant="secondary"
               size="sm"
               onClick={() => {
-                setStatus('loading');
+                setStoredView((prev) => ({ ...viewFor(prev, viewKey), status: 'loading' }));
                 setRetryTick((n) => n + 1);
               }}
             >
