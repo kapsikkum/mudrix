@@ -11,3 +11,13 @@ export function shouldNotifyReminderInBackground(isVisible: boolean, isFocused: 
 export function shouldRequestAttentionForIncomingCall(isFocused: boolean): boolean {
   return !isFocused;
 }
+
+/**
+ * Whether a call in this room may ring or ask for the desktop's attention. A muted room keeps
+ * its call on screen but stays quiet; an unknown room (not synced yet) is not muted.
+ */
+export function incomingCallMayAlert(
+  room: { notificationMode?: string | null } | undefined
+): boolean {
+  return room?.notificationMode !== 'mute';
+}

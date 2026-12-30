@@ -7,7 +7,10 @@ import { callActionsAtom, callUiAtom, type IncomingCall } from '@/app/store/atom
 import { notificationBannersAtom } from '@/app/store/atoms/settings';
 import { closeBrowserNotification, showBrowserNotification } from '@/app/hooks/useNotifications';
 import { isAppFocused } from '@/bridge/windowActivity';
-import { shouldRequestAttentionForIncomingCall } from '@/bridge/backgroundAlerts';
+import {
+  incomingCallMayAlert,
+  shouldRequestAttentionForIncomingCall,
+} from '@/bridge/backgroundAlerts';
 import { formatUserId, isDmRoom } from '@/util/matrix';
 import { useOpenCallRoom } from './useReturnToCall';
 import { loopSoundKind } from '@/util/notificationSounds';
@@ -27,7 +30,7 @@ export function useIncomingCall(client: MudrixClient | null) {
   const tRef = useRef(t);
   tRef.current = t;
 
-  const ringing = !!ui.incoming?.ring;
+  const ringing = !!ui.incoming?.ring && !ui.incoming.muted;
   useEffect(() => {
     if (!ringing) return undefined;
     return loopSoundKind('ring') ?? undefined;
@@ -72,7 +75,7 @@ export function useIncomingCall(client: MudrixClient | null) {
     const notify = (call: CoreIncomingCall, title: string, tag?: string) => {
       if (!store.get(notificationBannersAtom)) return;
       const room = store.get(roomsByIdAtom).get(call.roomId);
-      if (room?.notificationMode === 'mute') return;
+      if (!incomingCallMayAlert(room)) return;
       const body = tRef.current(
         call.intent === 'audio' ? 'timeline.voiceCall' : 'timeline.videoCall'
       );
@@ -111,10 +114,15 @@ export function useIncomingCall(client: MudrixClient | null) {
           callerName,
           voiceOnly: call.intent === 'audio',
           ring: call.ring,
+          muted: !incomingCallMayAlert(room),
           roomName: isDmRoom(room) ? null : (call.roomName ?? room.name),
         },
       }));
-      if (!shown && shouldRequestAttentionForIncomingCall(isAppFocused())) {
+      if (
+        !shown &&
+        incomingCallMayAlert(room) &&
+        shouldRequestAttentionForIncomingCall(isAppFocused())
+      ) {
         window.desktopAPI?.requestAttention?.(true);
         notify(call, tRef.current('call.isCalling', { name: callerName }), ringTag(call.roomId));
       }
