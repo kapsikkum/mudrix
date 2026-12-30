@@ -2089,7 +2089,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Odtwórz",
-    "pause": "Wstrzymaj"
+    "pause": "Wstrzymaj",
+    "unplayable": "Tego dźwięku nie można tu odtworzyć"
   },
   "voice": {
     "stats": {

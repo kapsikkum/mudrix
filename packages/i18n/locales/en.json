@@ -1995,7 +1995,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Play",
-    "pause": "Pause"
+    "pause": "Pause",
+    "unplayable": "This audio can't be played here"
   },
   "voice": {
     "stats": {

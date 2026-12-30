@@ -47,6 +47,7 @@ import { useRoomMediaViewer } from './RoomMediaViewer';
 import { StickerPackPreviewModal, useStickerPackPreview } from './StickerPackPreviewModal';
 import { linkPreviewsAtom, prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
+import type { AudioSource } from '@/app/hooks/useAudioPlayback';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { PollViewer } from './PollViewer';
@@ -480,6 +481,7 @@ interface MessageContentProps {
   onMentionClick?: (userId: string, rect: DOMRect) => void;
   optimisticBody?: string | null;
   requestFullRes?: (force?: boolean) => Promise<string | null>;
+  openAudioStream?: AudioSource['openStream'];
   mediaCover?: MediaCover | null;
   onRevealMedia?: () => void;
   videoLoad?: ManualVideoLoad | null;
@@ -507,6 +509,7 @@ export function MessageContent({
   roomId,
   optimisticBody = null,
   requestFullRes,
+  openAudioStream,
   mediaCover = null,
   onRevealMedia,
   videoLoad = null,
@@ -781,6 +784,7 @@ export function MessageContent({
         eventId={event.eventId}
         src={mediaSrc}
         loadSrc={requestFullRes}
+        openStream={openAudioStream}
         client={client}
         media={media}
         fileName={fileName}
@@ -992,6 +996,7 @@ export function MessageContent({
               mediaFailure={media.failure}
               onRetryMedia={media.retry}
               requestFullRes={media.requestFullRes}
+              openAudioStream={media.openAudioStream}
               isRedacted={false}
               isEventDecrypting={false}
               isUndecryptable={false}

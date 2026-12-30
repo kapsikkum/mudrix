@@ -1995,7 +1995,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Abspielen",
-    "pause": "Pausieren"
+    "pause": "Pausieren",
+    "unplayable": "Diese Audiodatei kann hier nicht abgespielt werden"
   },
   "voice": {
     "stats": {

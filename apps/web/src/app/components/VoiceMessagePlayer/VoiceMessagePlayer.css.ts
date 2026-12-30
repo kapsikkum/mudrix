@@ -54,3 +54,8 @@ export const time = style({
   minWidth: '34px',
   textAlign: 'end',
 });
+
+export const failure = style({
+  fontSize: fontSize.xs,
+  color: vars.color.error,
+});

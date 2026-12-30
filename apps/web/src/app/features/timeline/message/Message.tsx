@@ -459,6 +459,7 @@ export const Message = memo(function Message({
     loadPlainMedia,
     videoLoad,
     requestFullRes,
+    openAudioStream,
     onMediaError,
   } = useDecryptedMedia(event, client, { enabled: mediaEnabled, targetRef: msgRowRef });
 
@@ -964,6 +965,7 @@ export const Message = memo(function Message({
         roomId={roomId}
         optimisticBody={optimisticBody}
         requestFullRes={requestFullRes}
+        openAudioStream={openAudioStream}
         videoLoad={videoLoad}
         onMediaError={onMediaError}
         mediaCover={mediaCover}

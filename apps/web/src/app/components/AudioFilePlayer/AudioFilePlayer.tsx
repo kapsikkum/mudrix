@@ -3,6 +3,7 @@ import { DownloadSimpleIcon, PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import type { MediaInfo, MudrixClient } from '@mudrix/core';
 import { AudioVolume } from '@/app/components/AudioVolume/AudioVolume';
+import { Spinner } from '@/app/components/Spinner';
 import { RangeInput } from '@/app/components/Slider';
 import { Tooltip } from '@/app/components/Tooltip';
 import { useSaveMedia } from '@/app/features/timeline/message/useSaveMedia';
@@ -27,7 +28,7 @@ function formatTime(sec: number): string {
 export function AudioFilePlayer({ client, media, fileName, size, ...source }: Props) {
   const { t } = useTranslation();
   const playback = useAudioPlayback(source);
-  const { playing, loading, currentTime, toggle } = playback;
+  const { playing, loading, failure, currentTime, toggle } = playback;
   const duration = playback.duration ?? 0;
 
   const saveMedia = useSaveMedia(client);
@@ -49,7 +50,13 @@ export function AudioFilePlayer({ client, media, fileName, size, ...source }: Pr
         aria-busy={loading}
         aria-label={playing ? t('voiceMessagePlayer.pause') : t('voiceMessagePlayer.play')}
       >
-        {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
+        {loading ? (
+          <Spinner size="sm" />
+        ) : playing ? (
+          <PauseIcon size={16} weight="fill" />
+        ) : (
+          <PlayIcon size={16} weight="fill" />
+        )}
       </button>
 
       <div className={css.body}>
@@ -59,21 +66,27 @@ export function AudioFilePlayer({ client, media, fileName, size, ...source }: Pr
           </Tooltip>
           {size !== undefined && <span className={css.size}>{formatFileSize(size)}</span>}
         </div>
-        <div className={css.timelineRow}>
-          <RangeInput
-            max={duration > 0 ? duration : 1}
-            step={0.1}
-            value={duration > 0 ? currentTime : 0}
-            disabled={duration <= 0}
-            aria-label={t('call.watchTogether.seek')}
-            aria-valuetext={formatTime(currentTime)}
-            onChange={playback.seek}
-          />
-          <span className={css.time}>
-            {duration > 0 ? formatTime(playing ? duration - currentTime : duration) : '--:--'}
+        {failure ? (
+          <span className={css.failure} role="alert">
+            {t(failure === 'load' ? 'timeline.mediaRetry' : 'voiceMessagePlayer.unplayable')}
           </span>
-          <AudioVolume />
-        </div>
+        ) : (
+          <div className={css.timelineRow}>
+            <RangeInput
+              max={duration > 0 ? duration : 1}
+              step={0.1}
+              value={duration > 0 ? currentTime : 0}
+              disabled={duration <= 0}
+              aria-label={t('call.watchTogether.seek')}
+              aria-valuetext={formatTime(currentTime)}
+              onChange={playback.seek}
+            />
+            <span className={css.time}>
+              {duration > 0 ? formatTime(playing ? duration - currentTime : duration) : '--:--'}
+            </span>
+            <AudioVolume />
+          </div>
+        )}
       </div>
 
       <Tooltip content={t('common.download')}>

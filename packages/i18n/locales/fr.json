@@ -1995,7 +1995,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Lire",
-    "pause": "Pause"
+    "pause": "Pause",
+    "unplayable": "Ce fichier audio ne peut pas être lu ici"
   },
   "voice": {
     "stats": {

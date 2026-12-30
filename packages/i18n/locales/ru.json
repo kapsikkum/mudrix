@@ -2089,7 +2089,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Воспроизвести",
-    "pause": "Пауза"
+    "pause": "Пауза",
+    "unplayable": "Это аудио нельзя воспроизвести здесь"
   },
   "voice": {
     "stats": {

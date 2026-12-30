@@ -1995,7 +1995,8 @@
   },
   "voiceMessagePlayer": {
     "play": "Oynat",
-    "pause": "Duraklat"
+    "pause": "Duraklat",
+    "unplayable": "Bu ses burada oynatılamıyor"
   },
   "voice": {
     "stats": {

@@ -30,10 +30,13 @@ import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
+import type { AudioStream } from '@/app/hooks/useAudioPlayback';
 import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
 const MANUAL_VIDEO_MIN_BYTES = 8 * 1024 * 1024;
+// Smaller audio loads whole: that takes no longer, and the copy is kept for the next time.
+const STREAM_AUDIO_MIN_BYTES = 1024 * 1024;
 /** Marks a stream's second try. The shell ignores it, and the player sees a new address. */
 const STREAM_RETRY = '?again';
 
@@ -225,6 +228,8 @@ export function useDecryptedMedia(
   videoLoad: ManualVideoLoad | null;
   /** `force` skips the in-memory blob URL cache (its URL may have been revoked). */
   requestFullRes: (force?: boolean) => Promise<string | null>;
+  /** Plays audio while it downloads; null where that isn't possible or a copy is already here. */
+  openAudioStream: () => Promise<AudioStream | null>;
   /** The streamed video failed to play: fall back to loading the whole file */
   onMediaError: () => void;
 } {
@@ -686,6 +691,27 @@ export function useDecryptedMedia(
     [client, fullCacheKey, mxcUrl]
   );
 
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
+  const openAudioStream = useCallback(async (): Promise<AudioStream | null> => {
+    const audio = mediaRef.current;
+    if (!isLinuxDesktop || !audio?.source) return null;
+    const { source } = audio;
+    const size = typeof audio.size === 'number' && audio.size >= 0 ? audio.size : undefined;
+    if (size !== undefined && size < STREAM_AUDIO_MIN_BYTES) return null;
+    const cached = fullCacheKey
+      ? await resolveCached(fullCacheKey)
+      : mxcUrl && getCachedBlobUrl(mediaBlobCacheKey(mxcUrl));
+    if (cached) return null;
+    const shell = client as unknown as { ready: Promise<number> };
+    const url = await openMediaStream(shell, source, audio.mimetype, size);
+    return {
+      url,
+      retryUrl: url + STREAM_RETRY,
+      close: () => void closeMediaStream(shell, source).catch(() => {}),
+    };
+  }, [client, fullCacheKey, mxcUrl]);
+
   // Cache entries are managed by mediaCache.ts: the in-memory blob URL cache
   // is an LRU (2000 entries) and the persistent decrypted-media store is
   // capped by size/count with LRU eviction and wiped on logout. We do NOT
@@ -749,6 +775,7 @@ export function useDecryptedMedia(
     loadPlainMedia,
     videoLoad,
     requestFullRes,
+    openAudioStream,
     onMediaError,
   };
 }
