@@ -34,6 +34,8 @@ import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desk
 
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
 const MANUAL_VIDEO_MIN_BYTES = 8 * 1024 * 1024;
+/** Marks a stream's second try. The shell ignores it, and the player sees a new address. */
+const STREAM_RETRY = '?again';
 
 export interface ManualVideoLoad {
   /** True while the video is not loaded and waits for the user to start it (or is being fetched). */
@@ -368,7 +370,14 @@ export function useDecryptedMedia(
     // An element with no source of its own (a poster-only placeholder, or the render between two
     // sources) reports an error too; that is not the stream failing, and treating it as one leaves
     // the message without a player until it is reopened.
-    if (streaming && streamUrl) setStreamFailedKey(streamKey);
+    if (!streaming || !streamUrl) return;
+    // One more try from the shell: it breaks off when the message gave a wrong size, and then
+    // serves what it has without one. The whole-file download would refuse the larger file.
+    if (streamKey !== null && !streamUrl.endsWith(STREAM_RETRY)) {
+      setStream({ key: streamKey, url: streamUrl + STREAM_RETRY });
+    } else {
+      setStreamFailedKey(streamKey);
+    }
   }, [streaming, streamKey, streamUrl]);
 
   const videoNeedsClick =
