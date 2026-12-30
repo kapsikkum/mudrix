@@ -490,6 +490,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         avatarUrl = stored.avatarUrl
         val roomList = RoomListModel(client, scope)
         this.roomList = roomList
+        roomList.onNotificationModeChanged = { roomId -> CallManager.shared.notificationModeChanged(roomId) }
         media = MediaLoader(client)
         uploadLimit = DEFAULT_UPLOAD_LIMIT
         uploadLimitKnown = false

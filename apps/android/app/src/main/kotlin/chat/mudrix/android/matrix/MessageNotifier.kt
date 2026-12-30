@@ -50,7 +50,6 @@ import chat.mudrix.android.ui.theme.MudrixTheme
 import chat.mudrix.core.IncomingCall
 import chat.mudrix.core.Notification
 import chat.mudrix.core.NotificationKind
-import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.MudrixClient
@@ -631,7 +630,8 @@ class MessageNotifier {
         if (!(prefs.notificationBanners || prefs.notificationSounds) || !canPost()) return
         // The ring watch outlives the screen, so the room list may come from the session
         val roomList = currentRoomList() ?: return
-        if (roomList.room(roomId)?.notificationMode == NotificationMode.mute) return
+        val room = roomList.room(roomId)
+        if (!incomingCallMayAlert(room?.let { roomList.notificationMode(it) })) return
         val userId = roomList.client.userId ?: return
         val sound = prefs.notificationSounds
         val title = L10n.format("call.missedFrom", callerName)

@@ -95,6 +95,7 @@ import chat.mudrix.core.CallStatus
 import chat.mudrix.core.IncomingCall
 import chat.mudrix.core.IncomingCallEvent
 import chat.mudrix.core.MediaState
+import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RingEnd
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.Subscription
@@ -145,6 +146,10 @@ data class RingingCall(
     /** Rings audibly (DMs and small rooms), or only tells of a call in a larger room */
     val ring: Boolean,
 )
+
+/** Whether a call in a room with this notification mode may ring or notify; a room not synced yet may. */
+internal fun incomingCallMayAlert(notificationMode: NotificationMode?): Boolean =
+    notificationMode != NotificationMode.mute
 
 /** An emoji you can send into a call */
 data class CallReaction(val emoji: String, val name: String) {
@@ -1288,15 +1293,25 @@ class CallManager {
 
     private fun incomingEvent(event: IncomingCallEvent) {
         when (event) {
-            is IncomingCallEvent.Ringing -> ringIn(event.call)
+            is IncomingCallEvent.Ringing -> ringIn(event.call, notificationMode(event.call.roomId))
             is IncomingCallEvent.Ended -> ringEnded(event.call, event.reason)
         }
     }
 
+    private fun notificationMode(roomId: String): NotificationMode? {
+        val roomList = MudrixApplication.instance.session.roomList ?: return null
+        val room = roomList.room(roomId) ?: return null
+        return roomList.notificationMode(room)
+    }
+
     /** A ring in the room already showing replaces it; one in another room is ignored meanwhile */
-    private fun ringIn(call: IncomingCall) {
+    private fun ringIn(call: IncomingCall, mode: NotificationMode?) {
         val shown = incoming
         Log.i(TAG, "ring ${call.eventId} in ${call.roomId}, showing ${shown?.eventId}")
+        if (!incomingCallMayAlert(mode)) {
+            if (shown?.roomId == call.roomId) dismissIncoming()
+            return
+        }
         if (shown?.eventId == call.eventId) return
         if ((shown != null && shown.roomId != call.roomId) || isInCall(call.roomId)) return
         val ringing = RingingCall(
@@ -1339,12 +1354,13 @@ class CallManager {
      * A ring that came by push, while the app may be closed: rings at once, then wakes the session so
      * the sync can tell when it ends. Another account's ring, or a call in a large room, only notifies.
      */
-    fun ringPushed(userId: String, call: IncomingCall) {
+    fun ringPushed(userId: String, call: IncomingCall, mode: NotificationMode?) {
+        if (!incomingCallMayAlert(mode)) return
         if (!call.ring || userId != SessionStore.active()?.session?.userId) {
             MessageNotifier.shared.incomingCall(userId, call)
             return
         }
-        ringIn(call)
+        ringIn(call, mode)
         if (incoming?.eventId != call.eventId) return
         wokeForRing = !onScreen()
         scope.launch {
@@ -1440,6 +1456,13 @@ class CallManager {
         if (missed && call.ring) {
             MessageNotifier.shared.missedCall(call.roomId, call.senderName ?: call.sender, call.roomName)
         }
+    }
+
+    /** The room's mode changed while a ring shows: stop it if the room was muted */
+    fun notificationModeChanged(roomId: String) {
+        val call = incoming ?: return
+        if (call.roomId != roomId) return
+        if (!incomingCallMayAlert(notificationMode(roomId))) dismissIncoming()
     }
 
     fun acceptIncoming(session: MatrixSession) {

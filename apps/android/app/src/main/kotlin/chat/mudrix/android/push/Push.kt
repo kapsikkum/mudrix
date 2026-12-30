@@ -147,7 +147,13 @@ object Push {
                 null
             }
             if (call != null) {
-                withContext(Dispatchers.Main) { CallManager.shared.ringPushed(userId, call) }
+                val mode = try {
+                    withTimeoutOrNull(FETCH_TIMEOUT_MS) { client.roomNotificationMode(roomId) }
+                } catch (error: Exception) {
+                    if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                    null
+                }
+                withContext(Dispatchers.Main) { CallManager.shared.ringPushed(userId, call, mode) }
                 return
             }
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }

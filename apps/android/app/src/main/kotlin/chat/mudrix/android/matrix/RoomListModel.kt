@@ -171,6 +171,8 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     suspend fun decline(invite: RoomSummary) = client.declineInvite(invite.id)
 
     private val notificationOverrides = mutableStateMapOf<String, NotificationMode?>()
+    /** Called with a room id when its notification mode changes, so a ring can stop or start */
+    var onNotificationModeChanged: ((String) -> Unit)? = null
     val linkNames = RoomLinkNames(client, scope)
 
     fun notificationMode(room: RoomSummary): NotificationMode? =
@@ -180,8 +182,10 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         val had = room.id in notificationOverrides
         val previous = notificationOverrides[room.id]
         notificationOverrides[room.id] = mode
+        onNotificationModeChanged?.invoke(room.id)
         runCatching { client.setRoomNotificationMode(room.id, mode) }.onFailure {
             if (had) notificationOverrides[room.id] = previous else notificationOverrides.remove(room.id)
+            onNotificationModeChanged?.invoke(room.id)
         }
     }
 
@@ -536,6 +540,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     }
 
     private fun apply(diffs: List<ListDiff<RoomSummary>>) {
+        val previousModes = joinedRooms.associate { it.id to notificationMode(it) }
         diffs.forEach { it.applyTo(rooms) }
         joinedRooms = rooms.filter { !it.isInvite && !it.isKnocked }
         knockedIds = rooms.filter { it.isKnocked && !it.isInvite }.mapTo(mutableSetOf()) { it.id }
@@ -543,6 +548,9 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
             if (room.id in notificationOverrides && notificationOverrides[room.id] == room.notificationMode) {
                 notificationOverrides.remove(room.id)
             }
+        }
+        joinedRooms.forEach { room ->
+            if (previousModes[room.id] != notificationMode(room)) onNotificationModeChanged?.invoke(room.id)
         }
         invites = rooms.filter { it.isInvite }
         mentionRooms = joinedRooms.filter { mentionCountOf(it) > 0 }
