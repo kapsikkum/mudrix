@@ -124,7 +124,10 @@ async function uploadFile(
     report('preparing', 0);
     const turn = encoding.then(() => {
       signal.throwIfAborted();
-      return prepare(signal, (fraction) => report('preparing', fraction));
+      // An earlier try may have made it by now
+      return (
+        job.prepared.get(item.id) ?? prepare(signal, (fraction) => report('preparing', fraction))
+      );
     });
     encoding = turn.catch(() => {});
     file = await turn;
@@ -224,7 +227,10 @@ async function run(job: Job): Promise<void> {
   const files = job.message.files;
   const total = files.reduce((sum, { file }) => sum + file.size, 0);
   const stages = new Map<string, { stage: 'preparing' | 'uploading'; fraction: number }>();
+  // The other files go on after one has failed, but no longer say anything about the message
+  let ended = false;
   const report = () => {
+    if (ended) return;
     const uploading = [...stages.values()].some((s) => s.stage === 'uploading');
     // While a video is encoded that is what there is to wait for
     const preparing = files.find((f) => stages.get(f.id)?.stage === 'preparing');
@@ -262,12 +268,13 @@ async function run(job: Job): Promise<void> {
       sent.forEach(forgetAttachmentUpload);
       update(job, {
         files: job.message.files.filter((f) => !sent.has(f.id)),
-        text: part.type === 'text' ? null : job.message.text,
+        text: part.text ? null : job.message.text,
       });
     }
     jobs.delete(job.message.id);
     publish(job.message.key);
   } catch (error) {
+    ended = true;
     if (signal.aborted) return;
     update(job, { phase: 'failed', progress: null, error: getErrorMessage(error) });
   }

@@ -73,6 +73,9 @@ function fakeRoom() {
       }
       sent.push(file.filename);
     },
+    sendGallery: async (gallery: { caption: string | null }) => {
+      sent.push(`gallery: ${gallery.caption}`);
+    },
     sendMessage: async (_kind: string, body: string) => {
       sent.push(body);
     },
@@ -180,6 +183,64 @@ test('another try after a failed send does not repeat what is already out', asyn
   retryOutgoing(getOutbox('r4')[0].id);
   await settle();
   assert.deepEqual(room.sent, ['hello', 'r4-a.bin', 'r4-b.bin']);
+});
+
+test('a file that goes on after another failed does not hide the failure', async () => {
+  const room = fakeRoom();
+  send(room, 'r7', ['a', 'b']);
+  await settle();
+  room.uploads[0].fail(new Error('offline'));
+  await settle();
+  room.uploads[1].finish();
+  await settle();
+  const [failed] = getOutbox('r7');
+  assert.equal(failed.phase, 'failed');
+  retryOutgoing(failed.id);
+  await settle();
+  // The one that made it is not uploaded again
+  assert.equal(room.uploads.length, 3);
+  room.uploads[2].finish();
+  await settle();
+  assert.deepEqual(room.sent, ['r7-a.bin', 'r7-b.bin']);
+});
+
+test('text that went out with a gallery does not come back', async () => {
+  const room = fakeRoom();
+  const files = [partFile('g1', 'image/png'), partFile('g2', 'application/pdf')].map((f) => ({
+    ...f,
+    previewUrl: '',
+    spoiler: false,
+  }));
+  let restored = 0;
+  sendWithFiles(
+    { key: 'r8', text: text('hi'), replyTo: null, files },
+    [
+      { type: 'gallery', fileIds: ['g1'], text: text('hi'), replyTo: null },
+      {
+        type: 'file',
+        fileId: 'g2',
+        caption: '',
+        text: null,
+        extraContent: null,
+        replyTo: null,
+      },
+    ],
+    {
+      getTimeline: room.getTimeline,
+      myId: '@me:x',
+      checkFile: () => {},
+      restoreText: () => {
+        restored += 1;
+      },
+    }
+  );
+  await settle();
+  room.uploads.forEach((u) => u.finish());
+  room.failNextSend();
+  await settle();
+  assert.deepEqual(room.sent, ['gallery: hi']);
+  cancelOutgoing(getOutbox('r8')[0].id);
+  assert.equal(restored, 0);
 });
 
 test('a big file does not hold up what is sent after it', async () => {
