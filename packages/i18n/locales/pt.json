@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Falha ao enviar",
     "roomMentionNotify": "Notificar todos na sala",
     "uploadFailed": "Falha no envio: {{error}}",
-    "uploadFailedMany": "{{failed}} de {{total}} arquivos falharam ao enviar",
     "report": "Denunciar mensagem",
     "reportTitle": "Denunciar conteúdo ao administrador do seu homeserver",
     "reportDesc": "Denunciar esta mensagem enviará o seu \"ID de evento\" exclusivo ao administrador do seu homeserver. Se as mensagens desta sala estiverem criptografadas, o administrador não poderá ler o texto das mensagens nem ver arquivos ou imagens.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Você não pode enviar mensagens nesta sala",
     "threadsSortActivity": "Atividade recente",
-    "threadsSortNewest": "Mais recentes primeiro"
+    "threadsSortNewest": "Mais recentes primeiro",
+    "sending": "Enviando…"
   },
   "call": {
     "event": {

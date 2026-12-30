@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Gönderilemedi",
     "roomMentionNotify": "Odadaki herkese bildirim gönder",
     "uploadFailed": "Yükleme başarısız: {{error}}",
-    "uploadFailedMany": "{{total}} dosyadan {{failed}} tanesi yüklenemedi",
     "report": "Mesajı bildir",
     "reportTitle": "İçeriği ana sunucu yöneticinize bildirin",
     "reportDesc": "Bu mesajı bildirmek, benzersiz “olay kimliğini” ana sunucunuzun yöneticisine gönderir. Bu odadaki mesajlar şifreliyse ana sunucu yöneticiniz mesaj metnini, dosyaları veya görselleri göremez.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Bu odada mesaj gönderemezsin",
     "threadsSortActivity": "Son etkinlik",
-    "threadsSortNewest": "Önce en yeni"
+    "threadsSortNewest": "Önce en yeni",
+    "sending": "Gönderiliyor…"
   },
   "call": {
     "event": {

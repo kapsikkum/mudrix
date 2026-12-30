@@ -1,7 +1,7 @@
 import { style, globalStyle, keyframes } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
-import { fast, med } from '@/theme/animations.css';
+import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
 import { flipX } from '@/theme/direction';
@@ -60,47 +60,8 @@ export const replySnippet = style({
 
 export const statusStrip = style([replyPreview, { position: 'relative' }]);
 
-export const uploadStrip = style([statusStrip, { paddingBottom: '12px' }]);
-
-export const statusName = style({
-  color: vars.color.textPrimary,
-  fontWeight: 600,
-});
-
 export const statusMeta = style({
   marginInlineStart: '6px',
-});
-
-export const uploadProgressTrack = style({
-  position: 'absolute',
-  insetInlineStart: '14px',
-  insetInlineEnd: '8px',
-  bottom: '4px',
-  height: '3px',
-  borderRadius: '2px',
-  backgroundColor: vars.color.border,
-  overflow: 'hidden',
-});
-
-export const uploadProgressFill = style({
-  height: '100%',
-  borderRadius: '2px',
-  backgroundColor: vars.color.accent,
-  transition: `width ${med} ease`,
-});
-
-// Browsers don't report upload progress to the core, so until a real number arrives the bar just moves
-const indeterminateSlide = keyframes({
-  '0%': { transform: `translateX(${flipX('-100%')})` },
-  '100%': { transform: `translateX(${flipX('250%')})` },
-});
-
-export const uploadProgressIndeterminate = style({
-  width: '40%',
-  height: '100%',
-  borderRadius: '2px',
-  backgroundColor: vars.color.accent,
-  animation: `${indeterminateSlide} 1.2s ease-in-out infinite`,
 });
 
 export const replyCancel = style({

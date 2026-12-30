@@ -24,7 +24,6 @@ import {
   SpinnerGapIcon,
   ProhibitIcon,
 } from '@phosphor-icons/react';
-import { formatFileSize } from '@/util/format';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   stickerPickerAtom,
@@ -185,10 +184,6 @@ function ComposerForm({
     composerWrapRef,
     toolbar,
     autocomplete,
-    uploadProgress,
-    uploadFileInfo,
-    compressing,
-    cancelUpload,
     handleEditorChange,
     handleEditorKeyDown,
     handlePaste,
@@ -501,44 +496,6 @@ function ComposerForm({
               <div className={css.statusStrip} role="status">
                 <SpinnerGapIcon size={14} className={`icon-spin ${css.replyIcon}`} />
                 <span className={css.replyText}>{t('composer.sendingGif')}</span>
-              </div>
-            )}
-            {uploadProgress !== null && uploadFileInfo && (
-              <div className={css.uploadStrip} role="status">
-                <SpinnerGapIcon size={14} className={`icon-spin ${css.replyIcon}`} />
-                <span className={css.replyText}>
-                  <span className={css.statusName}>
-                    <bdi>{uploadFileInfo.name}</bdi>
-                  </span>
-                  <span className={css.statusMeta}>
-                    {uploadFileInfo.total > 1 &&
-                      `${uploadFileInfo.current}/${uploadFileInfo.total} · `}
-                    {formatFileSize(uploadFileInfo.size)}
-                    {compressing
-                      ? ` · ${t('composer.compressing', { percent: Math.round(uploadProgress * 100) })}`
-                      : uploadProgress > 0 && ` · ${Math.round(uploadProgress * 100)}%`}
-                  </span>
-                </span>
-                <Tooltip content={t('composer.cancelUpload')}>
-                  <button
-                    type="button"
-                    className={css.replyCancel}
-                    onClick={cancelUpload}
-                    aria-label={t('composer.cancelUpload')}
-                  >
-                    <XIcon size={14} />
-                  </button>
-                </Tooltip>
-                <div className={css.uploadProgressTrack}>
-                  {compressing || uploadProgress > 0 ? (
-                    <div
-                      className={css.uploadProgressFill}
-                      style={{ width: `${Math.round(uploadProgress * 100)}%` }}
-                    />
-                  ) : (
-                    <div className={css.uploadProgressIndeterminate} />
-                  )}
-                </div>
               </div>
             )}
             {replyTo && (

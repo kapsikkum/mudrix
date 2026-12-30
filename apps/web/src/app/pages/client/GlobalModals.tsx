@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ToastContainer } from '@/app/components/Toast';
+import { useOutboxGuard } from '@/app/features/timeline/composer/OutgoingMessages';
 import { ConfirmModal } from '@/app/components/ConfirmModal';
 import { PromptModal } from '@/app/components/PromptModal';
 import { ImageCropModal } from '@/app/components/ImageCropModal';
@@ -66,6 +67,7 @@ const LATER = [
 export function GlobalModals() {
   const syncReady = useSyncReady();
   const confirm = useConfirm();
+  useOutboxGuard();
   useEffect(() => handlePermissionQuestions(confirm), [confirm]);
   useEffect(() => {
     if (!syncReady) return undefined;

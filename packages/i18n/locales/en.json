@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Failed to send",
     "roomMentionNotify": "Notify everyone in the room",
     "uploadFailed": "Upload failed: {{error}}",
-    "uploadFailedMany": "{{failed}} of {{total}} files failed to upload",
     "report": "Report message",
     "reportTitle": "Report content to your homeserver administrator",
     "reportDesc": "Reporting this message will send its unique 'event ID' to the administrator of your homeserver. If messages in this room are encrypted, your homeserver administrator will not be able to read the message text or view any files or images.",
@@ -1708,7 +1707,8 @@
       "openImage": "View image",
       "seek": "Position in the clip"
     },
-    "cannotPost": "You can't send messages in this room"
+    "cannotPost": "You can't send messages in this room",
+    "sending": "Sending…"
   },
   "call": {
     "event": {

@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Invio non riuscito",
     "roomMentionNotify": "Notifica tutti nella stanza",
     "uploadFailed": "Caricamento non riuscito: {{error}}",
-    "uploadFailedMany": "{{failed}} file su {{total}} non sono stati caricati",
     "report": "Segnala messaggio",
     "reportTitle": "Segnala il contenuto all'amministratore del tuo homeserver",
     "reportDesc": "Segnalando questo messaggio, il suo \"ID evento\" univoco verrà inviato all'amministratore del tuo homeserver. Se i messaggi di questa stanza sono crittografati, l'amministratore non potrà leggere il testo dei messaggi né vedere file o immagini.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Non puoi inviare messaggi in questa stanza",
     "threadsSortActivity": "Attività recente",
-    "threadsSortNewest": "Più recenti prima"
+    "threadsSortNewest": "Più recenti prima",
+    "sending": "Invio in corso…"
   },
   "call": {
     "event": {

@@ -1358,7 +1358,6 @@
     "sendFailedGeneric": "Nie udało się wysłać",
     "roomMentionNotify": "Powiadom wszystkich w pokoju",
     "uploadFailed": "Przesyłanie nie powiodło się: {{error}}",
-    "uploadFailedMany": "Nie udało się przesłać plików: {{failed}} z {{total}}",
     "report": "Zgłoś wiadomość",
     "reportTitle": "Zgłoś treść administratorowi swojego serwera domowego",
     "reportDesc": "Zgłoszenie tej wiadomości wyśle jej unikalny „identyfikator zdarzenia” do administratora Twojego serwera domowego. Jeśli wiadomości w tym pokoju są szyfrowane, administrator Twojego serwera domowego nie będzie mógł odczytać treści wiadomości ani zobaczyć plików i obrazów.",
@@ -1788,7 +1787,8 @@
     },
     "cannotPost": "Nie możesz wysyłać wiadomości w tym pokoju",
     "threadsSortActivity": "Ostatnia aktywność",
-    "threadsSortNewest": "Najnowsze najpierw"
+    "threadsSortNewest": "Najnowsze najpierw",
+    "sending": "Wysyłanie…"
   },
   "call": {
     "event": {

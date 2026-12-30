@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Senden fehlgeschlagen",
     "roomMentionNotify": "Alle im Raum benachrichtigen",
     "uploadFailed": "Hochladen fehlgeschlagen: {{error}}",
-    "uploadFailedMany": "{{failed}} von {{total}} Dateien konnten nicht hochgeladen werden",
     "report": "Nachricht melden",
     "reportTitle": "Inhalt an deinen Homeserver-Administrator melden",
     "reportDesc": "Wenn du diese Nachricht meldest, wird ihre eindeutige 'Event-ID' an den Administrator deines Homeservers gesendet. Wenn die Nachrichten in diesem Raum verschlüsselt sind, kann dein Homeserver-Administrator weder den Nachrichtentext lesen noch Dateien oder Bilder ansehen.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Du kannst in diesem Raum keine Nachrichten senden",
     "threadsSortActivity": "Letzte Aktivität",
-    "threadsSortNewest": "Neueste zuerst"
+    "threadsSortNewest": "Neueste zuerst",
+    "sending": "Wird gesendet…"
   },
   "call": {
     "event": {

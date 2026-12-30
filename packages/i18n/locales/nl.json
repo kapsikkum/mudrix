@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Verzenden mislukt",
     "roomMentionNotify": "Iedereen in de kamer melden",
     "uploadFailed": "Upload mislukt: {{error}}",
-    "uploadFailedMany": "{{failed}} van de {{total}} bestanden konden niet worden geüpload",
     "report": "Bericht melden",
     "reportTitle": "Inhoud melden bij je homeserverbeheerder",
     "reportDesc": "Als je dit bericht meldt, wordt de unieke “gebeurtenis-ID” naar de beheerder van je homeserver gestuurd. Als berichten in deze kamer versleuteld zijn, kan de beheerder van je homeserver de berichttekst of bestanden en afbeeldingen niet zien.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Je kunt geen berichten sturen in deze kamer",
     "threadsSortActivity": "Recente activiteit",
-    "threadsSortNewest": "Nieuwste eerst"
+    "threadsSortNewest": "Nieuwste eerst",
+    "sending": "Verzenden…"
   },
   "call": {
     "event": {

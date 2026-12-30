@@ -35,7 +35,10 @@ import {
   THREAD_PANEL_WIDTH_MIN,
   THREAD_PANEL_WIDTH_MAX,
   THREAD_PANEL_WIDTH_DEFAULT,
+  composerDraftKey,
 } from '@/app/store/atoms';
+import { OutgoingMessages } from '@/app/features/timeline/composer/OutgoingMessages';
+import { useOutbox } from '@/app/features/timeline/composer/outbox';
 import { useMessageLayout } from '@/app/hooks/useMessageLayout';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
 import { useWidgets } from '@/app/hooks/useWidgets';
@@ -384,6 +387,7 @@ export function ThreadPanel({
     [client, roomId, timeline, setEmojiPicker, toast, t]
   );
 
+  const outgoing = useOutbox(composerDraftKey(roomId, rootId));
   const stickToBottomRef = useRef(true);
   const keepFromBottomRef = useRef<number | null>(null);
   const emptyRefillsRef = useRef({ length: 0, count: 0 });
@@ -415,7 +419,7 @@ export function ThreadPanel({
     } else if (stickToBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [items, loaded]);
+  }, [items, loaded, outgoing.length]);
 
   // A short thread view can't scroll, so older replies keep loading until it fills
   useEffect(() => {
@@ -595,7 +599,15 @@ export function ThreadPanel({
                 </div>
               );
             })}
-            {replyCount === 0 && <div className={css.threadEmpty}>{t('timeline.threadEmpty')}</div>}
+            <OutgoingMessages
+              messages={outgoing}
+              after={items.at(-1)}
+              client={client}
+              roomId={roomId}
+            />
+            {replyCount === 0 && outgoing.length === 0 && (
+              <div className={css.threadEmpty}>{t('timeline.threadEmpty')}</div>
+            )}
           </div>
         </ImagePacksProvider>
       )}

@@ -81,21 +81,29 @@ async function prepareAttachment(
   onProgress: (fraction: number) => void,
   signal: AbortSignal
 ): Promise<PreparedAttachment> {
-  const [bytes, dims, details, timeline] = await Promise.all([
-    readFile(file, signal),
-    imageDimensions(file),
-    getMediaDetails(file),
-    getTimeline(),
-  ]);
-  throwIfAborted(signal);
   const mimetype = file.type || 'application/octet-stream';
-  // The thumbnail uploads beside the file instead of after it.
-  const thumb = details.thumbnail;
-  const [source, thumbnailSource] = await Promise.all([
-    timeline.uploadFile(bytes, mimetype, (p) => {
+  // The file starts uploading at once: making a video's thumbnail can take a while, and that
+  // uploads beside it.
+  const uploadOriginal = async () => {
+    const [bytes, timeline] = await Promise.all([readFile(file, signal), getTimeline()]);
+    throwIfAborted(signal);
+    return timeline.uploadFile(bytes, mimetype, (p) => {
       if (p.total > 0) onProgress(p.current / p.total);
-    }),
-    thumb ? timeline.uploadFile(thumb.data, thumb.mimetype, () => {}) : Promise.resolve(null),
+    });
+  };
+  const describe = async () => {
+    const [details, timeline] = await Promise.all([getMediaDetails(file), getTimeline()]);
+    throwIfAborted(signal);
+    const thumb = details.thumbnail;
+    const thumbnailSource = thumb
+      ? await timeline.uploadFile(thumb.data, thumb.mimetype, () => {})
+      : null;
+    return { details, thumb, thumbnailSource };
+  };
+  const [source, dims, { details, thumb, thumbnailSource }] = await Promise.all([
+    uploadOriginal(),
+    imageDimensions(file),
+    describe(),
   ]);
   throwIfAborted(signal);
   cacheOwnUpload(source, file, mimetype);
@@ -118,7 +126,7 @@ async function prepareAttachment(
     ...details,
     ...(dims ?? {}),
     source,
-    size: bytes.byteLength,
+    size: file.size,
     thumbnail,
   };
 }

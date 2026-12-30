@@ -77,7 +77,7 @@ function parseGeoUri(uri: string | undefined): { lat: number; lon: number } | nu
   return { lat, lon };
 }
 
-function renderRichTextHtml(
+export function renderRichTextHtml(
   content: Record<string, unknown>,
   myId: string,
   prettifyLinks: boolean

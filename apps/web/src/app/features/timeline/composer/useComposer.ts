@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { RoomTimeline, MudrixClient, UploadedFile } from '@mudrix/core';
+import type { RoomTimeline, MudrixClient } from '@mudrix/core';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   typingIndicatorsAtom,
@@ -43,20 +43,12 @@ import {
   canCompressVideo,
   compressVideo,
   probeVideoCompression,
-  type CompressTarget,
   type VideoQuality,
 } from '@/util/videoCompress';
 import { isProcessableImage, prepareImage, willProcessImage } from '@/util/imageSanitize';
 import { defaultVideoQuality, qualityTarget, useVideoUploadPrefs } from './videoUpload';
 import { useImageUploadOptions } from './imageUpload';
-import {
-  cancelAttachmentUpload,
-  forgetAttachmentUpload,
-  getAttachmentUpload,
-  startAttachmentUpload,
-  subscribeAttachmentUpload,
-  type PreparedAttachment,
-} from './attachmentUploads';
+import { cancelAttachmentUpload, startAttachmentUpload } from './attachmentUploads';
 import { getAttachmentQuality, setAttachmentQuality } from './attachmentQuality';
 import { parseCommand, getCommandDefinition } from './commands';
 import { useIntegrationCommands } from '@/app/features/integrations/ui/useIntegrationCommands';
@@ -69,7 +61,6 @@ import { applyInlineMarkdown } from './editor/applyMarkdown';
 import {
   applyReplyMetadata,
   applyThreadRelation,
-  replyMentions,
   sendTextMessage,
   textMessageFrom,
   type ReplyTarget,
@@ -79,8 +70,8 @@ import { editStateFor, findAdjacentEditableMessage } from '../message/editNaviga
 import { useRichEditor } from './useRichEditor';
 import { useComposerLinkPreview, type ComposerLinkPreview } from './useComposerLinkPreview';
 import { sendGif } from './sendGif';
-import { GALLERY_CONTENT_KEY, type GalleryTag } from '../message/gallery';
-import { splitGalleries, type GalleryBatch } from './galleryBatch';
+import { sendWithFiles, type OutgoingFile } from './outbox';
+import { planParts } from './outgoingParts';
 import { hasGifConsent, parseGifLink, resolveGifLink } from './gifProviders';
 import { scheduleMessage } from './delayedEvents';
 import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
@@ -118,12 +109,6 @@ export interface ComposerState {
   toolbar: { activeFormats: FormatType[] } | null;
   autocomplete: ReturnType<typeof useAutocomplete>;
 
-  uploadProgress: number | null;
-  uploadFileInfo: { name: string; size: number; current: number; total: number } | null;
-  /** Whether `uploadProgress` is the re-encoding of a video rather than its upload. */
-  compressing: boolean;
-
-  cancelUpload: () => void;
   handleEditorChange: (value: Descendant[]) => void;
   handleEditorKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
   handlePaste: (e: ClipboardEvent<HTMLDivElement>) => void;
@@ -161,35 +146,6 @@ export interface ComposerState {
   ) => void;
   /** Picks whether a video is sent as it is or re-encoded smaller when the message is sent. */
   setVideoQuality: (id: string, quality: VideoQuality) => void;
-}
-
-interface LeadingText {
-  message: TextMessage;
-  replyTo: ReplyTarget | null;
-  attachmentIds: string[];
-}
-
-interface UploadQueueItem {
-  attachmentId: string;
-  file: File;
-  caption: string;
-  captionExtra?: TextMessage;
-  leadingText?: LeadingText;
-  spoiler: boolean;
-  /** Set when a video is to be re-encoded for this target before it is uploaded. */
-  compressTarget?: CompressTarget;
-  replyTo: ReplyTarget | null;
-  /** Set on the images of a send with two or more of them, to show them as one gallery. */
-  gallery?: GalleryTag | null;
-  /** The gallery message this file is part of; it is sent with the last of its files. */
-  batch?: GalleryBatch;
-  /** Puts the text sent as this file's caption back into the editor. */
-  restoreDraft?: () => void;
-}
-
-/** Still pictures (and GIFs) that can be shown together as one gallery. */
-function isGalleryImage(file: File): boolean {
-  return file.type.startsWith('image/') && file.type !== 'image/svg+xml';
 }
 
 function revokeAttachment(item: ComposerAttachment): void {
@@ -357,32 +313,6 @@ export function useComposer({
       }),
     [draftKey, setAllAttachments]
   );
-  /** Drops a tray entry once its file has actually been sent. */
-  const removeSentAttachment = useCallback(
-    (id: string) => {
-      setAttachmentQuality(id, undefined);
-      setAttachments((prev) => {
-        const item = prev.find((a) => a.id === id);
-        if (item) revokeAttachment(item);
-        return prev.filter((a) => a.id !== id);
-      });
-    },
-    [setAttachments]
-  );
-
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [compressing, setCompressing] = useState(false);
-  const [uploadFileInfo, setUploadFileInfo] = useState<{
-    name: string;
-    size: number;
-    current: number;
-    total: number;
-  } | null>(null);
-  const uploadAbortRef = useRef<AbortController | null>(null);
-  const uploadQueueRef = useRef<UploadQueueItem[]>([]);
-  const uploadingRef = useRef(false);
-  const uploadPosRef = useRef(0);
-
   const sendTyping = useCallback(
     (typing: boolean) => {
       if (!typingIndicators || threadId) return;
@@ -439,7 +369,6 @@ export function useComposer({
   );
 
   const sendingRef = useRef(false);
-  const enqueueUploadsRef = useRef<(items: UploadQueueItem[]) => void>(() => {});
 
   const sendAsGallery = useAtomValue(sendAsGalleryAtom);
   const compressTargetOf = useCallback(
@@ -452,84 +381,87 @@ export function useComposer({
     [defaultQuality, videoPrefs, maxUploadBytes]
   );
 
-  /** The attachments that aren't being sent already: those stay in the tray until they arrive. */
-  const takeAttachments = useCallback(() => {
-    const sending = new Set(
-      uploadQueueRef.current.slice(uploadPosRef.current).map((item) => item.attachmentId)
-    );
-    return attachments.filter((a) => !sending.has(a.id));
-  }, [attachments]);
-
-  const sendAttachments = useCallback(
-    (replyToEvent: ReplyTarget | null, text?: TextMessage, restoreDraft?: () => void): void => {
-      const attachments = takeAttachments();
-      if (attachments.length === 0) return;
-      const { galleries, singles } = sendAsGallery
-        ? splitGalleries(attachments)
-        : { galleries: [], singles: attachments };
-      if (galleries.length > 0) {
-        const toItem = (a: ComposerAttachment): UploadQueueItem => ({
-          attachmentId: a.id,
-          file: a.file,
-          caption: a.caption.trim(),
-          spoiler: a.spoiler,
-          compressTarget: compressTargetOf(a),
-          replyTo: null,
-        });
-        const items = galleries.flatMap((gallery, i) => {
-          const batch: GalleryBatch = {
-            size: gallery.length,
-            files: [],
-            attachmentIds: gallery.map((a) => a.id),
-            caption: i === 0 ? text : undefined,
-            replyTo: i === 0 ? replyToEvent : null,
-            failed: false,
-          };
-          return gallery.map((a) => ({
-            ...toItem(a),
-            caption: '',
-            batch,
-            restoreDraft: batch.caption ? restoreDraft : undefined,
-          }));
-        });
-        enqueueUploadsRef.current([...items, ...singles.map(toItem)]);
-        if (replyToEvent) onClearReply();
-        return;
-      }
-      // Two or more pictures sent together are tagged so every client of ours shows them as one set
-      const imageCount = attachments.filter((a) => isGalleryImage(a.file)).length;
-      const galleryId = imageCount >= 2 ? crypto.randomUUID() : null;
-      let galleryIndex = 0;
-      const items: UploadQueueItem[] = attachments.map((a, i) => ({
-        attachmentId: a.id,
-        file: a.file,
-        caption: a.caption.trim(),
-        spoiler: a.spoiler,
-        compressTarget: compressTargetOf(a),
-        replyTo: i === 0 ? replyToEvent : null,
-        gallery:
-          galleryId && isGalleryImage(a.file)
-            ? { id: galleryId, index: galleryIndex++, count: imageCount }
-            : null,
-      }));
-      if (text && items.length === 1 && !items[0].caption) {
-        items[0].caption = text.body;
-        items[0].captionExtra = text;
-        items[0].restoreDraft = restoreDraft;
-      } else if (text) {
-        items[0].replyTo = null;
-        items[0].leadingText = {
-          message: text,
-          replyTo: replyToEvent,
-          attachmentIds: items.map((item) => item.attachmentId),
+  /** What has to happen to a file before it is uploaded, when something does */
+  const prepareFor = useCallback(
+    (a: ComposerAttachment): OutgoingFile['prepare'] => {
+      const target = compressTargetOf(a);
+      if (target && a.file.type.startsWith('video/')) {
+        return async (signal, onProgress) => {
+          try {
+            return await compressVideo(a.file, { target, onProgress, signal });
+          } catch (err) {
+            // A cancel ends this send; any other failure sends the video as it was picked.
+            if (signal.aborted) throw err;
+            toast.error(t('composer.compressFailed'));
+            return a.file;
+          }
         };
       }
-      enqueueUploadsRef.current(items);
-      // The tray entries stay until each upload actually lands (see processUploadQueue), so a
-      // failed send keeps its files instead of losing them.
-      if (replyToEvent) onClearReply();
+      if (!willProcessImage(a.file, imageOptions)) return undefined;
+      return async () => {
+        try {
+          return await prepareImage(a.file, imageOptions);
+        } catch {
+          // Sending the photo as it is would defeat removing what is in it; a resize can be skipped.
+          if (imageOptions.stripMetadata) throw new Error(t('composer.photoPrepareFailed'));
+          return a.file;
+        }
+      };
     },
-    [takeAttachments, onClearReply, compressTargetOf, sendAsGallery]
+    [compressTargetOf, imageOptions, toast, t]
+  );
+
+  /** Moves the attachments, with the text sent along, out of the composer and into the chat. */
+  const sendAttachments = useCallback(
+    (text: TextMessage | null, restoreText: () => void): void => {
+      if (attachments.length === 0) return;
+      sendWithFiles(
+        {
+          key: draftKey,
+          text,
+          replyTo,
+          files: attachments.map((a) => ({
+            id: a.id,
+            file: a.file,
+            previewUrl: a.previewUrl,
+            caption: a.caption.trim(),
+            spoiler: a.spoiler,
+            prepare: prepareFor(a),
+          })),
+        },
+        planParts(attachments, text, replyTo, sendAsGallery),
+        {
+          getTimeline,
+          myId,
+          checkFile: (file) => {
+            // The original was let through only because it was going to be re-encoded.
+            if (file.size > maxUploadBytes) {
+              throw new Error(
+                t('attachment.fileTooLarge', { limit: formatFileSize(maxUploadBytes) })
+              );
+            }
+          },
+          restoreText,
+        }
+      );
+      const sent = new Set(attachments.map((a) => a.id));
+      sent.forEach((id) => setAttachmentQuality(id, undefined));
+      setAttachments((prev) => prev.filter((a) => !sent.has(a.id)));
+      if (replyTo) onClearReply();
+    },
+    [
+      attachments,
+      draftKey,
+      replyTo,
+      prepareFor,
+      sendAsGallery,
+      getTimeline,
+      myId,
+      maxUploadBytes,
+      t,
+      setAttachments,
+      onClearReply,
+    ]
   );
 
   /** Sent before the room was loaded, so before it was known whether to encrypt it */
@@ -577,9 +509,10 @@ export function useComposer({
       restoreEditorValue(draftValue);
       editorCleared = false;
     };
-    // For a caption whose files didn't make it, unless something new was typed since
-    const restoreCaption = () => {
-      if (toMarkdown(editor.children).markdown.trim() === '') restoreDraft();
+    // For text whose files were cancelled, unless something new was typed since
+    const restoreText = () => {
+      const typed = drafts.get(sentDraftKey);
+      if (!typed || toMarkdown(typed).markdown.trim() === '') restoreDraft();
     };
     try {
       if (attachments.some((a) => a.oversized)) {
@@ -590,7 +523,7 @@ export function useComposer({
         // Start the uploads only once the timeline is there: if it is missing, nothing was cleared.
         await getTimeline();
         clearDraftIfUnchanged('');
-        sendAttachments(replyTo);
+        sendAttachments(null, restoreText);
         return;
       }
       autocomplete.close();
@@ -600,7 +533,7 @@ export function useComposer({
       if (!text) {
         await getTimeline();
         clearDraftIfUnchanged('');
-        sendAttachments(replyTo);
+        sendAttachments(null, restoreText);
         return;
       }
 
@@ -682,11 +615,11 @@ export function useComposer({
           }
         );
         const message = textMessageFrom('text', built);
-        if (takeAttachments().length > 0) {
+        if (attachments.length > 0) {
           // As with the plain-files case, the timeline must exist before the draft is cleared.
           await getTimeline();
           clearDraftIfUnchanged(text);
-          sendAttachments(replyTo, message, restoreCaption);
+          sendAttachments(message, restoreText);
           onSent?.();
           return;
         }
@@ -710,7 +643,6 @@ export function useComposer({
   }, [
     emoticonsToEmoji,
     attachments,
-    takeAttachments,
     sendAttachments,
     maxUploadBytes,
     isEmpty,
@@ -1045,263 +977,6 @@ export function useComposer({
     [addFilesToPreview, editor]
   );
 
-  /** Prepares and uploads one file; what comes back is ready to send. */
-  const uploadOne = useCallback(
-    async (item: UploadQueueItem, abortController: AbortController): Promise<UploadedFile> => {
-      const { attachmentId, caption, captionExtra, compressTarget, gallery } = item;
-      const replyToEvent = item.replyTo;
-      let { file } = item;
-      const originalFile = file;
-      if (compressTarget && originalFile.type.startsWith('video/')) {
-        // The original may already be uploading in the background; it is not what gets sent.
-        cancelAttachmentUpload(attachmentId);
-        setCompressing(true);
-        setUploadProgress(0);
-        try {
-          file = await compressVideo(originalFile, {
-            target: compressTarget,
-            onProgress: setUploadProgress,
-            signal: abortController.signal,
-          });
-        } catch (err) {
-          // A cancel aborts this send; any other failure sends the video as it was picked.
-          if (
-            abortController.signal.aborted ||
-            (err instanceof DOMException && err.name === 'AbortError')
-          ) {
-            throw err;
-          }
-          toast.error(t('composer.compressFailed'));
-        } finally {
-          setCompressing(false);
-        }
-      }
-      if (willProcessImage(originalFile, imageOptions)) {
-        cancelAttachmentUpload(attachmentId);
-        try {
-          file = await prepareImage(originalFile, imageOptions);
-        } catch {
-          // Sending the photo as it is would defeat removing what is in it; a resize can be skipped.
-          if (imageOptions.stripMetadata) throw new Error(t('composer.photoPrepareFailed'));
-        }
-      }
-      // The status bar was started with the original's details; show what is actually uploaded.
-      if (file !== originalFile) {
-        setUploadFileInfo((info) => (info ? { ...info, name: file.name, size: file.size } : info));
-      }
-      // The original was let through only because it was going to be re-encoded.
-      if (file.size > maxUploadBytes) {
-        throw new Error(t('attachment.fileTooLarge', { limit: formatFileSize(maxUploadBytes) }));
-      }
-      const isImage = file.type.startsWith('image/') && file.type !== 'image/svg+xml';
-      const isVideo = file.type.startsWith('video/');
-      const resultPromise = startAttachmentUpload(attachmentId, file, getTimeline);
-      const syncProgress = () =>
-        setUploadProgress(getAttachmentUpload(attachmentId)?.progress ?? 0);
-      syncProgress();
-      const unsubscribe = subscribeAttachmentUpload(attachmentId, syncProgress);
-      const onAbort = () => cancelAttachmentUpload(attachmentId);
-      abortController.signal.addEventListener('abort', onAbort);
-      let prepared: PreparedAttachment;
-      try {
-        prepared = await resultPromise;
-      } finally {
-        unsubscribe();
-        abortController.signal.removeEventListener('abort', onAbort);
-      }
-      if (abortController.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      const mentionedUserIds = captionExtra?.mentionedUserIds ?? [];
-      const mentions =
-        captionExtra || replyToEvent?.eventId
-          ? replyMentions(
-              { replyTo: replyToEvent, myId, mentionedUserIds },
-              captionExtra?.roomMentioned ?? false
-            )
-          : null;
-      return {
-        source: prepared.source,
-        size: prepared.size,
-        filename: file.name,
-        mimetype: file.type || 'application/octet-stream',
-        caption: caption.length > 0 ? caption : null,
-        captionHtml: captionExtra?.html ?? null,
-        mentions,
-        width: isImage || isVideo ? (prepared.width ?? null) : null,
-        height: isImage || isVideo ? (prepared.height ?? null) : null,
-        durationMs: isVideo ? (prepared.durationMs ?? null) : null,
-        thumbnail: isImage || isVideo ? prepared.thumbnail : null,
-        blurhash: isImage || isVideo ? (prepared.blurhash ?? null) : null,
-        isAnimated: isImage ? (prepared.isAnimated ?? false) : false,
-        spoiler: item.spoiler && (isImage || isVideo),
-        replyTo: replyToEvent?.eventId ?? null,
-        extraContent: gallery && isImage ? { [GALLERY_CONTENT_KEY]: gallery } : null,
-      };
-    },
-    [getTimeline, myId, toast, t, maxUploadBytes, imageOptions]
-  );
-
-  /** Sends an uploaded file, or the gallery it completes; returns the attachments that went out. */
-  const sendUploaded = useCallback(
-    async ({ attachmentId, batch }: UploadQueueItem, file: UploadedFile): Promise<string[]> => {
-      if (!batch) {
-        await (await getTimeline()).sendUploaded(file);
-        return [attachmentId];
-      }
-      batch.files.push(file);
-      if (batch.files.length < batch.size) return [];
-      const { caption, replyTo: target } = batch;
-      await (
-        await getTimeline()
-      ).sendGallery({
-        items: batch.files,
-        caption: caption?.body ?? null,
-        captionHtml: caption?.html ?? null,
-        mentions:
-          caption || target?.eventId
-            ? replyMentions(
-                { replyTo: target, myId, mentionedUserIds: caption?.mentionedUserIds },
-                caption?.roomMentioned ?? false
-              )
-            : null,
-        replyTo: target?.eventId ?? null,
-      });
-      return batch.attachmentIds;
-    },
-    [getTimeline, myId]
-  );
-
-  const sendLeadingText = useCallback(
-    async (leading: LeadingText) => {
-      try {
-        const timeline = await getTimeline();
-        await sendTextMessage(timeline, leading.message, { replyTo: leading.replyTo, myId });
-      } catch (err) {
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
-      }
-    },
-    [getTimeline, myId, toast, t]
-  );
-
-  const processUploadQueue = useCallback(async () => {
-    if (uploadingRef.current) return;
-    if (uploadQueueRef.current.length === 0) return;
-    uploadingRef.current = true;
-    const controller = new AbortController();
-    uploadAbortRef.current = controller;
-    let index = 0;
-    let failed = 0;
-    uploadPosRef.current = 0;
-    try {
-      while (index < uploadQueueRef.current.length) {
-        if (controller.signal.aborted) break;
-        const total = uploadQueueRef.current.length;
-        const item = uploadQueueRef.current[index];
-        uploadPosRef.current = index;
-        setUploadFileInfo({
-          name: item.file.name,
-          size: item.file.size,
-          current: index + 1,
-          total,
-        });
-        if (item.leadingText) {
-          const leading = item.leadingText;
-          item.leadingText = undefined;
-          // Wait for the whole batch, so the text and its files arrive back-to-back
-          // (files that are re-encoded or cleaned first are prepared when their turn comes)
-          const batch = uploadQueueRef.current.filter(
-            (q) =>
-              leading.attachmentIds.includes(q.attachmentId) &&
-              !q.compressTarget &&
-              !willProcessImage(q.file, imageOptions)
-          );
-          await Promise.allSettled(
-            batch.map((q) => startAttachmentUpload(q.attachmentId, q.file, getTimeline))
-          );
-          await sendLeadingText(leading);
-        }
-        // A gallery missing one of its files isn't sent, so the rest of it can wait in the tray
-        if (!item.batch?.failed) {
-          try {
-            const file = await uploadOne(item, controller);
-            for (const id of await sendUploaded(item, file)) {
-              forgetAttachmentUpload(id);
-              removeSentAttachment(id);
-              onSent?.();
-            }
-            setUploadProgress(1);
-          } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') break;
-            // None of a gallery goes out without the rest
-            failed += item.batch?.size ?? 1;
-            if (item.batch) item.batch.failed = true;
-            toast.error(t('timeline.uploadFailed', { error: getErrorMessage(err) }));
-            item.restoreDraft?.();
-          }
-        }
-        index += 1;
-      }
-      if (failed > 0 && uploadQueueRef.current.length > 1) {
-        toast.error(
-          t('timeline.uploadFailedMany', { failed, total: uploadQueueRef.current.length })
-        );
-      }
-    } finally {
-      uploadingRef.current = false;
-      uploadQueueRef.current = [];
-      setUploadProgress(null);
-      setUploadFileInfo(null);
-      uploadAbortRef.current = null;
-    }
-  }, [
-    uploadOne,
-    sendUploaded,
-    sendLeadingText,
-    onSent,
-    toast,
-    t,
-    getTimeline,
-    imageOptions,
-    removeSentAttachment,
-  ]);
-
-  const cancelUpload = useCallback(() => {
-    // Cancelling stops the files; text sent along with them still goes out, a caption comes back
-    const texts = uploadQueueRef.current.flatMap((item) => {
-      const leading = item.leadingText;
-      item.leadingText = undefined;
-      return leading ? [leading] : [];
-    });
-    uploadQueueRef.current
-      .slice(uploadPosRef.current)
-      .find((item) => item.restoreDraft)
-      ?.restoreDraft?.();
-    uploadAbortRef.current?.abort();
-    uploadQueueRef.current.forEach((item) => cancelAttachmentUpload(item.attachmentId));
-    uploadQueueRef.current = [];
-    texts.forEach((leading) => void sendLeadingText(leading));
-  }, [sendLeadingText]);
-
-  const enqueueUploads = useCallback(
-    (items: UploadQueueItem[]) => {
-      uploadQueueRef.current.push(...items);
-      if (uploadingRef.current) {
-        const item = uploadQueueRef.current[uploadPosRef.current];
-        if (item) {
-          setUploadFileInfo({
-            name: item.file.name,
-            size: item.file.size,
-            current: uploadPosRef.current + 1,
-            total: uploadQueueRef.current.length,
-          });
-        }
-      } else {
-        void processUploadQueue();
-      }
-    },
-    [processUploadQueue]
-  );
-  enqueueUploadsRef.current = enqueueUploads;
-
   return {
     editor,
     editorValue,
@@ -1309,10 +984,6 @@ export function useComposer({
     composerWrapRef,
     toolbar,
     autocomplete,
-    uploadProgress,
-    uploadFileInfo,
-    compressing,
-    cancelUpload,
     handleEditorChange,
     handleEditorKeyDown,
     handlePaste,

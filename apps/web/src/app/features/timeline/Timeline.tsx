@@ -42,7 +42,10 @@ import {
   roomMessageSearcherAtom,
   globalSearchOpenAtom,
   pendingEventJumpAtom,
+  composerDraftKey,
 } from '@/app/store/atoms';
+import { OutgoingMessages } from './composer/OutgoingMessages';
+import { useOutbox } from './composer/outbox';
 import { useMessageLayout } from '@/app/hooks/useMessageLayout';
 import type { RoomMessageMatch } from '@/app/store/atoms';
 import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
@@ -893,6 +896,22 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }
   }, [liveArrival, sendReadReceiptIfDue, isPinned, markPinned, handleJumpToLatest]);
 
+  // Files on their way count as sent: go to them too, once per message
+  const outgoing = useOutbox(composerDraftKey(roomId));
+  const newestOutgoing = outgoing.at(-1)?.id ?? null;
+  const shownOutgoingRef = useRef(newestOutgoing);
+  useLayoutEffect(() => {
+    if (newestOutgoing === shownOutgoingRef.current) return;
+    shownOutgoingRef.current = newestOutgoing;
+    if (!newestOutgoing) return;
+    if (!atLiveEndRef.current) {
+      handleJumpToLatest();
+      return;
+    }
+    markPinned();
+    if (scrollRef.current) scrollToBottom(scrollRef.current, 'instant');
+  }, [newestOutgoing, markPinned, handleJumpToLatest]);
+
   // Regaining focus and becoming visible again are handled by useTimelineReadReceipts, so a
   // receipt is sent even when the message arrived while the tab was in the background.
 
@@ -1603,6 +1622,15 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                       getItems().map(eventRenderer)
                     )}
                   </AudioPlaybacksContext.Provider>
+
+                  {!isSearching && liveTimelineLinked && rangeAtEnd && (
+                    <OutgoingMessages
+                      messages={outgoing}
+                      after={items.at(-1)}
+                      client={client}
+                      roomId={roomId}
+                    />
+                  )}
 
                   {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
                     // Without the rows, once the newest message is loaded, it still leads back to live

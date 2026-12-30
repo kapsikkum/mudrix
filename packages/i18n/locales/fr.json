@@ -1326,7 +1326,6 @@
     "sendFailedGeneric": "Échec de l'envoi",
     "roomMentionNotify": "Notifier tout le monde dans le salon",
     "uploadFailed": "Échec de l'envoi : {{error}}",
-    "uploadFailedMany": "{{failed}} fichiers sur {{total}} n'ont pas pu être envoyés",
     "report": "Signaler le message",
     "reportTitle": "Signaler le contenu à l'administrateur de votre serveur d'accueil",
     "reportDesc": "Signaler ce message enverra son « identifiant d'événement » unique à l'administrateur de votre serveur d'accueil. Si les messages de ce salon sont chiffrés, l'administrateur ne pourra pas lire le texte des messages ni voir les fichiers ou images.",
@@ -1708,7 +1707,8 @@
     },
     "cannotPost": "Vous ne pouvez pas envoyer de messages dans ce salon",
     "threadsSortActivity": "Activité récente",
-    "threadsSortNewest": "Plus récents d’abord"
+    "threadsSortNewest": "Plus récents d’abord",
+    "sending": "Envoi en cours…"
   },
   "call": {
     "event": {
