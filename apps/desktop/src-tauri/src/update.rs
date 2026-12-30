@@ -371,9 +371,50 @@ fn blocks_check(pending_is_install: bool, install: bool) -> bool {
     pending_is_install || !install
 }
 
-async fn check(
+/// Checks one feed with its own updater, so the returned update's endpoint, signature and
+/// download all come from that feed.
+async fn check_feed(
     app: &AppHandle,
     feed: &Url,
+) -> tauri_plugin_updater::Result<Option<(semver::Version, Update)>> {
+    // The builder starts from the `plugins.updater` config (pubkey, `requireSignedVersion`,
+    // `allowDowngrades`); only the feed changes here, so those guards stay in force.
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![feed.clone()])?
+        .build()?;
+    let Some(update) = updater.check().await? else {
+        return Ok(None);
+    };
+    let version = semver::Version::parse(&update.version)?;
+    Ok(Some((version, update)))
+}
+
+/// Picks the newest update from both feeds. A feed that failed while the other found nothing
+/// newer stays an error: the failed channel may hold the newer release, so the app is not
+/// known to be up to date.
+fn choose_update<U, E>(
+    stable: Result<Option<(semver::Version, U)>, E>,
+    next: Result<Option<(semver::Version, U)>, E>,
+) -> Result<Option<(semver::Version, U)>, E> {
+    match (stable, next) {
+        (Ok(Some((stable_version, stable_update))), Ok(Some((next_version, next_update)))) => {
+            if next_version > stable_version {
+                Ok(Some((next_version, next_update)))
+            } else {
+                Ok(Some((stable_version, stable_update)))
+            }
+        }
+        (Ok(Some(found)), _) | (_, Ok(Some(found))) => Ok(Some(found)),
+        (Err(error), _) | (_, Err(error)) => Err(error),
+        (Ok(None), Ok(None)) => Ok(None),
+    }
+}
+
+async fn check(
+    app: &AppHandle,
+    stable_feed: &Url,
+    next_feed: Option<&Url>,
     install: bool,
 ) -> tauri_plugin_updater::Result<CheckOutcome> {
     // The shell-wide operation lock: the poll, a manual check and an install never
@@ -391,13 +432,15 @@ async fn check(
     if blocked {
         return Ok(CheckOutcome::Ready);
     }
-    // The builder starts from the `plugins.updater` config (pubkey, `requireSignedVersion`,
-    // `allowDowngrades`); only the feed changes here, so those guards stay in force.
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![feed.clone()])?
-        .build()?;
-    let Some(update) = updater.check().await? else {
+    let found = match next_feed {
+        Some(next_feed) => {
+            let stable = check_feed(app, stable_feed).await;
+            let next = check_feed(app, next_feed).await;
+            choose_update(stable, next)?
+        }
+        None => check_feed(app, stable_feed).await?,
+    };
+    let Some((_version, update)) = found else {
         return Ok(CheckOutcome::UpToDate);
     };
     let version = update.version.clone();
@@ -434,9 +477,16 @@ async fn check(
     Ok(CheckOutcome::Available { version })
 }
 
-/// The feed to ask: the stable one, or with pre-releases the `next` channel (which carries newer `-next` builds)
-fn feed_url(include_prereleases: bool) -> Option<Url> {
-    Url::parse(if include_prereleases { NEXT_FEED } else { FEED }).ok()
+/// The feeds to ask: the stable one alone, or with pre-releases both it and the `next`
+/// channel, whose builds `release.yml` refreshes only on pre-releases.
+fn feed_urls(include_prereleases: bool) -> Option<(Url, Option<Url>)> {
+    let stable = Url::parse(FEED).ok()?;
+    let next = if include_prereleases {
+        Some(Url::parse(NEXT_FEED).ok()?)
+    } else {
+        None
+    };
+    Some((stable, next))
 }
 
 /// "Check for updates" in About: asks now instead of waiting for the next poll.
@@ -453,20 +503,19 @@ pub async fn check_for_update(
     if is_flatpak() {
         return Err("updates come from the Flatpak repository".into());
     }
-    let feed = feed_url(include_prereleases).ok_or("bad feed")?;
-    check(&app, &feed, can_install())
+    let (stable_feed, next_feed) = feed_urls(include_prereleases).ok_or("bad feed")?;
+    check(&app, &stable_feed, next_feed.as_ref(), can_install())
         .await
         .map_err(|e| e.to_string())
 }
 
-/// The feed one background poll asks, from the user's own pre-release setting (the native
-/// shell setting the About checkbox writes): the rolling `next` feed when it is on, the
-/// stable feed when it is off — read fresh on every poll, so toggling it takes effect
-/// without a restart.
-fn poll_feed(app: &AppHandle) -> Option<Url> {
+/// The feeds one background poll asks, from the user's own pre-release setting (the native
+/// shell setting the About checkbox writes): stable alone when it is off, stable and `next`
+/// when it is on — read fresh on every poll, so toggling it takes effect without a restart.
+fn poll_feeds(app: &AppHandle) -> Option<(Url, Option<Url>)> {
     let include_prereleases =
         crate::settings::get_if_ready(app).is_some_and(|settings| settings.include_prereleases);
-    feed_url(include_prereleases)
+    feed_urls(include_prereleases)
 }
 
 pub fn start(app: AppHandle) {
@@ -478,9 +527,10 @@ pub fn start(app: AppHandle) {
     let install = can_install() && !cfg!(target_os = "linux");
     tauri::async_runtime::spawn(async move {
         loop {
-            match poll_feed(&app) {
-                Some(feed) => {
-                    if let Err(error) = check(&app, &feed, install).await {
+            match poll_feeds(&app) {
+                Some((stable_feed, next_feed)) => {
+                    if let Err(error) = check(&app, &stable_feed, next_feed.as_ref(), install).await
+                    {
                         eprintln!("[update] {error}");
                     }
                 }
@@ -655,9 +705,89 @@ mod tests {
     }
 
     #[test]
-    fn stable_and_next_feeds_differ() {
-        assert_eq!(feed_url(false).unwrap().as_str(), FEED);
-        assert_eq!(feed_url(true).unwrap().as_str(), NEXT_FEED);
+    fn pre_releases_check_stable_and_next_feeds() {
+        let (stable, next) = feed_urls(false).unwrap();
+        assert_eq!(stable.as_str(), FEED);
+        assert!(next.is_none());
+
+        let (stable, next) = feed_urls(true).unwrap();
+        assert_eq!(stable.as_str(), FEED);
+        assert_eq!(next.unwrap().as_str(), NEXT_FEED);
+    }
+
+    fn version(text: &str) -> semver::Version {
+        semver::Version::parse(text).unwrap()
+    }
+
+    #[test]
+    fn the_newer_feed_wins_and_same_number_stable_beats_its_pre_release() {
+        let picked = choose_update::<&str, &str>(
+            Ok(Some((version("26.12.22"), "stable"))),
+            Ok(Some((version("26.12.22-next.7"), "next"))),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(picked, (version("26.12.22"), "stable"));
+
+        let picked = choose_update::<&str, &str>(
+            Ok(Some((version("26.12.22-next.7"), "stable"))),
+            Ok(Some((version("26.12.23-next.1"), "next"))),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(picked, (version("26.12.23-next.1"), "next"));
+
+        let picked = choose_update::<&str, &str>(
+            Ok(Some((version("26.12.23"), "stable"))),
+            Ok(Some((version("26.12.22-next.7"), "next"))),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(picked, (version("26.12.23"), "stable"));
+    }
+
+    #[test]
+    fn one_working_feed_is_used_when_the_other_fails() {
+        let picked = choose_update::<&str, &str>(
+            Err("stable down"),
+            Ok(Some((version("26.12.22-next.7"), "next"))),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(picked, (version("26.12.22-next.7"), "next"));
+
+        let picked = choose_update::<&str, &str>(
+            Ok(Some((version("26.12.22"), "stable"))),
+            Err("next down"),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(picked, (version("26.12.22"), "stable"));
+    }
+
+    #[test]
+    fn a_failed_feed_with_nothing_newer_on_the_other_is_not_up_to_date() {
+        assert_eq!(
+            choose_update::<&str, &str>(Err("stable down"), Ok(None)),
+            Err("stable down")
+        );
+        assert_eq!(
+            choose_update::<&str, &str>(Ok(None), Err("next down")),
+            Err("next down")
+        );
+    }
+
+    #[test]
+    fn both_feeds_failing_is_an_error() {
+        assert_eq!(
+            choose_update::<&str, &str>(Err("stable down"), Err("next down")),
+            Err("stable down")
+        );
+    }
+
+    #[test]
+    fn both_feeds_having_nothing_newer_is_up_to_date() {
+        assert_eq!(choose_update::<&str, &str>(Ok(None), Ok(None)), Ok(None));
     }
 
     #[test]
