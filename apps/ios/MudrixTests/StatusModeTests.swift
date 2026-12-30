@@ -17,6 +17,20 @@ final class StatusModeTests: XCTestCase {
         XCTAssertNil(StatusFields.mode(of: nil))
     }
 
+    func testAnExpiredStatusHasNoMode() {
+        XCTAssertNil(StatusFields.mode(of: json(#"{"mode":"dnd","expires":1}"#)))
+        XCTAssertNil(StatusFields.mode(of: json(#"{"mode":"dnd","expires_at":1}"#)))
+        XCTAssertEqual(StatusFields.mode(of: json(#"{"mode":"dnd","expires":4102444800000}"#)), .dnd)
+        XCTAssertTrue(StatusFields.isExpired(json(#"{"text":"a","expires_at":1}"#)))
+        XCTAssertFalse(StatusFields.isExpired(json(#"{"text":"a"}"#)))
+    }
+
+    func testAnEmojiThatIsAllTheTextIsShownOnce() {
+        XCTAssertEqual(StatusEmoji.join("🍜", "🍜"), "🍜")
+        XCTAssertEqual(StatusEmoji.join("🍜", "Lunch"), "🍜 Lunch")
+        XCTAssertEqual(StatusEmoji.join("", "Lunch"), "Lunch")
+    }
+
     func testWritingKeepsWhatOtherClientsStored() {
         let current = json(#"{"emoji":"🍜","text":"Lunch","expires":1767225600000}"#)
         let next = StatusFields.value(mode: .dnd, in: current)

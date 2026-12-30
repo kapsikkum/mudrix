@@ -367,6 +367,8 @@ final class MatrixSession: ObservableObject {
             trimmed = only
             emoji = ""
         }
+        // An emoji that is all the text says is stored as the text alone
+        if trimmed == emoji { emoji = "" }
         if trimmed.isEmpty {
             try await requireClient.clearCustomStatus(presence: presence)
             showCustomStatus(nil)
@@ -389,8 +391,13 @@ final class MatrixSession: ObservableObject {
         guard let expiry else { return }
         statusExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(expiry.timeIntervalSinceNow))
-            guard !Task.isCancelled else { return }
-            try? await self?.setCustomStatus("", expiresAt: nil)
+            guard !Task.isCancelled, let self else { return }
+            // Hidden here only: another device may have replaced the stored status, and every reader skips
+            // an expired one. The presence message goes only while it is still this text.
+            customStatus = nil
+            guard let client, let userId,
+                  (try? await client.presence(userId: userId))?.statusMsg == status?.text else { return }
+            try? await client.setPresence(presence: presence, statusMsg: nil)
         }
     }
 
