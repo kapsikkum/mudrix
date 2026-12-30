@@ -169,7 +169,7 @@ fun ThreadListSheet(
                         unreads[thread.rootEventId],
                         onMarkRead = { onMarkRead(thread.rootEventId) },
                     ) { onOpen(thread.rootEventId) }
-                    if (thread.rootEventId == sorted.lastOrNull()?.rootEventId && next != null && !loading) {
+                    if (thread.rootEventId == sorted.lastOrNull()?.rootEventId && next != null && !loading && !pageFailed) {
                         LaunchedEffect(thread.rootEventId) { scrollRequested = true }
                     }
                 }
