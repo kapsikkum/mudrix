@@ -21,12 +21,14 @@ import { hiddenMediaAtom } from '@/app/store/atoms';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
 import { mediaLabel, type EventEntry } from './entry';
+import { galleryFileName } from './galleryDownload';
 import { retainCachedBlobUrl } from './mediaCache';
 import { plainMediaUrl } from './media';
 import { useMediaCoveredByPreference } from './privacy';
 import { getMediaInfoSpoiler } from './spoiler';
 import { VideoPlaceholder } from './VideoPlaceholder';
 import { collectRoomMedia, type RoomMediaItem } from './roomMedia';
+import { useSaveMedia } from './useSaveMedia';
 import * as css from './RoomMediaViewer.css';
 
 /** Load more of the room once the viewer is this close to either end of what is loaded. */
@@ -37,6 +39,8 @@ interface OpenOptions {
   initialTime?: number;
   /** What the timeline already shows for this item, used until the viewer has its own copy. */
   src?: string;
+  /** The items it is shown together with, which can be saved at once. */
+  gallery?: readonly string[];
 }
 
 interface RoomMediaViewerApi {
@@ -112,6 +116,7 @@ interface Opened {
   key: string;
   initialTime: number;
   src: string | null;
+  gallery: readonly string[];
 }
 
 /** Lets every picture and video in the timeline open one viewer that pages through the whole room. */
@@ -150,7 +155,12 @@ export function RoomMediaViewerProvider({
       );
       if (!found) return false;
       markRevealed([key]);
-      setOpened({ key, initialTime: options?.initialTime ?? 0, src: options?.src ?? null });
+      setOpened({
+        key,
+        initialTime: options?.initialTime ?? 0,
+        src: options?.src ?? null,
+        gallery: options?.gallery ?? [],
+      });
       return true;
     },
     [markRevealed]
@@ -572,7 +582,22 @@ function RoomMediaLightbox({
     [media, isCovered, sources, opened, t]
   );
 
+  const saveMedia = useSaveMedia(client);
+  const [savingAll, setSavingAll] = useState(false);
+
   if (!current) return null;
+
+  // Pictures still covered (a spoiler, or hidden by moderation) are left out
+  const gallery = opened.gallery.includes(current.key)
+    ? media.filter((item) => opened.gallery.includes(item.key) && !isCovered(item))
+    : [];
+  const saveAll = async () => {
+    setSavingAll(true);
+    for (const [i, item] of gallery.entries()) {
+      await saveMedia(item.media, galleryFileName(item.media, i));
+    }
+    setSavingAll(false);
+  };
 
   const loaders = [index - 1, index, index + 1]
     .map((i) => media[i])
@@ -590,6 +615,9 @@ function RoomMediaLightbox({
         onShowAll={viewer?.openAllMedia}
         client={client}
         onClose={onClose}
+        onSaveAll={gallery.length > 1 ? () => void saveAll() : undefined}
+        saveAllCount={gallery.length}
+        saveAllBusy={savingAll}
         thumbnails={
           media.length > 1 ? (
             <MediaStrip

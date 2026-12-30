@@ -77,6 +77,8 @@ interface MediaLightboxProps {
   onRevealItem?: (index: number) => void;
   /** Gallery only: save every item at once. */
   onSaveAll?: () => void;
+  /** How many that saves, when `items` holds more than the gallery */
+  saveAllCount?: number;
   saveAllBusy?: boolean;
   /** A picture from a third-party site: no referrer is sent, and there is nothing to save. */
   remote?: boolean;
@@ -129,6 +131,7 @@ export function MediaLightbox({
   onNext,
   onRevealItem,
   onSaveAll,
+  saveAllCount,
   saveAllBusy = false,
   remote = false,
   loadingFull = false,
@@ -754,7 +757,7 @@ export function MediaLightbox({
           <DownloadSimpleIcon size={14} />
           {saveAllBusy
             ? t('mediaLightbox.savingAll')
-            : t('mediaLightbox.saveAll', { count: items?.length ?? 0 })}
+            : t('mediaLightbox.saveAll', { count: saveAllCount ?? items?.length ?? 0 })}
         </button>
       )}
     </div>

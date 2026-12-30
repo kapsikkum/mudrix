@@ -277,7 +277,7 @@ export function MessageGallery({
       // In a room timeline the room's viewer pages on through the rest of the room's media
       const ev = events[index];
       const src = srcsRef.current[index]?.src ?? undefined;
-      if (ev && mediaViewer?.open(ev.id, { src })) return;
+      if (ev && mediaViewer?.open(ev.id, { src, gallery: events.map((e) => e.id) })) return;
       setLightboxIndex(index);
       srcsRef.current[index]?.videoLoad?.start();
     },

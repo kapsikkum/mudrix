@@ -2886,8 +2886,13 @@ export const bubbleMediaOverlay = style({
   zIndex: 1,
 });
 
-// A video keeps its native controls along the bottom edge, so its pill sits just above them.
-export const bubbleMediaOverlayVideo = style({ bottom: '42px' });
+// A video has its controls along the bottom and the expand button at the top end.
+export const bubbleMediaOverlayVideo = style({
+  bottom: 'auto',
+  top: '8px',
+  insetInlineEnd: 'auto',
+  insetInlineStart: '8px',
+});
 
 export const bubbleTimePill = style({
   padding: '1px 7px',
