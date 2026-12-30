@@ -81,6 +81,9 @@ object ProfileFields {
 
     /** The status field Matrix clients share (MSC4426): read when Mudrix has no text of its own, never written */
     const val SHARED_STATUS_KEY = "org.matrix.msc4426.status"
+
+    /** Where the upstream base keeps it: read last, never written */
+    private val UPSTREAM_STATUS_KEY = Namespace.upstreamKey("status")
     private const val SHARED_STATUS_EXPIRES = "org.wizardchat.expires_at"
 
     /** Set when the emoji only fills in for a status without one, as other clients want one */
@@ -250,7 +253,8 @@ object ProfileFields {
         val text = sanitizeStatusText(obj["text"].text().orEmpty())
         val mode = obj["mode"].text()?.takeIf { it == STATUS_IDLE || it == STATUS_DND }
         if (emoji.isEmpty() && text.isEmpty() && mode == null) return null
-        return ProfileStatus(emoji, text, mode, expiry(obj["expires"]))
+        // `expires` is what Mudrix writes; `expires_at` is what earlier core versions wrote
+        return ProfileStatus(emoji, text, mode, expiry(obj["expires"]) ?: expiry(obj["expires_at"]))
     }
 
     private fun expiry(value: JsonElement?): Long? =
@@ -266,12 +270,17 @@ object ProfileFields {
         return ProfileStatus(emoji, if (text == emoji) "" else text, expiresAt = expiry(obj[SHARED_STATUS_EXPIRES]))
     }
 
-    /** The Mudrix status, or the shared one when Mudrix has no emoji or text of its own to show */
+    /**
+     * The first live status with an emoji or text of the Mudrix field, the older Mudrix name, the shared
+     * field and the upstream name. The mode always comes from the Mudrix field.
+     */
     private fun statusOf(obj: JsonObject): ProfileStatus? {
-        val own = parseStatus(first(obj, STATUS_KEYS))
-        val live = activeStatus(own)
-        if (live != null && (live.emoji.isNotEmpty() || live.text.isNotEmpty())) return live
-        return activeStatus(parseSharedStatus(obj[SHARED_STATUS_KEY]))?.copy(mode = live?.mode) ?: own
+        val own = STATUS_KEYS.map { activeStatus(parseStatus(obj[it])) }
+        val mode = own.firstNotNullOfOrNull { it }?.mode
+        val found = own.firstOrNull { it != null && (it.emoji.isNotEmpty() || it.text.isNotEmpty()) }
+            ?: activeStatus(parseSharedStatus(obj[SHARED_STATUS_KEY]))
+            ?: activeStatus(parseStatus(obj[UPSTREAM_STATUS_KEY]))?.takeIf { it.emoji.isNotEmpty() || it.text.isNotEmpty() }
+        return found?.copy(mode = mode) ?: own.firstNotNullOfOrNull { it }
     }
 
     /** The value written for a status, or null to clear the field */
