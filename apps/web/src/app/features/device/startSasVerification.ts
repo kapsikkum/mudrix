@@ -35,21 +35,39 @@ export function canConfirmVerification(
   return verificationComparison(emojis, decimals) !== null;
 }
 
+let activeTeardown: (() => void) | null = null;
+
+/** Stops the watcher of the verification the modal currently shows. */
+export function stopSasVerification() {
+  activeTeardown?.();
+}
+
 export function startSasVerification(
   request: VerificationFlow,
   setEmojiModal: EmojiVerificationSetter,
   incoming = false
 ): () => void {
+  activeTeardown?.();
   let started = false;
   let accepted = false;
   let disposed = false;
+  let subscription: ReturnType<VerificationFlow['watch']> | null = null;
 
-  const cancel = (cancelCode?: string) =>
-    setEmojiModal((prev) =>
-      prev.phase === 'done' || prev.phase === 'cancelled'
-        ? prev
-        : { ...prev, phase: 'cancelled', cancelCode }
-    );
+  const cancel = (cancelCode?: string) => {
+    setEmojiModal((prev) => {
+      if (prev.request !== request) return prev;
+      if (prev.phase === 'done' || prev.phase === 'cancelled') return prev;
+      return { ...prev, phase: 'cancelled', cancelCode };
+    });
+  };
+
+  const teardown = () => {
+    if (disposed) return;
+    disposed = true;
+    subscription?.cancel();
+    if (activeTeardown === teardown) activeTeardown = null;
+  };
+  activeTeardown = teardown;
 
   setEmojiModal({
     open: true,
@@ -58,7 +76,7 @@ export function startSasVerification(
     otherUserId: request.otherUserId(),
   });
 
-  const subscription = request.watch((status) => {
+  subscription = request.watch((status) => {
     if (disposed) return;
     switch (status.state) {
       case 'ready':
@@ -75,23 +93,23 @@ export function startSasVerification(
         return;
       case 'emojis':
         // Sent again when the other side confirms first, also while ours is on its way
-        setEmojiModal((prev) =>
-          prev.phase === 'confirmed'
-            ? prev
-            : { ...prev, phase: 'comparing', emojis: status.emojis, decimals: status.decimals }
-        );
+        setEmojiModal((prev) => {
+          if (prev.request !== request) return prev;
+          if (prev.phase === 'confirmed') return prev;
+          return { ...prev, phase: 'comparing', emojis: status.emojis, decimals: status.decimals };
+        });
         return;
       case 'done':
-        setEmojiModal((prev) => ({ ...prev, phase: 'done' }));
+        setEmojiModal((prev) => (prev.request === request ? { ...prev, phase: 'done' } : prev));
+        teardown();
         return;
       case 'cancelled':
         cancel(status.code);
+        teardown();
         return;
     }
   });
+  if (disposed) subscription.cancel();
 
-  return () => {
-    disposed = true;
-    subscription.cancel();
-  };
+  return teardown;
 }

@@ -14,7 +14,11 @@ import { Button } from '@/app/components/Button';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { vars } from '@/theme/vars.css';
 import { evaluateSessionVerification, waitForDeviceVerified } from './sessionVerification';
-import { canConfirmVerification, verificationComparison } from './startSasVerification';
+import {
+  canConfirmVerification,
+  stopSasVerification,
+  verificationComparison,
+} from './startSasVerification';
 import * as css from './EmojiVerificationModal.css';
 
 function cancelNote(code: string | undefined) {
@@ -47,6 +51,7 @@ export function EmojiVerificationModal() {
   }, [state.phase, state.request, setVerification]);
 
   const close = () => {
+    stopSasVerification();
     setAtom({ open: false, phase: 'waiting' });
   };
 
@@ -54,11 +59,15 @@ export function EmojiVerificationModal() {
     const request = state.request;
     if (!request || !canConfirmVerification(state.emojis, state.decimals)) return;
     // Not verified until the other side confirms as well: the flow reports `done` then
-    setAtom((prev) => ({ ...prev, phase: 'confirmed' }));
+    setAtom((prev) => (prev.request === request ? { ...prev, phase: 'confirmed' } : prev));
     try {
       await request.confirm();
     } catch {
-      setAtom((prev) => (prev.phase === 'confirmed' ? { ...prev, phase: 'cancelled' } : prev));
+      setAtom((prev) =>
+        prev.request === request && prev.phase === 'confirmed'
+          ? { ...prev, phase: 'cancelled' }
+          : prev
+      );
     }
   };
 
@@ -66,7 +75,7 @@ export function EmojiVerificationModal() {
     const request = state.request;
     if (!request) return;
     void request.mismatch().catch(() => {});
-    setAtom((prev) => ({ ...prev, phase: 'cancelled' }));
+    setAtom((prev) => (prev.request === request ? { ...prev, phase: 'cancelled' } : prev));
   };
 
   const handleCancel = () => {

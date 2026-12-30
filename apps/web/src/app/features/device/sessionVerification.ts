@@ -75,15 +75,15 @@ export async function startUserVerification(
   client: MatrixClient,
   userId: string,
   setEmojiModal: Parameters<typeof startSasVerification>[1]
-): Promise<void> {
+): Promise<() => void> {
   const request = await client.requestUserVerification(userId);
-  startSasVerification(request, setEmojiModal);
+  return startSasVerification(request, setEmojiModal);
 }
 
 export async function startSelfVerification(
   client: MatrixClient,
   setEmojiModal: Parameters<typeof startSasVerification>[1]
-): Promise<void> {
+): Promise<() => void> {
   const request = await client.requestSelfVerification();
-  startSasVerification(request, setEmojiModal);
+  return startSasVerification(request, setEmojiModal);
 }
