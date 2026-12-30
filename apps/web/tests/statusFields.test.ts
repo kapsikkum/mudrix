@@ -32,7 +32,7 @@ test('the status is written under expires only', () => {
   assert.deepEqual(value, { text: 'a', expires: future });
 });
 
-test('the first live status wins: Mudrix, older Mudrix, shared, upstream', () => {
+test('the first live status wins: Mudrix, shared, upstream', () => {
   const all = {
     [OWN]: { text: 'own' },
     [OLDER]: { text: 'older' },
@@ -40,8 +40,11 @@ test('the first live status wins: Mudrix, older Mudrix, shared, upstream', () =>
     [UPSTREAM]: { text: 'upstream' },
   };
   assert.equal(lineOf(all), 'own');
-  assert.equal(lineOf({ ...all, [OWN]: { text: 'own', expires: 1 } }), 'older');
-  assert.equal(lineOf({ ...all, [OWN]: { mode: 'dnd' } }), 'older');
+  assert.equal(lineOf({ ...all, [OWN]: { text: 'own', expires: 1 } }), 'shared');
+  assert.equal(lineOf({ ...all, [OWN]: { mode: 'dnd' } }), 'shared');
+  // The older name counts only without the current one
+  assert.equal(lineOf({ ...all, [OWN]: undefined }), 'older');
+  assert.equal(lineOf({ [OWN]: { text: 'own', expires: 1 }, [OLDER]: { text: 'older' } }), null);
   assert.equal(
     lineOf({ ...all, [OWN]: undefined, [OLDER]: { text: 'x', expires_at: 1 } }),
     'shared'

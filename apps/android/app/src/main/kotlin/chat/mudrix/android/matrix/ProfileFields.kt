@@ -271,16 +271,16 @@ object ProfileFields {
     }
 
     /**
-     * The first live status with an emoji or text of the Mudrix field, the older Mudrix name, the shared
-     * field and the upstream name. The mode always comes from the Mudrix field.
+     * The first live status with an emoji or text of the Mudrix field, the shared field and the upstream name.
+     * The older Mudrix name only stands in for a missing current one: beside it, it is a copy that may be out
+     * of date. The mode always comes from the Mudrix field.
      */
     private fun statusOf(obj: JsonObject): ProfileStatus? {
-        val own = STATUS_KEYS.map { activeStatus(parseStatus(obj[it])) }
-        val mode = own.firstNotNullOfOrNull { it }?.mode
-        val found = own.firstOrNull { it != null && (it.emoji.isNotEmpty() || it.text.isNotEmpty()) }
-            ?: activeStatus(parseSharedStatus(obj[SHARED_STATUS_KEY]))
+        val own = activeStatus(parseStatus(first(obj, STATUS_KEYS)))
+        if (own != null && (own.emoji.isNotEmpty() || own.text.isNotEmpty())) return own
+        val found = activeStatus(parseSharedStatus(obj[SHARED_STATUS_KEY]))
             ?: activeStatus(parseStatus(obj[UPSTREAM_STATUS_KEY]))?.takeIf { it.emoji.isNotEmpty() || it.text.isNotEmpty() }
-        return found?.copy(mode = mode) ?: own.firstNotNullOfOrNull { it }
+        return found?.copy(mode = own?.mode) ?: own
     }
 
     /** The value written for a status, or null to clear the field */

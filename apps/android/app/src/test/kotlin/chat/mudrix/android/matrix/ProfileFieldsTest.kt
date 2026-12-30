@@ -155,10 +155,12 @@ class ProfileFieldsTest {
         assertEquals("shared", text(upstream, shared))
         assertEquals("upstream", text(upstream))
         val expiredOwn = """"io.github.kapsikkum.mudrix.status":{"text":"own","expires":1}"""
-        assertEquals("older", text(expiredOwn, older, shared))
+        // Beside the current name, the older one is only a copy that may be out of date
+        assertEquals("shared", text(expiredOwn, older, shared))
+        assertNull(text(expiredOwn, older))
         // A Mudrix field with only a mode has no text, so the next one shows, with that mode
         val dnd = """"io.github.kapsikkum.mudrix.status":{"mode":"dnd"}"""
-        assertEquals(ProfileStatus(text = "older", mode = "dnd"), ProfileFields.parse(json("{$dnd,$older,$shared}")).status)
+        assertEquals(ProfileStatus(text = "shared", mode = "dnd"), ProfileFields.parse(json("{$dnd,$older,$shared}")).status)
         assertEquals(ProfileStatus(text = "upstream", mode = "dnd"), ProfileFields.parse(json("{$dnd,$upstream}")).status)
         // The mode of the upstream field is not read
         assertNull(ProfileFields.parse(json("""{"org.wizardchat.status":{"text":"x","mode":"idle"}}""")).status?.mode)

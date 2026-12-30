@@ -317,10 +317,12 @@ enum ProfileFields {
         return profile
     }
 
-    /// The first live status with an emoji or text of the Mudrix field, the older Mudrix name, the shared
-    /// field and the upstream name
+    /// The first live status with an emoji or text of the Mudrix field, the shared field and the upstream
+    /// name. The older Mudrix name only stands in for a missing current one: beside it, it is a copy that
+    /// may be out of date.
     private static func parseStatus(_ object: [String: JSONValue], into profile: inout ExtendedProfile) {
-        for key in StatusFields.keys + [sharedStatusKey, upstreamStatusKey] {
+        let own = StatusFields.keys.first { object[$0] != nil && object[$0] != .null }
+        for key in [own, sharedStatusKey, upstreamStatusKey].compactMap({ $0 }) {
             guard let status = object[key], status.object != nil else { continue }
             var found = ExtendedProfile()
             if key == sharedStatusKey {

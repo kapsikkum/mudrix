@@ -56,7 +56,9 @@ final class ProfileFieldsTests: XCTestCase {
         XCTAssertEqual(line(upstream, shared), "shared")
         XCTAssertEqual(line(upstream), "upstream")
         let expiredOwn = #""io.github.kapsikkum.mudrix.status":{"text":"own","expires":1}"#
-        XCTAssertEqual(line(expiredOwn, older, shared), "older")
+        // Beside the current name, the older one is only a copy that may be out of date
+        XCTAssertEqual(line(expiredOwn, older, shared), "shared")
+        XCTAssertNil(line(expiredOwn, older))
         // A Mudrix field with only a mode has no text, so the next one shows
         let dnd = #""io.github.kapsikkum.mudrix.status":{"mode":"dnd"}"#
         XCTAssertEqual(line(dnd, upstream), "upstream")

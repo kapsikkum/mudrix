@@ -173,11 +173,14 @@ fn cleared_status_value(existing: Option<&Value>) -> Option<Value> {
     Some(Value::Object(value))
 }
 
-/// The status in a profile, the first live one of: the Mudrix field, the older Mudrix name, the
-/// shared field, the upstream name. The web, Android and iOS readers follow the same order.
+/// The status in a profile, the first live one of: the Mudrix field, the shared field, the upstream
+/// name. The older Mudrix name only stands in for a missing current one: beside it, it is a copy
+/// that newer versions no longer update. The web, Android and iOS readers follow the same order.
 fn status_of_profile<'a>(field: impl Fn(&str) -> Option<&'a Value>) -> Option<CustomStatus> {
-    parse_status(field(STATUS_FIELD))
-        .or_else(|| parse_status(field(OLDER_STATUS_FIELD)))
+    let own = [STATUS_FIELD, OLDER_STATUS_FIELD]
+        .iter()
+        .find_map(|name| field(name).filter(|value| !value.is_null()));
+    parse_status(own)
         .or_else(|| parse_shared_status(field(SHARED_STATUS_FIELD)))
         .or_else(|| parse_status(field(UPSTREAM_STATUS_FIELD)))
 }
@@ -468,12 +471,12 @@ mod tests {
         let past = 1;
         let profile = json!({
             "io.github.kapsikkum.mudrix.status": { "text": "own", "expires": past },
-            "chat.mudrix.status": { "mode": "dnd" },
+            "chat.mudrix.status": { "text": "stale copy" },
             "org.matrix.msc4426.status": { "text": "shared", "org.wizardchat.expires_at": past },
             "org.wizardchat.status": { "text": "upstream" },
         });
         let text = |p: &Value| status_of_profile(|n| p.get(n)).map(|s| s.text);
-        // Expired and mode-only values fall through to the live upstream one
+        // The expired ones fall through to the live upstream one, not to the older copy
         assert_eq!(text(&profile).as_deref(), Some("upstream"));
         let older = json!({
             "chat.mudrix.status": { "text": "older" },

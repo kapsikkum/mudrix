@@ -167,23 +167,21 @@ const hasLine = (status: ProfileStatus | null | undefined): status is ProfileSta
   !!status && (!!status.emoji || !!status.text);
 
 /**
- * The status that shows: the first live one with an emoji or text of the Mudrix field, the older
- * Mudrix name, the shared field and the upstream name. The mode always comes from the Mudrix field.
+ * The status that shows: the first live one with an emoji or text of the Mudrix field, the shared
+ * field and the upstream name. The older Mudrix name only stands in for a missing current one:
+ * beside it, it is a copy that may be out of date. The mode always comes from the Mudrix field.
  */
 function statusOfProfile(raw: Record<string, unknown>): ProfileStatus | null {
-  const own = PROFILE_STATUS_KEYS.map((key) => {
-    const status = parseStatusValue(raw[key]);
-    return isStatusExpired(status) ? null : status;
-  });
-  const mode = own.find(Boolean)?.mode ?? null;
+  const stored = parseStatusValue(firstKeyOf(raw, PROFILE_STATUS_KEYS));
+  const own = isStatusExpired(stored) ? null : stored;
+  if (hasLine(own)) return own;
   const upstream = parseStatusValue(raw[UPSTREAM_STATUS_KEY]);
   const found =
-    own.find(hasLine) ??
     parseSharedStatus(raw[SHARED_STATUS_KEY]) ??
     (hasLine(upstream) && !isStatusExpired(upstream)
       ? { ...upstream, shared: true as const }
       : null);
-  return found ? { ...found, mode } : (own.find(Boolean) ?? null);
+  return found ? { ...found, mode: own?.mode ?? null } : own;
 }
 
 /**
