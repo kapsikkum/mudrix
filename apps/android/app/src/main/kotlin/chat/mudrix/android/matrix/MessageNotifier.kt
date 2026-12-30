@@ -80,9 +80,23 @@ class MessageNotifier {
     /** Account and event of what was shown lately */
     private val shown = ConcurrentHashMap.newKeySet<String>()
     private val recent = RecentNotifications()
+    private val conversations = RecentConversations<Conversation>()
 
     private data class Arriving(val userId: String?, val roomId: String, val eventId: String)
     private data class Tapped(val roomId: String, val at: Long, val focus: Boolean)
+
+    /** A room's conversation notification as it was put up: what [post] needs to put it up again with a message less */
+    private class Conversation(
+        val style: NotificationCompat.MessagingStyle,
+        /** The event of each message, oldest first; ends where the style's messages end, and is shorter when older ones have none */
+        val eventIds: List<String>,
+        val threadId: String?,
+        val inviteLike: Boolean,
+        val friendRequestSender: String?,
+        val title: CharSequence?,
+        val largeIcon: Icon?,
+        val time: Long,
+    )
 
     private var prefs: AppPreferences? = null
     private var roomList: RoomListModel? = null
@@ -110,12 +124,17 @@ class MessageNotifier {
     /**
      * Opens a tapped notification's room. [focus] scrolls to the event, for a mention or a reminder; otherwise the
      * room opens at its first unread message. [isNew] loads the event into the room first when it isn't there yet.
+     * [notificationId] is the ID of the tapped notification under its room's tag, if its intent carries one.
      */
-    internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean, friendRequestSender: String? = null) {
+    internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean, friendRequestSender: String? = null, notificationId: Int? = null) {
         val current = MudrixApplication.instance.session.userId
         if (userId != null && userId != current) accountToOpen = userId
-        // The system took the tapped notification down
-        if (userId != null) synchronized(this) { recent.forget("$userId|$roomId") }
+        // The system took the tapped notification down; one posted by an older version has no ID, and nothing here to forget
+        if (userId != null && notificationId != null) synchronized(this) {
+            val tag = "$userId|$roomId"
+            recent.forget(tag to notificationId)
+            if (notificationId == ROOM_ID) conversations.forget(tag)
+        }
         // A friend request opens the sender's profile, never its hidden friendship room: no
         // room, thread, event focus or catch-up, exactly unlike a message tap
         if (friendRequestSender != null) {
@@ -179,6 +198,7 @@ class MessageNotifier {
      * they did have no account in them and are dropped for whichever account is being purged.
      */
     fun removeDelivered(userId: String) {
+        cancelConversations { tag, _ -> tag.startsWith("$userId|") }
         cancel { notificationBelongsToAccount(it.tag, userId) }
         manager.cancel("summary|$userId", SUMMARY_ID)
     }
@@ -190,7 +210,11 @@ class MessageNotifier {
     }
 
     /** Drops the notifications [userId]'s account has for one room, e.g. when it is marked read */
-    fun clear(userId: String, roomId: String) = cancel { it.tag == "$userId|$roomId" }
+    fun clear(userId: String, roomId: String) {
+        val tag = "$userId|$roomId"
+        cancelConversation(tag)
+        cancel { it.tag == tag }
+    }
 
     /** The rooms [userId]'s account has message notifications up for */
     fun deliveredRooms(userId: String): List<String> {
@@ -206,6 +230,9 @@ class MessageNotifier {
         val seen = rooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }
             .associate { it.id to (it.latestEventTs ?: it.lastActivity ?: 0L) }
         if (seen.isEmpty()) return
+        cancelConversations { tag, conversation ->
+            tag.startsWith("$userId|") && seen[tag.substringAfter('|')]?.let { isSeen(it, conversation.time) } == true
+        }
         cancel { delivered ->
             val tag = delivered.tag ?: return@cancel false
             if (!tag.startsWith("$userId|")) return@cancel false
@@ -224,32 +251,36 @@ class MessageNotifier {
     private fun removeMessage(userId: String, roomId: String, eventId: String) {
         val tag = "$userId|$roomId"
         cancel { it.tag == tag && it.id != ROOM_ID && it.notification.extras.getString(EXTRA_EVENT_ID) == eventId }
-        val delivered = active(tag) ?: return
-        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return
-        val ids = eventIds(delivered, style)
-        val index = ids.indexOf(eventId)
+        val conversation = conversationOf(tag) ?: return
+        val style = conversation.style
+        val index = conversation.eventIds.indexOf(eventId)
         if (index < 0) return
-        val remaining = style.messages.filterIndexed { i, _ -> i != index }
-        val remainingIds = ids.filterIndexed { i, _ -> i != index }
-        val last = remaining.lastOrNull() ?: return cancel { it.tag == tag && it.id == ROOM_ID }
+        // Messages from before event IDs were kept have none and come first
+        val messageIndex = style.messages.size - conversation.eventIds.size + index
+        val remaining = style.messages.filterIndexed { i, _ -> i != messageIndex }
+        val remainingIds = conversation.eventIds.filterIndexed { i, _ -> i != index }
+        val last = remaining.lastOrNull() ?: run {
+            cancelConversation(tag)
+            cancel { it.tag == tag && it.id == ROOM_ID }
+            return
+        }
         val rebuilt = NotificationCompat.MessagingStyle(style.user).also { rebuilt ->
             rebuilt.setConversationTitle(style.conversationTitle)
             rebuilt.setGroupConversation(style.isGroupConversation)
             remaining.forEach { rebuilt.addMessage(it) }
         }
-        val extras = delivered.notification.extras
         val text = if (style.isGroupConversation) "${last.person?.name}: ${last.text}" else last.text
         post(
             userId = userId,
             roomId = roomId,
-            threadId = extras.getString(EXTRA_THREAD_ID),
-            inviteLike = extras.getBoolean(EXTRA_INVITE_FLAG),
-            friendRequestSender = extras.getString(EXTRA_FRIEND_REQUEST_SENDER),
+            threadId = conversation.threadId,
+            inviteLike = conversation.inviteLike,
+            friendRequestSender = conversation.friendRequestSender,
             style = rebuilt,
             eventIds = remainingIds,
-            title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
+            title = conversation.title,
             text = text,
-            largeIcon = delivered.notification.getLargeIcon(),
+            largeIcon = conversation.largeIcon,
             highlight = false,
             time = last.timestamp,
         )
@@ -263,10 +294,31 @@ class MessageNotifier {
     }
 
     /** The events a room's conversation notification shows */
-    private fun shownEvents(tag: String): List<String> {
-        val delivered = active(tag) ?: return emptyList()
-        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return emptyList()
-        return eventIds(delivered, style)
+    private fun shownEvents(tag: String): List<String> = conversationOf(tag)?.eventIds.orEmpty()
+
+    /**
+     * A room's conversation: as it was posted lately, since Android lists a notification late and the list can
+     * still be without it or hold an older one; otherwise as Android lists it.
+     */
+    @Synchronized
+    private fun conversationOf(tag: String): Conversation? {
+        val now = SystemClock.elapsedRealtime()
+        conversations.latest(tag, now)?.let { return it }
+        // Android can still list one that was cancelled
+        if (recent.isCancelled(tag to ROOM_ID, now)) return null
+        val delivered = active(tag) ?: return null
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return null
+        val extras = delivered.notification.extras
+        return Conversation(
+            style = style,
+            eventIds = eventIds(delivered, style),
+            threadId = extras.getString(EXTRA_THREAD_ID),
+            inviteLike = extras.getBoolean(EXTRA_INVITE_FLAG),
+            friendRequestSender = extras.getString(EXTRA_FRIEND_REQUEST_SENDER),
+            title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
+            largeIcon = delivered.notification.getLargeIcon(),
+            time = extras.getLong(EXTRA_TS, delivered.postTime),
+        )
     }
 
     /** A room's conversation notification, if one is up */
@@ -278,10 +330,12 @@ class MessageNotifier {
 
     /** Posts a room notification, with one summary over an account's room notifications so they are bundled together */
     @Synchronized
-    private fun deliver(userId: String, tag: String, id: Int, notification: android.app.Notification) {
+    private fun deliver(userId: String, tag: String, id: Int, notification: android.app.Notification, conversation: Conversation? = null) {
         try {
             manager.notify(tag, id, notification)
-            recent.posted(tag to id, SystemClock.elapsedRealtime())
+            val now = SystemClock.elapsedRealtime()
+            recent.posted(tag to id, now)
+            conversation?.let { conversations.posted(tag, it, now) }
             showSummary(userId)
         } catch (_: SecurityException) {
         }
@@ -311,6 +365,7 @@ class MessageNotifier {
         cancelled.forEach {
             manager.cancel(it.tag, it.id)
             recent.cancelled(it.tag to it.id, now)
+            if (it.id == ROOM_ID) conversations.forget(it.tag)
         }
         // Not only the accounts of what was cancelled: the system takes a tapped or expired notification down itself.
         // Only room tags start with the account; reminder/unsent tags would name a bogus summary.
@@ -318,6 +373,19 @@ class MessageNotifier {
         val up = recent.up(others.map { it.tag to it.id }, now)
         userIds.distinct().filter { userId -> up.none { (tag, _) -> tag.startsWith("$userId|") } }
             .forEach { manager.cancel("summary|$it", SUMMARY_ID) }
+    }
+
+    /** Takes a room's conversation notification down, also one Android doesn't list yet, and forgets its messages */
+    @Synchronized
+    private fun cancelConversation(tag: String) {
+        manager.cancel(tag, ROOM_ID)
+        recent.cancelled(tag to ROOM_ID, SystemClock.elapsedRealtime())
+        conversations.forget(tag)
+    }
+
+    @Synchronized
+    private fun cancelConversations(match: (String, Conversation) -> Boolean) {
+        conversations.tagsWhere(SystemClock.elapsedRealtime(), match).forEach { cancelConversation(it) }
     }
 
     private val inForeground get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -370,9 +438,8 @@ class MessageNotifier {
         }
         // From here on nothing suspends: the conversation is read and reposted in one go, so a message that came
         // in while the avatars loaded isn't overwritten
-        val delivered = active(tag)
-        val previous = delivered?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
-        val previousIds = if (delivered != null && previous != null) eventIds(delivered, previous) else emptyList()
+        val previous = conversationOf(tag)
+        val previousIds = previous?.eventIds.orEmpty()
         if (notification.eventId in previousIds) return
         val sender = Person.Builder()
             .setName(senderName)
@@ -382,8 +449,8 @@ class MessageNotifier {
         // Streamer mode: the notification says who, not what, for every message it shows
         val streamer = prefs.streamerModeActive(StreamerSignals.sharing)
         val hidden = L10n.format("settings.privacy.streamer.notificationBody")
-        val style = NotificationCompat.MessagingStyle(previous?.user ?: Person.Builder().setName(L10n.format("nav.you")).setKey(userId).build())
-        previous?.messages?.forEach { message ->
+        val style = NotificationCompat.MessagingStyle(previous?.style?.user ?: Person.Builder().setName(L10n.format("nav.you")).setKey(userId).build())
+        previous?.style?.messages?.forEach { message ->
             style.addMessage(
                 if (streamer) NotificationCompat.MessagingStyle.Message(hidden, message.timestamp, message.person) else message,
             )
@@ -429,6 +496,7 @@ class MessageNotifier {
         time: Long,
     ) {
         val tag = "$userId|$roomId"
+        val shownIds = eventIds.takeLast(style.messages.size)
         // An invite or friend request isn't a conversation yet: no reply or mark-read actions for it
         val reply = if (!inviteLike) NotificationCompat.Action.Builder(
             PhIcons.id("arrow-bend-up-left"),
@@ -460,17 +528,20 @@ class MessageNotifier {
                 // The latest message's time and event, for the read check
                 putLong(EXTRA_TS, time)
                 putString(EXTRA_EVENT_ID, eventIds.lastOrNull())
-                putStringArrayList(EXTRA_EVENT_IDS, ArrayList(eventIds.takeLast(style.messages.size)))
+                putStringArrayList(EXTRA_EVENT_IDS, ArrayList(shownIds))
                 putString(EXTRA_THREAD_ID, threadId)
                 putBoolean(EXTRA_INVITE_FLAG, inviteLike)
                 friendRequestSender?.let { putString(EXTRA_FRIEND_REQUEST_SENDER, it) }
             })
             // Only a plain invite goes to the inbox; a friend request carries its sender instead
-            .setContentIntent(openIntent(roomId, userId, threadId, inviteLike && friendRequestSender == null, eventIds.lastOrNull(), highlight, friendRequestSender))
+            .setContentIntent(openIntent(tag, ROOM_ID, roomId, userId, threadId, inviteLike && friendRequestSender == null, eventIds.lastOrNull(), highlight, friendRequestSender))
         reply?.let(builder::addAction)
         markRead?.let(builder::addAction)
         largeIcon?.let(builder::setLargeIcon)
-        deliver(userId, tag, ROOM_ID, builder.build())
+        deliver(
+            userId, tag, ROOM_ID, builder.build(),
+            Conversation(style, shownIds, threadId, inviteLike, friendRequestSender, title, largeIcon, time),
+        )
     }
 
     /** What a message says, or what it is when it has no text to show ("Sent an image") */
@@ -507,6 +578,8 @@ class MessageNotifier {
         if (!(prefs.notificationBanners || prefs.notificationSounds) || !canPost()) return
         createChannels()
         val sound = prefs.notificationSounds
+        val tag = "$userId|$roomId"
+        val id = eventId.hashCode()
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -522,8 +595,8 @@ class MessageNotifier {
                 putString(EXTRA_EVENT_ID, eventId)
             })
             .setGroup(group(userId))
-            .setContentIntent(openIntent(roomId, userId, eventId = eventId))
-        deliver(userId, "$userId|$roomId", eventId.hashCode(), builder.build())
+            .setContentIntent(openIntent(tag, id, roomId, userId, eventId = eventId))
+        deliver(userId, tag, id, builder.build())
     }
 
     /**
@@ -536,6 +609,8 @@ class MessageNotifier {
         createChannels()
         val sound = prefs.notificationSounds
         val caller = call.senderName ?: call.sender
+        val tag = "$userId|${call.roomId}"
+        val id = "ring|${call.roomId}".hashCode()
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -546,8 +621,8 @@ class MessageNotifier {
             .setAutoCancel(true)
             .setTimeoutAfter((call.expiresAt - System.currentTimeMillis()).coerceAtLeast(1000))
             .setGroup(group(userId))
-            .setContentIntent(openIntent(call.roomId, userId))
-        deliver(userId, "$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
+            .setContentIntent(openIntent(tag, id, call.roomId, userId))
+        deliver(userId, tag, id, builder.build())
     }
 
     /** A ring that ended without any of the user's devices answering */
@@ -560,6 +635,8 @@ class MessageNotifier {
         val userId = roomList.client.userId ?: return
         val sound = prefs.notificationSounds
         val title = L10n.format("call.missedFrom", callerName)
+        val tag = "$userId|$roomId"
+        val id = "missed|$roomId".hashCode()
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -568,9 +645,9 @@ class MessageNotifier {
             .setSilent(!sound)
             .setAutoCancel(true)
             .setGroup(group(userId))
-            .setContentIntent(openIntent(roomId, userId))
+            .setContentIntent(openIntent(tag, id, roomId, userId))
         if (roomName != null && roomName != callerName) builder.setContentText(roomName)
-        deliver(userId, "$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
+        deliver(userId, tag, id, builder.build())
     }
 
     private suspend fun avatarBitmap(mxc: String?, client: MudrixClient): Bitmap? {
@@ -657,6 +734,8 @@ class MessageNotifier {
     private val brandColor: Int get() = MudrixTheme.baseLogo[1].toArgb()
 
     private fun openIntent(
+        tag: String,
+        id: Int,
         roomId: String,
         userId: String,
         threadId: String? = null,
@@ -667,8 +746,9 @@ class MessageNotifier {
     ): PendingIntent =
         PendingIntent.getActivity(
             context,
-            "$userId|$roomId".hashCode(),
+            notificationRequestCode(tag, id),
             Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
+                .putExtra(EXTRA_ID, id)
                 .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite)
                 .putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_MENTION, mention)
                 .apply { friendRequestSender?.let { putExtra(EXTRA_FRIEND_REQUEST_SENDER, it) } },
@@ -786,6 +866,8 @@ class MessageNotifier {
     private fun showUnsentReply(text: String, roomId: String, userId: String) {
         if (!canPost()) return
         createChannels()
+        val tag = "unsent|$userId|$roomId"
+        val id = text.hashCode()
         val notification = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -795,10 +877,10 @@ class MessageNotifier {
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .setSilent(true)
             .setAutoCancel(true)
-            .setContentIntent(openIntent(roomId, userId))
+            .setContentIntent(openIntent(tag, id, roomId, userId))
             .build()
         try {
-            manager.notify("unsent|$userId|$roomId", text.hashCode(), notification)
+            manager.notify(tag, id, notification)
         } catch (_: SecurityException) {
         }
     }
@@ -858,10 +940,14 @@ internal class RecentNotifications(private val settleMs: Long = 2_000) {
         posted.remove(notification)
     }
 
-    /** Drops what was posted under a tag, when the system took it down */
-    fun forget(tag: String) {
-        posted.keys.removeAll { it.first == tag }
+    /** Drops a notification that was posted, when the system took it down */
+    fun forget(notification: Pair<String, Int>) {
+        posted.remove(notification)
     }
+
+    /** Whether the notification was cancelled so lately that Android may still list it */
+    fun isCancelled(notification: Pair<String, Int>, now: Long): Boolean =
+        cancelled[notification]?.let { now - it <= settleMs } == true
 
     /** The notifications (tag and ID) that are up, given the ones Android lists */
     fun up(listed: List<Pair<String, Int>>, now: Long): Set<Pair<String, Int>> {
@@ -870,6 +956,44 @@ internal class RecentNotifications(private val settleMs: Long = 2_000) {
         return listed.toSet() - cancelled.keys + posted.keys
     }
 }
+
+/**
+ * What each room's conversation notification was last posted with, for the moments Android has not listed it yet:
+ * a second message then would otherwise start the conversation over, and a cancelled one is not coming back.
+ */
+internal class RecentConversations<T>(private val settleMs: Long = 2_000) {
+    private val rooms = mutableMapOf<String, Pair<T, Long>>()
+
+    fun posted(tag: String, conversation: T, now: Long) {
+        rooms[tag] = conversation to now
+    }
+
+    /** What was posted under [tag] within the last moments */
+    fun latest(tag: String, now: Long): T? {
+        prune(now)
+        return rooms[tag]?.first
+    }
+
+    fun forget(tag: String) {
+        rooms.remove(tag)
+    }
+
+    /** The tags whose recent conversation [match] picks */
+    fun tagsWhere(now: Long, match: (String, T) -> Boolean): List<String> {
+        prune(now)
+        return rooms.filter { (tag, entry) -> match(tag, entry.first) }.keys.toList()
+    }
+
+    private fun prune(now: Long) {
+        rooms.values.removeAll { now - it.second > settleMs }
+    }
+}
+
+/**
+ * The request code of a notification's tap intent. A PendingIntent is told apart by it and not by its extras, so
+ * notifications of one room need codes of their own, or the last one posted takes over where the others open.
+ */
+internal fun notificationRequestCode(tag: String, id: Int): Int = "open|$tag|$id".hashCode()
 
 /**
  * Whether a notification kind isn't a message in a room yet: an invite, or a friend request (an
@@ -968,6 +1092,7 @@ class NotifierActivity : Activity() {
                 focus = reminder || intent.getBooleanExtra(MessageNotifier.EXTRA_MENTION, false),
                 isNew = !reminder,
                 friendRequestSender = intent.getStringExtra(MessageNotifier.EXTRA_FRIEND_REQUEST_SENDER),
+                notificationId = intent.takeIf { it.hasExtra(MessageNotifier.EXTRA_ID) }?.getIntExtra(MessageNotifier.EXTRA_ID, 0),
             )
         }
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

@@ -81,40 +81,40 @@ internal fun InboxThreads(roomList: RoomListModel, filter: ThreadFilter, onDismi
     val session = LocalSession.current
     val client = session.client
     val navigator = LocalNavigator.current
-    var threads by remember { mutableStateOf<List<InboxThread>?>(null) }
+    // The filter the rows were asked for, so a stale list of the other filter never shows
+    var loaded by remember { mutableStateOf<Pair<ThreadFilter, List<InboxThread>>?>(null) }
     // Asked again when a room has new activity, not on every recomposition
     val activity = roomList.joinedRooms.sumOf { it.lastActivity ?: 0L }
 
-    LaunchedEffect(client, activity, roomList.notificationsLoaded, roomList.threadRoomIds) {
+    LaunchedEffect(client, filter, activity, roomList.notificationsLoaded, roomList.threadRoomIds) {
         val c = client ?: return@LaunchedEffect
         if (!roomList.notificationsLoaded) return@LaunchedEffect
         // The busiest rooms, and the rooms the server reports unread thread replies in, whatever their activity
         val busiest = roomList.joinedRooms.filter { !it.isSpace }.sortedByDescending { it.lastActivity ?: 0L }.take(THREAD_ROOMS)
         val rooms = (busiest + roomList.joinedRooms.filter { !it.isSpace && it.id in roomList.threadRoomIds }).distinctBy { it.id }
-        threads = coroutineScope {
+        val mine = ThreadList.asksForMine(filter)
+        val rows = coroutineScope {
             rooms.chunked(4).flatMap { batch ->
                 batch.map { room ->
                     async {
-                        // Every thread, as the web's panel does: the My filter is applied here, not by the server
-                        runCatching { c.threads(room.id, false).threads }.getOrDefault(emptyList()).map { InboxThread(room, it) }
+                        // My is asked of the server, so a busy room's newer threads can't push yours off its page
+                        runCatching { c.threads(room.id, mine).threads }.getOrDefault(emptyList()).map { InboxThread(room, it) }
                     }
                 }.awaitAll().flatten()
             }
-        }.sortedByDescending { it.time }.take(THREAD_ROWS)
+        }
+        loaded = filter to ThreadList.newest(rows, THREAD_ROWS) { it.time }
     }
 
-    val list = threads
+    val list = loaded?.takeIf { it.first == filter }?.second
     when {
         list == null -> Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
         else -> {
-            val shown = ThreadList.visible(list.map { it.thread }, filter)
-            val byRoot = list.associateBy { it.thread.rootEventId }
             Column {
-                if (shown.isEmpty()) {
+                if (list.isEmpty()) {
                     InboxEmpty(tr(ThreadList.emptyKey(filter)))
                 } else {
-                    shown.forEach { thread ->
-                        val item = byRoot[thread.rootEventId] ?: return@forEach
+                    list.forEach { item ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
