@@ -52,6 +52,9 @@ enum ShareInbox {
         var roomIds: [String]? = nil
         let text: String?
         let files: [String]
+        /// The account whose share sheet queued the share; missing in items queued by older
+        /// versions
+        var account: String? = nil
         /// Per-room progress once a send has partly succeeded; missing in items queued by older versions,
         /// which are then owed the whole share in every room
         var pendingTargets: [PendingTarget]? = nil
@@ -76,7 +79,7 @@ enum ShareInbox {
             remaining.removeAll { $0.roomId == roomId && $0.files.isEmpty && $0.text == nil }
             if remaining.isEmpty { return nil }
             return Item(id: id, roomId: self.roomId, roomIds: roomIds, text: text, files: files,
-                        pendingTargets: remaining)
+                        account: account, pendingTargets: remaining)
         }
     }
 
@@ -119,11 +122,29 @@ enum ShareInbox {
     private static var outbox: URL? { container?.appendingPathComponent("Outbox", isDirectory: true) }
 
 
+    /// The published room list with the account whose share sheet it is
+    struct StoredRooms: Codable {
+        var account: String?
+        var rooms: [RoomEntry]
+    }
+
+    /// Whether [account] may send a share queued by [owner]. Shares from older versions have no owner:
+    /// they can only be this account's when it is the only one on the device.
+    static func belongsToAccount(owner: String?, account: String, onlyAccount: Bool) -> Bool {
+        owner == account || (owner == nil && onlyAccount)
+    }
+
+    /// Whether an entry owned by [owner] is removed when [account] signs out. Ownerless entries
+    /// cannot be attributed to a remaining account, so the next sign-out drops them too.
+    static func clearsOnSignOut(owner: String?, account: String) -> Bool {
+        owner == nil || owner == account
+    }
+
     /// The room names the share sheet lists. They are not messages, and the notification service
     /// reads them while the phone is locked, so they only get the after-first-unlock class.
-    static func saveRooms(_ rooms: [RoomEntry]) {
+    static func saveRooms(_ rooms: [RoomEntry], account: String) {
         guard let url = container?.appendingPathComponent("rooms.json"),
-              let data = try? JSONEncoder().encode(rooms) else { return }
+              let data = try? JSONEncoder().encode(StoredRooms(account: account, rooms: rooms)) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         excludeFromBackup(url)
     }
@@ -151,14 +172,30 @@ enum ShareInbox {
     }
 
     static func loadRooms() -> [RoomEntry] {
+        storedRooms()?.rooms ?? []
+    }
+
+    static func loadRoomsWithAccount() -> (account: String?, rooms: [RoomEntry]) {
+        guard let stored = storedRooms() else { return (nil, []) }
+        return (stored.account, stored.rooms)
+    }
+
+    private static func storedRooms() -> StoredRooms? {
         guard let url = container?.appendingPathComponent("rooms.json"),
-              let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([RoomEntry].self, from: data)) ?? []
+              let data = try? Data(contentsOf: url) else { return nil }
+        return decodeRooms(data)
+    }
+
+    /// Reads both the current `{ account, rooms }` and the bare array older versions wrote
+    static func decodeRooms(_ data: Data) -> StoredRooms? {
+        if let stored = try? JSONDecoder().decode(StoredRooms.self, from: data) { return stored }
+        guard let rooms = try? JSONDecoder().decode([RoomEntry].self, from: data) else { return nil }
+        return StoredRooms(account: nil, rooms: rooms)
     }
 
 
     @discardableResult
-    static func enqueue(roomIds: [String], text: String?, files: [URL]) throws -> Item {
+    static func enqueue(roomIds: [String], text: String?, files: [URL], account: String?) throws -> Item {
         guard let first = roomIds.first else { throw CocoaError(.fileNoSuchFile) }
         let outbox = try preparedOutbox()
         let id = UUID()
@@ -179,7 +216,7 @@ enum ShareInbox {
             protect(copy)
             names.append(name)
         }
-        let item = Item(id: id, roomId: first, roomIds: roomIds, text: text, files: names)
+        let item = Item(id: id, roomId: first, roomIds: roomIds, text: text, files: names, account: account)
         let itemFile = folder.appendingPathComponent("item.json")
         try JSONEncoder().encode(item).write(to: itemFile, options: [.atomic, .completeFileProtection])
         protect(itemFile)
@@ -227,13 +264,24 @@ enum ShareInbox {
         }
     }
 
-    /// Forgets what the share sheet keeps for an account that signs out: the items waiting to be
-    /// sent and the room names and avatars, so the next account does not see either.
-    static func clear() {
-        if let outbox { try? FileManager.default.removeItem(at: outbox) }
-        if let avatars { try? FileManager.default.removeItem(at: avatars) }
-        if let rooms = container?.appendingPathComponent("rooms.json") {
-            try? FileManager.default.removeItem(at: rooms)
+    /// Forgets what the share sheet keeps for an account that signs out: its queued shares and,
+    /// when it owns the published list, its room names and avatars. Another account's data stays.
+    static func clear(account: String) {
+        if let outbox, let folders = try? FileManager.default.contentsOfDirectory(
+            at: outbox, includingPropertiesForKeys: nil) {
+            for folder in folders {
+                guard let data = try? Data(contentsOf: folder.appendingPathComponent("item.json")),
+                      let item = try? JSONDecoder().decode(Item.self, from: data) else { continue }
+                guard clearsOnSignOut(owner: item.account, account: account) else { continue }
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+        let stored = storedRooms()
+        if stored == nil || clearsOnSignOut(owner: stored?.account, account: account) {
+            if let rooms = container?.appendingPathComponent("rooms.json") {
+                try? FileManager.default.removeItem(at: rooms)
+            }
+            if let avatars { try? FileManager.default.removeItem(at: avatars) }
         }
     }
 

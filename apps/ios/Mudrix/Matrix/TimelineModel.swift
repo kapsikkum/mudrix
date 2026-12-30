@@ -353,6 +353,8 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var typingNames: [String] = []
     @Published private(set) var typingIds: [String] = []
     @Published var sendError: String?
+    /// The error behind the last failed send, for callers that retry or give up themselves
+    private(set) var sendFailure: Error?
     /// The last page of older messages failed or timed out; the composer offers a retry
     @Published var loadFailed = false
     /// Where the very first load stands, so a slow, empty or failed open says so on screen instead
@@ -525,6 +527,7 @@ final class TimelineModel: ObservableObject {
             let message = readableError(error)
             initialLoad = .failed(message)
             sendError = message
+            sendFailure = error
         }
     }
 
@@ -681,6 +684,7 @@ final class TimelineModel: ObservableObject {
     @discardableResult
     func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil,
               linkPreview: LinkPreviewChoice? = nil) async -> Bool {
+        sendFailure = nil
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let timeline = await opened() else { return false }
         return await report {
@@ -820,6 +824,7 @@ final class TimelineModel: ObservableObject {
     @discardableResult
     func sendFiles(_ files: [OutgoingUpload], caption: String? = nil, replyTo: String? = nil,
                    spoiler: Bool = false, prep: UploadPrep? = nil, asGallery: Bool = false) async -> Bool {
+        sendFailure = nil
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
         let mimeTypes = files.map { Self.mimetype(of: $0.url) }
         let tags = GalleryTags.plan(mimeTypes: mimeTypes, id: UUID().uuidString.lowercased())
@@ -1001,6 +1006,7 @@ final class TimelineModel: ObservableObject {
             return try MediaMetadata.temporaryCopy(of: prepared.data, filename: name)
         } catch {
             sendError = String(localized: "composer.photoPrepareFailed")
+            sendFailure = error
             return nil
         }
     }
@@ -1037,6 +1043,7 @@ final class TimelineModel: ObservableObject {
             return output
         } catch is CancellationError {
             try? FileManager.default.removeItem(at: folder)
+            sendFailure = CancellationError()
             return nil
         } catch {
             try? FileManager.default.removeItem(at: folder)
@@ -1141,8 +1148,10 @@ final class TimelineModel: ObservableObject {
     private func report(_ work: () async throws -> Void) async -> Bool {
         do {
             try await work()
+            sendFailure = nil
             return true
         } catch {
+            sendFailure = error
             sendError = readableError(error)
             return false
         }

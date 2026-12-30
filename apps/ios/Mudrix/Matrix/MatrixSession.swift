@@ -522,7 +522,8 @@ final class MatrixSession: ObservableObject {
     private static func discardAccountData(_ userId: String) {
         DraftStore.shared.clear(account: userId)
         MediaLoader.purge(account: userId)
-        ShareInbox.clear()
+        ShareSender.cancelPublishing(account: userId)
+        ShareInbox.clear(account: userId)
         INInteraction.deleteAll(completion: nil)
         Reminders.cancelAll(for: userId)
         MessageNotifier.removePending(userId: userId)

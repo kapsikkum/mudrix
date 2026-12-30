@@ -3524,9 +3524,7 @@ impl RoomTimeline {
             let mut reader = std::io::Cursor::new(data);
             let mut upload = client.upload_encrypted_file(&mut reader);
             let progress = upload.subscribe_to_send_progress();
-            let file = with_progress(upload.into_future(), progress, &mut on_progress)
-                .await
-                .map_err(|e| Error::Sdk(e.to_string()))?;
+            let file = with_progress(upload.into_future(), progress, &mut on_progress).await?;
             serde_json::json!({ "file": file })
         } else {
             let mime: mime::Mime = mimetype.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM);

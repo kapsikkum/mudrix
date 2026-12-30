@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import MudrixCore
 
@@ -38,6 +39,9 @@ struct MainTabView: View {
     @State private var pendingPreview: RoomPreviewRequest?
     /// Set on coming back to the foreground, until the room list has updated
     @State private var clearReadOnUpdate = false
+    /// A share URL opened the app while the room list was still loading
+    @State private var shareHandoff = false
+    @State private var shareRoomId: String?
     @SwiftUI.Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
@@ -145,11 +149,16 @@ struct MainTabView: View {
             .roomPreviewHost($preview, roomList: roomList, onOpen: open(_:isSpace:))
             .onOpenURL { url in
                 guard let scheme = url.scheme, MatrixSession.shareSchemes.contains(scheme) else { return }
-                sendShared()
+                receiveShare(url)
             }
             .onChange(of: scenePhase) { _, phase in foregrounded(phase) }
             .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
-                if loaded { sendShared() }
+                guard loaded else { return }
+                let handoff = shareHandoff
+                let roomId = shareRoomId
+                shareHandoff = false
+                shareRoomId = nil
+                sendShared(handoff: handoff, openRoomId: roomId)
             }
     }
 
@@ -484,10 +493,22 @@ struct MainTabView: View {
         paths[.spaces] = [.space(spaceId)]
     }
 
-    private func sendShared() {
+    private func receiveShare(_ url: URL) {
+        let roomId = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "room" })?.value
+        if roomList.isLoaded {
+            sendShared(handoff: true, openRoomId: roomId)
+        } else {
+            shareHandoff = true
+            shareRoomId = roomId
+        }
+    }
+
+    private func sendShared(handoff: Bool = false, openRoomId: String? = nil) {
         Task {
             await ShareSender.sendPending(roomList: roomList, notifier: notifier, prefs: prefs,
-                                          uploadLimit: session.uploadLimit)
+                                          uploadLimit: session.uploadLimit, handoff: handoff,
+                                          openRoomId: openRoomId)
         }
     }
 
