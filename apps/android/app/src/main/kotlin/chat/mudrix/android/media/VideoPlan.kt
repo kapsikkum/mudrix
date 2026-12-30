@@ -3,6 +3,7 @@ package chat.mudrix.android.media
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * Planning for sending big videos, a line-by-line port of the web's `util/videoPlan.ts` (same
@@ -87,7 +88,10 @@ object VideoPlan {
             val fitsAlready = shortSide <= target.height &&
                 (sourceVideoBitrate == 0.0 || sourceVideoBitrate <= videoBitrate * 1.25)
             if (fitsAlready) return null
-            val bitrate = jsRound(if (sourceVideoBitrate > 0) min(videoBitrate, sourceVideoBitrate) else videoBitrate)
+            // Fewer pixels need fewer bits than the source spent on all of them
+            val share = min(1.0, target.height.toDouble() / shortSide)
+            val needed = max(MIN_VIDEO_BITRATE, sourceVideoBitrate * share * sqrt(share))
+            val bitrate = jsRound(if (sourceVideoBitrate > 0) minOf(videoBitrate, sourceVideoBitrate, needed) else videoBitrate)
             return CompressPlan(min(target.height, shortSide), bitrate, estimate(bitrate.toDouble()))
         }
 

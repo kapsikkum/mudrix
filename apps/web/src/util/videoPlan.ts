@@ -6,7 +6,8 @@
  * atom first. `planCompression` decides how far it is shrunk for one of two targets:
  *
  *  - fixed: scale the short side down to 1080/720/480 and encode at that resolution's fixed bitrate
- *    (never above the source's own bitrate). Skipped when the source already has no more pixels than
+ *    (never above the source's own bitrate, which counts for less the fewer pixels are left of it:
+ *    by the share of the short side to the power of 1.5). Skipped when the source already has no more pixels than
  *    the target and a bitrate within 25% of it.
  *  - smart: skipped when the file already fits `maxBytes`. Otherwise take 90% of the byte budget,
  *    subtract 128 kbit/s of sound and spread the rest over the duration. Pick the sharpest tier
@@ -82,8 +83,10 @@ export function planCompression(meta: VideoMeta, target: CompressTarget): Compre
       shortSide <= target.height &&
       (sourceVideoBitrate === 0 || sourceVideoBitrate <= videoBitrate * 1.25);
     if (fitsAlready) return null;
+    const share = Math.min(1, target.height / shortSide);
+    const needed = Math.max(MIN_VIDEO_BITRATE, sourceVideoBitrate * share * Math.sqrt(share));
     const bitrate = Math.round(
-      sourceVideoBitrate > 0 ? Math.min(videoBitrate, sourceVideoBitrate) : videoBitrate
+      sourceVideoBitrate > 0 ? Math.min(videoBitrate, sourceVideoBitrate, needed) : videoBitrate
     );
     return {
       height: Math.min(target.height, shortSide),

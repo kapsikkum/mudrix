@@ -103,7 +103,10 @@ enum VideoPlan {
             let fitsAlready = shortSide <= height
                 && (sourceVideoBitrate == 0 || sourceVideoBitrate <= videoBitrate * 1.25)
             if fitsAlready { return nil }
-            let bitrate = jsRound(sourceVideoBitrate > 0 ? min(videoBitrate, sourceVideoBitrate) : videoBitrate)
+            // Fewer pixels need fewer bits than the source spent on all of them
+            let share = min(1, Double(height) / Double(shortSide))
+            let needed = max(minVideoBitrate, sourceVideoBitrate * share * share.squareRoot())
+            let bitrate = jsRound(sourceVideoBitrate > 0 ? min(videoBitrate, sourceVideoBitrate, needed) : videoBitrate)
             return CompressPlan(height: min(height, shortSide), videoBitrate: bitrate,
                                 estimatedBytes: durationSec * (Double(bitrate) + audio) / 8)
 

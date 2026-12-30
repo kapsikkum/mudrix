@@ -338,7 +338,7 @@ function AttachmentTile({
             )}
           </div>
         )}
-        {canCompress && (
+        {canCompress && choices.length > 1 && (
           <VideoQualityPicker choices={choices} quality={quality} onChange={onQualityChange} />
         )}
         {showCaption && caption && (

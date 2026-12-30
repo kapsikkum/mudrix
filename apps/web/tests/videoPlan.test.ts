@@ -68,6 +68,17 @@ test('fixed: a video already at or below the target is left alone', () => {
   assert.equal(planCompression(lean, { kind: 'fixed', height: 1080 }), null);
 });
 
+test('a long video of a low bitrate can still be sent smaller', () => {
+  const lean: VideoMeta = { durationSec: 190, width: 1920, height: 1080, bitrate: 1_590_000 };
+  const size = 36 * MB;
+  const choices = videoChoices(lean, size, prefs, 100 * MB);
+  assert.deepEqual(
+    choices.map((c) => c.quality),
+    ['original', 720, 480]
+  );
+  assert.ok(choices.every((c, i) => i === 0 || c.size! < choices[i - 1].size!));
+});
+
 test('unknown metadata gives no plan', () => {
   const unknown: VideoMeta = { durationSec: 0, width: 0, height: 0, bitrate: 0 };
   assert.equal(planCompression(unknown, { kind: 'fixed', height: 480 }), null);
