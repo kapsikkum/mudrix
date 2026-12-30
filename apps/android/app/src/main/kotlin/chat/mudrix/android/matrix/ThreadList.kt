@@ -32,6 +32,20 @@ object ThreadList {
             .filter { filter == ThreadFilter.all || it.participated }
             .sortedByDescending { timeOf(it, sort) }
 
+    /**
+     * Pages loaded in the background for newest-first. Pages come in activity order, so the newest
+     * root can sit on any of them; ten pages (300 threads) is the most the sheet waits for.
+     */
+    const val NEWEST_PAGE_CAP = 10
+
+    /**
+     * Whether the sheet should fetch the next page by itself: newest-first needs every root (up to the
+     * cap) before its top row is true, and an empty list with more pages behind it is not yet "no
+     * threads". [pages] counts the pages loaded so far, so zero means the first one is still coming.
+     */
+    fun wantsMorePages(sort: ThreadSort, next: String?, pages: Int, failed: Boolean, count: Int): Boolean =
+        next != null && !failed && pages in 1 until NEWEST_PAGE_CAP && (sort == ThreadSort.newest || count == 0)
+
     /** Whether the Inbox asks the server for the threads you took part in, rather than every thread to narrow itself */
     fun asksForMine(filter: ThreadFilter): Boolean = filter == ThreadFilter.my
 

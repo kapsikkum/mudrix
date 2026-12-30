@@ -74,4 +74,25 @@ class ThreadListTest {
         assertEquals("t60", capped.first().rootEventId)
         assertEquals("t11", capped.last().rootEventId)
     }
+
+    @Test
+    fun newestFirstLoadsAheadUpToTheCap() {
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.activity, "c1", 1, false, 30))
+        assertTrue(ThreadList.wantsMorePages(ThreadSort.newest, "c1", 1, false, 30))
+        assertTrue(ThreadList.wantsMorePages(ThreadSort.newest, "c9", ThreadList.NEWEST_PAGE_CAP - 1, false, 270))
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.newest, "c10", ThreadList.NEWEST_PAGE_CAP, false, 300))
+    }
+
+    @Test
+    fun loadingAheadStopsAtTheLastPageOnAFailureAndBeforeTheFirstPage() {
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.newest, null, 3, false, 90))
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.newest, "c1", 1, true, 30))
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.newest, null, 0, false, 0))
+    }
+
+    @Test
+    fun anEmptyListWithMorePagesBehindItKeepsLoading() {
+        assertTrue(ThreadList.wantsMorePages(ThreadSort.activity, "c1", 1, false, 0))
+        assertFalse(ThreadList.wantsMorePages(ThreadSort.activity, "c2", 2, false, 1))
+    }
 }

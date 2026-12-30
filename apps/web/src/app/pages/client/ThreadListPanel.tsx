@@ -41,9 +41,11 @@ import {
   applyFirstPage,
   applyFirstPageError,
   applyNextPage,
+  applyNextPageError,
   emptyThreadListView,
   threadListKey,
   viewFor,
+  wantsMorePages,
   type ThreadListView,
 } from './threadListView';
 import * as css from './ThreadListPanel.css';
@@ -102,7 +104,8 @@ export function ThreadListPanel({
   useSwipeDownDismiss({ enabled: overlay, sheetRef, onClose });
   const viewKey = threadListKey(roomId, filter);
   const [storedView, setStoredView] = useState<ThreadListView>(() => emptyThreadListView(viewKey));
-  const { threads: allThreads, status } = viewFor(storedView, viewKey);
+  const view = viewFor(storedView, viewKey);
+  const { threads: allThreads, status } = view;
   const [retryTick, setRetryTick] = useState(0);
   const paginatingRef = useRef<string | null>(null);
   const { data: members } = useMembers(roomId);
@@ -128,7 +131,7 @@ export function ThreadListPanel({
     };
   }, [client, roomId, filter, viewKey, lastActivity, retryTick]);
 
-  const next = viewFor(storedView, viewKey).next;
+  const next = view.next;
   const loadMore = useCallback(async () => {
     if (!next || paginatingRef.current === viewKey) return;
     paginatingRef.current = viewKey;
@@ -137,10 +140,17 @@ export function ThreadListPanel({
       setStoredView((prev) => applyNextPage(prev, viewKey, next, page));
     } catch (err) {
       console.error('[ThreadListPanel] failed to paginate thread list', err);
+      setStoredView((prev) => applyNextPageError(prev, viewKey, next));
     } finally {
       if (paginatingRef.current === viewKey) paginatingRef.current = null;
     }
   }, [client, roomId, filter, viewKey, next]);
+
+  // Loads ahead one page after the other; closing the panel or switching the filter stops it.
+  const loadingAhead = wantsMorePages(view, sort);
+  useEffect(() => {
+    if (loadingAhead) void loadMore();
+  }, [loadingAhead, loadMore]);
 
   const threads = useMemo(() => {
     const sortTs = sort === 'newest' ? (th: ThreadInfo) => th.timestamp : latestTs;
@@ -295,7 +305,7 @@ export function ThreadListPanel({
           }
         }}
       >
-        {threads.length === 0 && status === 'loading' ? (
+        {(threads.length === 0 && status === 'loading') || loadingAhead ? (
           <MessageSkeletonList count={3} label={t('common.loading')} initial />
         ) : threads.length === 0 && status === 'error' ? (
           <div className={css.threadListError}>

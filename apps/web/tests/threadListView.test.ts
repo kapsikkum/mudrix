@@ -5,9 +5,12 @@ import {
   applyFirstPage,
   applyFirstPageError,
   applyNextPage,
+  applyNextPageError,
   emptyThreadListView,
+  NEWEST_PAGE_CAP,
   threadListKey,
   viewFor,
+  wantsMorePages,
 } from '../src/app/pages/client/threadListView.ts';
 
 const ROOM = '!room:example.org';
@@ -76,4 +79,42 @@ test('a failed first page keeps a shown list and otherwise reports the error', (
   assert.equal(applyFirstPageError(ready, MY), ready);
   // An error for a key never loaded must not reuse another key's list.
   assert.deepEqual(ids(applyFirstPageError(ready, ALL)), []);
+});
+
+test('Newest first loads ahead one page at a time up to the cap', () => {
+  let view = applyFirstPage(emptyThreadListView(ALL), ALL, { threads: [thread('t0')], next: 'c1' });
+  assert.equal(wantsMorePages(view, 'activity'), false);
+  let asked = 0;
+  while (wantsMorePages(view, 'newest')) {
+    const from = view.next as string;
+    asked++;
+    view = applyNextPage(view, ALL, from, {
+      threads: [thread(`t${asked}`)],
+      next: `c${asked + 1}`,
+    });
+  }
+  assert.equal(asked, NEWEST_PAGE_CAP - 1);
+  assert.equal(view.pages, NEWEST_PAGE_CAP);
+});
+
+test('loading ahead stops at the last page, on a failure, and before the first page', () => {
+  const loading = emptyThreadListView(ALL);
+  assert.equal(wantsMorePages(loading, 'newest'), false);
+  const last = applyFirstPage(loading, ALL, { threads: [thread('t0')], next: null });
+  assert.equal(wantsMorePages(last, 'newest'), false);
+  const more = applyFirstPage(loading, ALL, { threads: [thread('t0')], next: 'c1' });
+  const failed = applyNextPageError(more, ALL, 'c1');
+  assert.equal(wantsMorePages(failed, 'newest'), false);
+  // A late failure for another filter or cursor changes nothing.
+  assert.equal(applyNextPageError(more, MY, 'c1'), more);
+  assert.equal(applyNextPageError(more, ALL, 'old'), more);
+  // A later success clears the failure.
+  assert.equal(applyNextPage(failed, ALL, 'c1', { threads: [], next: 'c2' }).pageFailed, false);
+});
+
+test('an empty list with more pages behind it keeps loading, whatever the sort', () => {
+  const empty = applyFirstPage(emptyThreadListView(MY), MY, { threads: [], next: 'c1' });
+  assert.equal(wantsMorePages(empty, 'activity'), true);
+  const some = applyNextPage(empty, MY, 'c1', { threads: [thread('m1')], next: 'c2' });
+  assert.equal(wantsMorePages(some, 'activity'), false);
 });
