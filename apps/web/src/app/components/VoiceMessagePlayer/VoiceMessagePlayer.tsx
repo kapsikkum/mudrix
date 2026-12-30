@@ -3,6 +3,7 @@ import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { vars } from '@/theme/vars.css';
 import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
+import { AudioVolume } from '../AudioVolume/AudioVolume';
 import { Waveform } from '../Waveform/Waveform';
 import * as css from './VoiceMessagePlayer.css';
 import { inlineRatio } from '@/i18n/direction';
@@ -121,6 +122,7 @@ export function VoiceMessagePlayer({ waveform: waveformProp, ...source }: Props)
       <span className={css.time}>
         {duration !== null ? formatTime(playing ? remaining : duration) : '--:--'}
       </span>
+      <AudioVolume />
     </div>
   );
 }

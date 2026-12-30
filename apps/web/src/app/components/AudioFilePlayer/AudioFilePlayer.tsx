@@ -1,12 +1,18 @@
-import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { DownloadSimpleIcon, PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import type { MediaInfo, MudrixClient } from '@mudrix/core';
+import { AudioVolume } from '@/app/components/AudioVolume/AudioVolume';
+import { RangeInput } from '@/app/components/Slider';
 import { Tooltip } from '@/app/components/Tooltip';
+import { useSaveMedia } from '@/app/features/timeline/message/useSaveMedia';
 import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
 import { formatFileSize } from '@/util/format';
 import * as css from './AudioFilePlayer.css';
-import { inlineRatio } from '@/i18n/direction';
 
 interface Props extends AudioSource {
+  client: MudrixClient;
+  media: MediaInfo;
   fileName: string;
   size?: number;
 }
@@ -18,17 +24,21 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export function AudioFilePlayer({ fileName, size, ...source }: Props) {
+export function AudioFilePlayer({ client, media, fileName, size, ...source }: Props) {
   const { t } = useTranslation();
   const playback = useAudioPlayback(source);
   const { playing, loading, currentTime, toggle } = playback;
   const duration = playback.duration ?? 0;
 
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
-    playback.seek(inlineRatio(e.clientX, e.currentTarget.getBoundingClientRect()) * duration);
+  const saveMedia = useSaveMedia(client);
+  const [saving, setSaving] = useState(false);
+
+  const handleDownload = async () => {
+    if (saving) return;
+    setSaving(true);
+    await saveMedia(media);
+    setSaving(false);
   };
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
   return (
     <div className={css.card}>
@@ -50,14 +60,33 @@ export function AudioFilePlayer({ fileName, size, ...source }: Props) {
           {size !== undefined && <span className={css.size}>{formatFileSize(size)}</span>}
         </div>
         <div className={css.timelineRow}>
-          <div className={css.timeline} onClick={handleSeek}>
-            <div className={css.timelineFill} style={{ width: `${progress * 100}%` }} />
-          </div>
+          <RangeInput
+            max={duration > 0 ? duration : 1}
+            step={0.1}
+            value={duration > 0 ? currentTime : 0}
+            disabled={duration <= 0}
+            aria-label={t('call.watchTogether.seek')}
+            aria-valuetext={formatTime(currentTime)}
+            onChange={playback.seek}
+          />
           <span className={css.time}>
             {duration > 0 ? formatTime(playing ? duration - currentTime : duration) : '--:--'}
           </span>
+          <AudioVolume />
         </div>
       </div>
+
+      <Tooltip content={t('common.download')}>
+        <button
+          type="button"
+          className={css.downloadBtn}
+          onClick={() => void handleDownload()}
+          disabled={saving}
+          aria-label={t('common.download')}
+        >
+          <DownloadSimpleIcon size={16} />
+        </button>
+      </Tooltip>
     </div>
   );
 }

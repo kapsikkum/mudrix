@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { retainCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
+import { STORAGE_KEY_AUDIO_VOLUME } from '@/const/storageKeys';
 
 interface AudioPlaybackState {
   src: string | null;
@@ -17,7 +18,49 @@ const IDLE: AudioPlaybackState = {
   duration: null,
 };
 
-let current: { pause: () => void } | null = null;
+export interface AudioVolume {
+  volume: number;
+  muted: boolean;
+}
+
+function storedVolume(): AudioVolume {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY_AUDIO_VOLUME) ?? '{}');
+    const { volume, muted } = stored as Partial<AudioVolume>;
+    return {
+      volume: typeof volume === 'number' && volume > 0 && volume <= 1 ? volume : 1,
+      muted: muted === true,
+    };
+  } catch {
+    return { volume: 1, muted: false };
+  }
+}
+
+let audioVolume = storedVolume();
+const volumeListeners = new Set<() => void>();
+
+export function setAudioVolume(next: AudioVolume): void {
+  audioVolume = next;
+  current?.applyVolume?.();
+  for (const listener of volumeListeners) listener();
+  try {
+    localStorage.setItem(STORAGE_KEY_AUDIO_VOLUME, JSON.stringify(next));
+  } catch {
+    // Storage is full or blocked: it lasts until the app closes
+  }
+}
+
+export function useAudioVolume(): AudioVolume {
+  return useSyncExternalStore(
+    (listener) => {
+      volumeListeners.add(listener);
+      return () => volumeListeners.delete(listener);
+    },
+    () => audioVolume
+  );
+}
+
+let current: { pause: () => void; applyVolume?: () => void } | null = null;
 
 export function pausePlayback(): void {
   current?.pause();
@@ -116,7 +159,13 @@ class AudioPlayback {
     this.update(IDLE);
   }
 
+  applyVolume(): void {
+    this.audio.volume = audioVolume.volume;
+    this.audio.muted = audioVolume.muted;
+  }
+
   private play(): void {
+    this.applyVolume();
     this.audio.play().catch(() => {});
   }
 

@@ -31,11 +31,29 @@ export const playBtn = style({
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.accent },
 });
 
+export const downloadBtn = style({
+  width: '28px',
+  height: '28px',
+  borderRadius: vars.radius.sm,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+  border: 'none',
+  cursor: 'pointer',
+  flexShrink: 0,
+  backgroundColor: 'transparent',
+  color: vars.color.textMuted,
+  transition: `background-color ${fast}, color ${fast}`,
+  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':disabled': { opacity: 0.5, cursor: 'default' },
+});
+
 export const body = style({
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'center',
-  gap: '6px',
+  gap: '2px',
   flex: 1,
   minWidth: 0,
 });
@@ -69,22 +87,6 @@ export const timelineRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-});
-
-export const timeline = style({
-  flex: 1,
-  height: '4px',
-  borderRadius: '2px',
-  backgroundColor: vars.color.bgTertiary,
-  cursor: 'pointer',
-  overflow: 'hidden',
-});
-
-export const timelineFill = style({
-  height: '100%',
-  borderRadius: '2px',
-  backgroundColor: vars.color.accent,
-  transition: `width ${fast} linear`,
 });
 
 export const time = style({

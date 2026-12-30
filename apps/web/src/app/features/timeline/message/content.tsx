@@ -781,6 +781,8 @@ export function MessageContent({
         eventId={event.eventId}
         src={mediaSrc}
         loadSrc={requestFullRes}
+        client={client}
+        media={media}
         fileName={fileName}
         size={size}
         durationMs={durationMs}
