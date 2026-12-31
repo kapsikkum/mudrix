@@ -2913,20 +2913,25 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     public var oauth: Bool
     public var password: Bool
     public var sso: [IdentityProvider]
-    /// Signing in by scanning a QR code with another device (MSC4108) works with this server
+    /// Signing in by scanning a QR code with another device (MSC4388, or the older MSC4108)
+    /// works with this server
     public var qrLogin: Bool
+    /// Scanning a code that a signed-in device shows works. Without `qrLogin` the server lets
+    /// only signed-in devices make codes, so the new device can't show one itself.
+    public var qrLoginByScanning: Bool
     /// The server name that was asked about (as typed, without scheme or path)
     public var serverName: String?
     /// What the server says it runs, asked over federation. Missing when it can't be asked
     /// (a browser can only ask servers that allow cross-site requests) or hides it.
     public var software: HomeserverSoftware?
 
-    public init(homeserverUrl: String, oauth: Bool, password: Bool, sso: [IdentityProvider], qrLogin: Bool, serverName: String? = nil, software: HomeserverSoftware? = nil) {
+    public init(homeserverUrl: String, oauth: Bool, password: Bool, sso: [IdentityProvider], qrLogin: Bool, qrLoginByScanning: Bool, serverName: String? = nil, software: HomeserverSoftware? = nil) {
         self.homeserverUrl = homeserverUrl
         self.oauth = oauth
         self.password = password
         self.sso = sso
         self.qrLogin = qrLogin
+        self.qrLoginByScanning = qrLoginByScanning
         self.serverName = serverName
         self.software = software
     }

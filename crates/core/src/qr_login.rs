@@ -1,5 +1,5 @@
-//! Signing in with a QR code (MSC4108): a new device logs in through an existing one, or this
-//! device lets a new one in. Needs an OAuth (MAS) homeserver.
+//! Signing in with a QR code (MSC4388, or the older MSC4108): a new device logs in through an
+//! existing one, or this device lets a new one in. Needs an OAuth (MAS) homeserver.
 
 use std::sync::{Arc, Mutex};
 
@@ -251,5 +251,73 @@ impl MudrixClient {
         result.map_err(|e| Error::Sdk(e.to_string()))?;
         on_status(QrLoginStatus::Done);
         Ok(())
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The code a new device shows on a server with both kinds of rendezvous
+    async fn shown_code() -> Vec<u8> {
+        let url = crate::catch_up::tests::serve_with(move |request| {
+            let line = request.lines().next().unwrap_or_default();
+            if line.contains("/io.element.msc4388/rendezvous/") {
+                return json!({ "data": "", "sequence_token": "1", "expires_in_ms": 60_000 });
+            }
+            if line.contains("/io.element.msc4388/rendezvous") {
+                return if line.starts_with("POST") {
+                    json!({ "id": "session", "sequence_token": "1", "expires_in_ms": 60_000 })
+                } else {
+                    json!({ "create_available": true })
+                };
+            }
+            json!({ "versions": ["v1.15"], "unstable_features": { "org.matrix.msc4108": true } })
+        });
+        let dir = std::env::temp_dir().join(format!("mudrix-qr-{}", std::process::id()));
+        let store = StoreConfig {
+            location: dir.to_string_lossy().into_owned(),
+            passphrase: Some("secret".into()),
+            exclude_insecure_devices: false,
+            manual_encryption_setup: true,
+            process_name: Some("main".into()),
+            cache_location: None,
+            push_room: None,
+        };
+        let app = AppInfo {
+            name: "Mudrix".into(),
+            client_uri: "https://example.org".into(),
+            logo_uri: None,
+            policy_uri: None,
+            tos_uri: None,
+        };
+        let (sender, mut codes) = tokio::sync::mpsc::unbounded_channel();
+        let login = MudrixClient::login_with_qr(
+            &url,
+            store,
+            app,
+            None,
+            QrLoginControl::default(),
+            move |status| {
+                if let QrLoginStatus::ShowQr { data } = status {
+                    let _ = sender.send(STANDARD.decode(data).unwrap());
+                }
+            },
+        );
+        let code = tokio::select! {
+            code = codes.recv() => code.unwrap(),
+            result = login => panic!("signed in or failed: {:?}", result.err()),
+        };
+        let _ = std::fs::remove_dir_all(dir);
+        code
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_with_the_new_rendezvous_gets_the_new_code() {
+        let code = shown_code().await;
+        assert!(code.starts_with(b"IO_ELEMENT_MSC4388"), "{code:?}");
+        parse_qr(&code).unwrap();
     }
 }

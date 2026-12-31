@@ -5,11 +5,12 @@ use matrix_sdk::{
         registration::{ApplicationType, ClientMetadata, Localized, OAuthGrantType},
         ClientId, ClientRegistrationData, CsrfToken,
     },
+    config::RequestConfig,
     ruma::{
         api::{
             client::{
                 account::register, discovery::get_authorization_server_metadata::v1::GrantType,
-                session::get_login_types::v3::LoginType,
+                rendezvous::discover_rendezvous, session::get_login_types::v3::LoginType,
             },
             error::FromHttpResponseError,
             FeatureFlag,
@@ -35,8 +36,12 @@ pub struct ServerInfo {
     pub oauth: bool,
     pub password: bool,
     pub sso: Vec<IdentityProvider>,
-    /// Signing in by scanning a QR code with another device (MSC4108) works with this server
+    /// Signing in by scanning a QR code with another device (MSC4388, or the older MSC4108)
+    /// works with this server
     pub qr_login: bool,
+    /// Scanning a code that a signed-in device shows works. Without `qrLogin` the server lets
+    /// only signed-in devices make codes, so the new device can't show one itself.
+    pub qr_login_by_scanning: bool,
     /// The server name that was asked about (as typed, without scheme or path)
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub server_name: Option<String>,
@@ -375,13 +380,12 @@ impl MudrixClient {
         };
         let metadata = client.oauth().server_metadata().await.ok();
         let oauth = metadata.is_some();
-        // Needs the device authorization grant and the MSC4108 rendezvous
-        let qr_login = match &metadata {
-            Some(m) if m.grant_types_supported.contains(&GrantType::DeviceCode) => client
-                .unstable_features()
-                .await
-                .is_ok_and(|f| f.contains(&FeatureFlag::from("org.matrix.msc4108"))),
-            _ => false,
+        // Needs the device authorization grant and a rendezvous
+        let (qr_login, qr_login_by_scanning) = match &metadata {
+            Some(m) if m.grant_types_supported.contains(&GrantType::DeviceCode) => {
+                Self::rendezvous(&client).await
+            }
+            _ => (false, false),
         };
         let login_types = match client.matrix_auth().get_login_types().await {
             Ok(response) => response.flows,
@@ -437,9 +441,27 @@ impl MudrixClient {
             },
             oauth,
             qr_login,
+            qr_login_by_scanning,
             server_name: None,
             software: None,
         })
+    }
+
+    /// Whether a device that isn't signed in can show a QR code, and whether it can scan one.
+    /// MSC4108 has a flag; MSC4388 has an endpoint that says who may make a code.
+    async fn rendezvous(client: &Client) -> (bool, bool) {
+        let (features, msc4388) = futures_util::future::join(client.unstable_features(), async {
+            client
+                .send(discover_rendezvous::msc4388::Request::new())
+                .with_request_config(RequestConfig::new().disable_retry())
+                .await
+        })
+        .await;
+        let msc4108 = features.is_ok_and(|f| f.contains(&FeatureFlag::from("org.matrix.msc4108")));
+        match msc4388 {
+            Ok(found) => (msc4108 || found.create_available, true),
+            Err(_) => (msc4108, msc4108),
+        }
     }
 
     /// Why building a client for the server failed: no answer at all, a site that isn't
@@ -1090,5 +1112,56 @@ mod tests {
         assert_eq!(nonce.len(), 32);
         assert!(nonce.bytes().all(|b| b.is_ascii_hexdigit()));
         assert_ne!(nonce, new_sso_nonce().unwrap());
+    }
+
+    /// A homeserver with OAuth sign-in: `msc4108` in its flags, and what the MSC4388 endpoint says
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn qr_support(msc4108: bool, can_create: Option<bool>) -> (bool, bool) {
+        let url = crate::catch_up::tests::serve_with(move |request| {
+            let line = request.lines().next().unwrap_or_default();
+            if line.contains("/io.element.msc4388/rendezvous") {
+                return match can_create {
+                    Some(available) => json!({ "create_available": available }),
+                    None => json!({ "errcode": "M_UNRECOGNIZED" }),
+                };
+            }
+            if line.contains("/auth_metadata") {
+                return json!({
+                    "issuer": "https://auth.example/",
+                    "authorization_endpoint": "https://auth.example/authorize",
+                    "token_endpoint": "https://auth.example/token",
+                    "registration_endpoint": "https://auth.example/registration",
+                    "revocation_endpoint": "https://auth.example/revoke",
+                    "device_authorization_endpoint": "https://auth.example/device",
+                    "response_types_supported": ["code"],
+                    "response_modes_supported": ["query", "fragment"],
+                    "grant_types_supported": [
+                        "authorization_code",
+                        "refresh_token",
+                        "urn:ietf:params:oauth:grant-type:device_code",
+                    ],
+                    "code_challenge_methods_supported": ["S256"],
+                });
+            }
+            json!({
+                "versions": ["v1.15"],
+                "unstable_features": { "org.matrix.msc4108": msc4108 },
+                "flows": [],
+            })
+        });
+        let info = MudrixClient::discover_sign_in(&url).await.unwrap();
+        assert!(info.oauth);
+        (info.qr_login, info.qr_login_by_scanning)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn either_rendezvous_offers_qr_sign_in() {
+        assert_eq!(qr_support(false, None).await, (false, false));
+        assert_eq!(qr_support(true, None).await, (true, true));
+        assert_eq!(qr_support(false, Some(true)).await, (true, true));
+        // Only signed-in devices may make a code, so the new device has to scan theirs
+        assert_eq!(qr_support(false, Some(false)).await, (false, true));
+        assert_eq!(qr_support(true, Some(false)).await, (true, true));
     }
 }
