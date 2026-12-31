@@ -2617,7 +2617,9 @@ private fun TextLayoutResult.linkAt(position: Offset, text: AnnotatedString): Li
 
 /** Styled runs as one annotated string: bold, italic, strikethrough, code, links, mention pills, custom emoji and hidden spoilers */
 private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString = buildAnnotatedString {
+    val unstyled = mutableListOf<IntRange>()
     for (span in spans) {
+        val start = length
         val decorations = listOfNotNull(
             if (span.strike) TextDecoration.LineThrough else null,
             if (span.underline) TextDecoration.Underline else null,
@@ -2687,7 +2689,9 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
             span.code -> withStyle(spanStyle) { append(span.text) }
             else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor, onRoomLink = style.onRoomLink)) }
         }
+        if (span.code || span.spoiler) unstyled += start until length
     }
+    pillRoomMentions(style.mentionColors.pill(isOwn = true), except = unstyled)
 }
 
 @Composable
