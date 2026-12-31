@@ -1945,8 +1945,16 @@ data class ServerInfo(
     val oauth: Boolean,
     val password: Boolean,
     val sso: List<IdentityProvider>,
-    /** Signing in by scanning a QR code with another device (MSC4108) works with this server */
+    /**
+     * Signing in by scanning a QR code with another device (MSC4388, or the older MSC4108)
+     * works with this server
+     */
     val qrLogin: Boolean,
+    /**
+     * Scanning a code that a signed-in device shows works. Without `qrLogin` the server lets
+     * only signed-in devices make codes, so the new device can't show one itself.
+     */
+    val qrLoginByScanning: Boolean,
     /** The server name that was asked about (as typed, without scheme or path) */
     val serverName: String? = null,
     /**

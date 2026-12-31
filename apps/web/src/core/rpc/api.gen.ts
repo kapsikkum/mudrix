@@ -1661,9 +1661,15 @@ export type ServerInfo = {
   password: boolean;
   sso: Array<IdentityProvider>;
   /**
-   * Signing in by scanning a QR code with another device (MSC4108) works with this server
+   * Signing in by scanning a QR code with another device (MSC4388, or the older MSC4108)
+   * works with this server
    */
   qrLogin: boolean;
+  /**
+   * Scanning a code that a signed-in device shows works. Without `qrLogin` the server lets
+   * only signed-in devices make codes, so the new device can't show one itself.
+   */
+  qrLoginByScanning: boolean;
   /**
    * The server name that was asked about (as typed, without scheme or path)
    */
