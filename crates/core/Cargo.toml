@@ -21,6 +21,7 @@ thiserror = "2"
 tracing = "0.1"
 url = "2"
 base64 = "0.22"
+sha2 = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
 getrandom = "0.4"
 specta = { version = "=2.0.0-rc.27", features = ["derive", "serde_json"], optional = true }
@@ -47,7 +48,6 @@ matrix-sdk-ui = { version = "0.21.0", default-features = false, features = ["rus
 matrix-sdk-sqlite = { version = "0.21.0", default-features = false }
 # `token_file.rs`: the refreshed tokens beside the store, encrypted at rest
 chacha20poly1305 = "0.11"
-sha2 = "0.10"
 # Ranged reads of encrypted media (media_stream.rs)
 aes = "0.9"
 ctr = "0.10"

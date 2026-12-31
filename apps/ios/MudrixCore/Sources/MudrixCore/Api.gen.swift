@@ -248,7 +248,8 @@ public struct CallHistoryView: Codable, Hashable, Sendable {
 public struct CallMember: Codable, Hashable, Sendable {
     public var userId: String
     public var deviceId: String
-    /// How the SFU and the media keys know this device: `@user:server:DEVICE`
+    /// How the SFU and the media keys know this device: `@user:server:DEVICE`, or a hash of it
+    /// when the homeserver gives out the call server's tokens
     public var identity: String
     /// The LiveKit service this device publishes to
     public var serviceUrl: String?
