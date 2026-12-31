@@ -5848,6 +5848,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         try await call("RoomTimeline.showUnread", [])
     }
 
+    /// Loads a thread's older replies until `eventId` shows; resolves `false` when the message
+    /// isn't part of this thread, so it is in the room.
+    public func showInThread(eventId: String) async throws -> Bool {
+        try await call("RoomTimeline.showInThread", [.value(eventId)])
+    }
+
     /// Loads older events until a few more items show (or the start); `events` is the page size.
     public func paginateBack(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateBack", [.value(events)])
@@ -5889,6 +5895,7 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         _ = try await call("RoomTimeline.toggleGroupReaction", [.value(itemKeys), .value(key)]) as Empty
     }
 
+    /// Fetches the message that `eventId`, a reply, points at when its preview is `unavailable`.
     public func loadReplyDetails(eventId: String) async throws {
         _ = try await call("RoomTimeline.loadReplyDetails", [.value(eventId)]) as Empty
     }
