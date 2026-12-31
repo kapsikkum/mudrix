@@ -21,4 +21,17 @@ final class RecentEmojiTests: XCTestCase {
         let list = [RecentEmoji.Entry(emoji: "a", label: "ay", url: nil, total: 3)]
         XCTAssertEqual(RecentEmoji.parse(RecentEmoji.content(list)), list)
     }
+
+    func testAnImageAddressBecomesAPictureWithAShortName() {
+        let list = RecentEmoji.parse(json(#"{"recent_emoji":[{"emoji":"mxc://a/b","total":2},{"emoji":"a","total":1},{"emoji":"mxc://c/b"},{"emoji":"mxc://"}]}"#))
+        XCTAssertEqual(list, [
+            RecentEmoji.Entry(emoji: ":b:", label: "b", url: "mxc://a/b", total: 2),
+            RecentEmoji.Entry(emoji: "a", label: nil, url: nil, total: 1),
+        ])
+    }
+
+    func testAnImageAddressCountsForTheEmojiThatHasThePicture() {
+        let list = RecentEmoji.parse(json(#"{"recent_emoji":[{"emoji":"mxc://a/b","total":3},{"emoji":":cat:","label":"cat","url":"mxc://a/b","total":1}]}"#))
+        XCTAssertEqual(list, [RecentEmoji.Entry(emoji: ":cat:", label: "cat", url: "mxc://a/b", total: 3)])
+    }
 }

@@ -119,10 +119,32 @@ final class RecentEmoji: ObservableObject {
 
     nonisolated static func parse(_ content: JSONValue?) -> [Entry] {
         guard case .array(let list)? = content?["recent_emoji"] else { return [] }
-        return list.compactMap { item in
+        return withPictures(list.compactMap { item in
             guard let data = try? JSONEncoder().encode(item) else { return nil }
             return try? JSONDecoder().decode(Entry.self, from: data)
+        })
+    }
+
+    /// Some clients save a custom emoji as only its image address. Such an entry gets the address as its picture
+    /// and a short name from it, or counts for the entry that already has that picture.
+    nonisolated private static func withPictures(_ entries: [Entry]) -> [Entry] {
+        func isAddress(_ entry: Entry) -> Bool { entry.url == nil && entry.emoji.hasPrefix("mxc://") }
+        let named = entries.filter { !isAddress($0) }
+        var out: [Entry] = []
+        for var entry in entries {
+            if isAddress(entry) {
+                let address = entry.emoji
+                let label = address.components(separatedBy: "/").last ?? ""
+                let emoji = ":\(label):"
+                if label.isEmpty || (named + out).contains(where: { $0.url == address || $0.emoji == emoji }) { continue }
+                entry = Entry(emoji: emoji, label: label, url: address, total: entry.total)
+            } else if let url = entry.url,
+                      let uses = entries.filter({ isAddress($0) && $0.emoji == url }).compactMap(\.total).max() {
+                entry.total = max(uses, entry.total ?? 1)
+            }
+            out.append(entry)
         }
+        return out
     }
 
     nonisolated static func content(_ entries: [Entry]) -> JSONValue? {
