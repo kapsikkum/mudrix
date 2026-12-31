@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { RoomSummary } from '@mudrix/core';
-import { getMatrixClient } from '@/client/initMatrix';
+import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
 import { roomUnreadState, type UnreadState } from '@/util/mentions';
+
+const USER_ID_PATTERN = /^@[^:\s]+:\S+$/;
 
 export interface DmEntry {
   room: RoomSummary;
@@ -39,6 +42,21 @@ export function useDms(): DmEntry[] {
         }),
     [rooms]
   );
+}
+
+/**
+ * The chat {@link startDm} opens with this user, `null` when it would start a new one, or
+ * `undefined` while that isn't known
+ */
+export function useExistingDm(userId: string | undefined): string | null | undefined {
+  const client = getMatrixClientOrNull();
+  const { data } = useQuery({
+    queryKey: ['existing-dm', client?.userId(), userId],
+    queryFn: () => getMatrixClient().existingDm(userId!),
+    enabled: !!client && !!userId && USER_ID_PATTERN.test(userId),
+    staleTime: 0,
+  });
+  return data;
 }
 
 /** Opens the existing direct chat with a user, or starts one; resolves to its room id */

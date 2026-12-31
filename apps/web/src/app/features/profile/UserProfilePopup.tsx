@@ -62,7 +62,7 @@ import {
 import { effectiveDotPresence } from '@/util/profileCosmetics';
 import { useToast } from '@/app/hooks/useToast';
 import { useIgnoredUsers, useUnignoreUser } from '@/app/hooks/useIgnoredUsers';
-import { startDm } from '@/app/hooks/useDms';
+import { startDm, useExistingDm } from '@/app/hooks/useDms';
 import { friendForUser, useFriendsState } from '@/app/features/inbox/useFriends';
 import { useFriendActions } from '@/app/features/inbox/useFriendActions';
 import { fetchMediaBlobUrl, useAvatarBlobUrl } from '@/app/components/Avatar';
@@ -240,6 +240,7 @@ export function UserProfilePopup() {
 
   const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const existingDm = useExistingDm(isOwn ? undefined : profileState?.userId);
   const [startingDm, setStartingDm] = useState(false);
   const [startingCall, setStartingCall] = useState(false);
   const [removingMessages, setRemovingMessages] = useState(false);
@@ -853,7 +854,9 @@ export function UserProfilePopup() {
       onClick={handleStartDm}
     >
       <ChatCircleIcon size={16} />
-      {t('profile.message')}
+      {t(
+        existingDm ? 'room.openChat' : existingDm === null ? 'room.dm.startChat' : 'profile.message'
+      )}
     </Button>
   );
 
