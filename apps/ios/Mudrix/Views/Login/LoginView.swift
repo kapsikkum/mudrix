@@ -212,13 +212,13 @@ struct LoginView: View {
                             .buttonStyle(PrimaryButtonStyle())
                             .disabled(busy)
                     }
-                    if info.qrLogin {
+                    if info.qrLoginByScanning {
                         Button { showQrSignIn = true } label: {
                             Label(String(localized: "auth.qr.signInTitle"), image: "ph-qr-code-regular")
                         }
                         .buttonStyle(SecondaryButtonStyle())
                         .disabled(busy)
-                        .sheet(isPresented: $showQrSignIn) { QrSignInSheet(server: info.homeserverUrl) }
+                        .sheet(isPresented: $showQrSignIn) { QrSignInSheet(server: info.homeserverUrl, canShow: info.qrLogin) }
                     }
                 } else {
                     ssoButtons(info)
