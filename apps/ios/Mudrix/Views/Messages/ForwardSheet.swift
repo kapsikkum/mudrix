@@ -14,12 +14,16 @@ struct ForwardSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var query = ""
-    @State private var selected: [String] = []
+    @State private var picked: [String] = []
     @State private var message = ""
     @State private var sending = false
 
     private var targets: [RoomSummary] {
         MessageForward.targets(session.roomList?.joinedRooms ?? [], query: query)
+    }
+
+    private var selected: [String] {
+        MessageForward.selection(picked, rooms: session.roomList?.joinedRooms ?? [])
     }
 
     var body: some View {
@@ -37,19 +41,28 @@ struct ForwardSheet: View {
                         HStack(spacing: WZ.Space.space5) {
                             AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.md,
                                        initial: !room.isDirect)
-                            Text(room.displayName)
-                                .font(.wizard(WZ.FontSize.lg, .medium))
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(1)
+                                .opacity(room.canPost ? 1 : WZ.Opacity.disabled)
+                            VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                                Text(room.displayName)
+                                    .font(.wizard(WZ.FontSize.lg, .medium))
+                                    .foregroundStyle(room.canPost ? theme.textPrimary : theme.textMuted)
+                                    .lineLimit(1)
+                                if !room.canPost {
+                                    Text(String(localized: "timeline.cannotPost"))
+                                        .font(.wizard(WZ.FontSize.sm))
+                                        .foregroundStyle(theme.textMuted)
+                                }
+                            }
                             Spacer(minLength: 0)
                             Image(selected.contains(room.id) ? "ph-check-circle-fill" : "ph-circle-regular")
                                 .font(.system(size: WZ.SizeIcon.md))
                                 .foregroundStyle(selected.contains(room.id) ? theme.accent : theme.textMuted)
+                                .opacity(room.canPost ? 1 : WZ.Opacity.disabled)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(sending)
+                    .disabled(sending || !room.canPost)
                     .accessibilityAddTraits(selected.contains(room.id) ? .isSelected : [])
                     .accessibilityHint(String(localized: "timeline.forwardHint"))
                 }
@@ -113,10 +126,10 @@ struct ForwardSheet: View {
     }
 
     private func toggle(_ roomId: String) {
-        if let index = selected.firstIndex(of: roomId) {
-            selected.remove(at: index)
+        if let index = picked.firstIndex(of: roomId) {
+            picked.remove(at: index)
         } else {
-            selected.append(roomId)
+            picked.append(roomId)
         }
     }
 

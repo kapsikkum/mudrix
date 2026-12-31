@@ -5,7 +5,8 @@ final class NotificationPreviewTests: XCTestCase {
     private let strings = NotificationPreview.Strings(title: "Mudrix", newMessage: "New message",
                                                       hidden: "New message")
     private let rooms = ["!r:x": NotificationPreview.Room(name: "Design", isDirect: false),
-                         "!dm:y": NotificationPreview.Room(name: "Alice", isDirect: true)]
+                         "!dm:y": NotificationPreview.Room(name: "Alice", isDirect: true),
+                         "!news:x": NotificationPreview.Room(name: "News", isDirect: false, canPost: false)]
 
     func testPayloadCarriesTheAccountAndTheIds() {
         let payload = PushPayload.parse(["room_id": "!r:x", "event_id": "$e", "user_id": "@me:x"])
@@ -148,6 +149,17 @@ final class NotificationPreviewTests: XCTestCase {
         XCTAssertEqual(preview.categoryIdentifier, "message")
         XCTAssertNil(preview.userInfo["friendRequest"])
         XCTAssertNil(preview.userInfo["invite"])
+    }
+
+    func testARoomTheUserCannotPostInKeepsOnlyMarkRead() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!news:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "News", body: "Hello", isDirect: false, highlight: false, canPost: false, strings: strings)
+        XCTAssertEqual(preview.categoryIdentifier, "messageReadOnly")
+        let fallback = NotificationPreviewBuilder.fallback(
+            payload: PushPayload(roomId: "!news:x", eventId: "$e"), alertTitle: nil, alertBody: nil,
+            rooms: rooms, strings: strings)
+        XCTAssertEqual(fallback.categoryIdentifier, "messageReadOnly")
     }
 
     func testSenderWithoutADisplayNameIsTheUserId() {

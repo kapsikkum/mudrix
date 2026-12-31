@@ -11,6 +11,8 @@ struct NotificationPreview: Equatable {
     struct Room: Equatable {
         var name: String
         var isDirect: Bool
+        /// Whether the user can post there, so whether a reply is offered
+        var canPost = true
     }
 
     /// The fallback text, in the user's language
@@ -85,8 +87,12 @@ struct NotificationPreview: Equatable {
 enum NotificationPreviewBuilder {
     /// The category the app registers with its reply and mark-read actions
     static let messageCategory = "message"
+    /// The same without the reply, for a room the user can't post in
+    static let readOnlyCategory = "messageReadOnly"
     /// Marks a push that needed no notification, which could only be shown silently
     static let quietKey = "quiet"
+
+    static func category(canPost: Bool) -> String { canPost ? messageCategory : readOnlyCategory }
 
     /// A push that only carries ids: the room's name (when the app published it) or the gateway's
     /// own alert, with a generic body. Message text never reaches the gateway, which is what keeps
@@ -115,7 +121,7 @@ enum NotificationPreviewBuilder {
             title: title,
             body: body,
             threadIdentifier: payload?.roomId,
-            categoryIdentifier: messageCategory,
+            categoryIdentifier: category(canPost: room?.canPost ?? true),
             // An `event_id_only` push says nothing about mentions; a direct room does say it
             priority: room?.isDirect ?? false)
     }
@@ -128,7 +134,7 @@ enum NotificationPreviewBuilder {
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
                         highlight: Bool, ts: Int? = nil, threadId: String? = nil, isInvite: Bool = false,
-                        isFriendRequest: Bool = false,
+                        isFriendRequest: Bool = false, canPost: Bool = true,
                         hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
@@ -150,7 +156,7 @@ enum NotificationPreviewBuilder {
             title: title,
             body: text,
             threadIdentifier: roomId,
-            categoryIdentifier: inviteLike ? nil : messageCategory,
+            categoryIdentifier: inviteLike ? nil : category(canPost: canPost),
             priority: highlight || isDirect,
             ts: ts,
             threadId: threadId,

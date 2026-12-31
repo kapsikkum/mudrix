@@ -27,8 +27,6 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     private var subscription: Subscription?
     private var redactions: Subscription?
 
-    static let messageCategory = NotificationPreviewBuilder.messageCategory
-
     override init() {
         super.init()
         // Set from launch, so a notification tapped while the app was closed still opens its room.
@@ -38,7 +36,10 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                                                   textInputPlaceholder: String(localized: "composer.typeMessage"))
         let markRead = UNNotificationAction(identifier: "markRead", title: String(localized: "common.markRead"))
         UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(identifier: Self.messageCategory, actions: [reply, markRead], intentIdentifiers: []),
+            UNNotificationCategory(identifier: NotificationPreviewBuilder.messageCategory, actions: [reply, markRead],
+                                   intentIdentifiers: []),
+            UNNotificationCategory(identifier: NotificationPreviewBuilder.readOnlyCategory, actions: [markRead],
+                                   intentIdentifiers: []),
         ])
     }
 
@@ -115,7 +116,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         // Streamer mode keeps message text out of banners, so it does not end up on a stream
         if prefs.streamerModeActive { content.body = String(localized: "settings.privacy.streamer.notificationBody") }
         content.threadIdentifier = notification.roomId
-        content.categoryIdentifier = inviteLike ? "" : Self.messageCategory
+        content.categoryIdentifier = inviteLike ? "" : NotificationPreviewBuilder.category(canPost: notification.canPost)
         // A mention, direct message or invite plays the mention sound, other messages the message sound
         let priority = notification.highlight || notification.isDirect
         var info = ["roomId": notification.roomId, "eventId": notification.eventId,

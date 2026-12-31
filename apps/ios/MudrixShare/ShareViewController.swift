@@ -175,16 +175,29 @@ private struct ShareView: View {
                             .foregroundStyle(colors.textMuted)
                     }
                     ForEach(rooms) { room in
+                        let canPost = room.canPost ?? true
                         Button { toggle(room) } label: {
                             HStack(spacing: WZ.Space.space5) {
                                 ShareAvatar(room: room, colors: colors)
-                                Text(room.name).foregroundStyle(colors.textPrimary).lineLimit(1)
+                                    .opacity(canPost ? 1 : WZ.Opacity.disabled)
+                                VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                                    Text(room.name)
+                                        .foregroundStyle(canPost ? colors.textPrimary : colors.textMuted)
+                                        .lineLimit(1)
+                                    if !canPost {
+                                        Text(String(localized: "timeline.cannotPost"))
+                                            .font(.system(size: WZ.FontSize.sm))
+                                            .foregroundStyle(colors.textMuted)
+                                    }
+                                }
                                 Spacer()
                                 Image(selected.contains(room) ? "ph-check-circle-fill" : "ph-circle-regular")
                                     .font(.system(size: WZ.SizeIcon.md))
                                     .foregroundStyle(selected.contains(room) ? colors.accentDefault : colors.textMuted)
+                                    .opacity(canPost ? 1 : WZ.Opacity.disabled)
                             }
                         }
+                        .disabled(!canPost)
                     }
                 }
                 .listRowBackground(colors.bgRaised)
@@ -203,7 +216,7 @@ private struct ShareView: View {
             .background(colors.bgApp.ignoresSafeArea())
             .tint(colors.textPrimary)
             .onAppear {
-                if selected.isEmpty, let room = model.rooms.first(where: { $0.id == model.suggestedRoom }) { selected = [room] }
+                if selected.isEmpty, let room = model.rooms.first(where: { $0.id == model.suggestedRoom && $0.canPost != false }) { selected = [room] }
             }
         }
         .preferredColorScheme(ShareInbox.theme.colorScheme)
