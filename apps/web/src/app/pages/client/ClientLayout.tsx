@@ -44,6 +44,7 @@ import {
 import { commandActionsAtom } from '@/app/store/atoms/call';
 import type { SidebarView } from '@/app/store/atoms';
 import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
+import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { useMatrixToLinks } from '@/app/hooks/useMatrixToLinks';
 import { useSettingsSync } from '@/app/hooks/useSettingsSync';
@@ -1015,15 +1016,17 @@ export function ClientLayout() {
             {threadsPanelView && currentRoomId && client && (
               <>
                 {threadsPanelView.type === 'list' ? (
-                  <ThreadListPanel
-                    client={client}
-                    roomId={currentRoomId}
-                    className={threadsClosing ? undefined : sidePanelCss.sidePanelOpen}
-                    onSelectThread={(rootEventId) =>
-                      setThreadsPanelView({ type: 'thread', rootEventId })
-                    }
-                    onClose={closeThreads}
-                  />
+                  <ImagePacksProvider client={client} roomId={currentRoomId}>
+                    <ThreadListPanel
+                      client={client}
+                      roomId={currentRoomId}
+                      className={threadsClosing ? undefined : sidePanelCss.sidePanelOpen}
+                      onSelectThread={(rootEventId) =>
+                        setThreadsPanelView({ type: 'thread', rootEventId })
+                      }
+                      onClose={closeThreads}
+                    />
+                  </ImagePacksProvider>
                 ) : (
                   <ThreadPanel
                     client={client}

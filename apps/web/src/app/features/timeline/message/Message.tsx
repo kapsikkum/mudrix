@@ -30,8 +30,6 @@ import {
   useGalleryReactionHandler,
   getReactionSenders,
 } from './reactions';
-import { useImagePacksContext } from '@/app/hooks/useImagePacks';
-import { emojiToShortcode } from '@/app/features/timeline/emojiData';
 import { togglePin } from './pinning';
 import { addReminder, formatReminderTime } from '@/util/reminders';
 import { savedEventIdsAtom, toggleSavedMessage } from '@/util/savedMessages';
@@ -41,7 +39,6 @@ import { useSaveMedia } from './useSaveMedia';
 import { useSwipeToReply } from '@/app/hooks/useTouchGestures';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
-import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 import { MessageContent } from './content';
 import { MessageGallery } from './GalleryGrid';
 import { useRoomMediaViewer } from './RoomMediaViewer';
@@ -67,24 +64,10 @@ import {
 import { useMediaCoveredByPreference } from './privacy';
 import { useLoadedMembers } from './members';
 
-function findMxcShortcode(packs: Map<string, ImagePackImage>, mxcUrl: string): string | null {
-  for (const [shortcode, img] of packs) {
-    if (img.url === mxcUrl) return shortcode;
-  }
-  return null;
-}
-
-import { formatReactorNames } from './reactorNames';
-
 /** The one-tap reactions at the top of a message's touch sheet. */
 const QUICK_REACTION_KEYS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
 
 const MAX_HIDDEN_MEDIA_EVENTS = 500;
-
-function wrapShortcode(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return value.startsWith(':') ? value : `:${value}:`;
-}
 
 import {
   buildReplyContent,
@@ -95,9 +78,7 @@ import {
 } from './textContent';
 import { ReceiptAvatar } from './receiptAvatar';
 import { ReadReceiptsPopover, useReadReceiptsPopover } from './readReceiptsPopover';
-import { ReactorsSheet } from './ReactorsSheet';
-import { ReactionDetails } from './ReactionDetails';
-import * as reactionDetailsCss from './ReactionDetails.css';
+import { ReactionChips } from './ReactionChips';
 import {
   editMessageAtom,
   toggleUserProfileAtom,
@@ -531,50 +512,6 @@ export const Message = memo(function Message({
   const galleryReactionHandler = useGalleryReactionHandler(galleryEvents ?? [], timeline);
   const handleReactionClick = isGallery ? galleryReactionHandler : singleReactionHandler;
 
-  const imagePacks = useImagePacksContext();
-
-  const [failedReactions, setFailedReactions] = useState<Set<string>>(new Set());
-  const markFailed = useCallback((key: string) => {
-    setFailedReactions((prev) => new Set(prev).add(key));
-  }, []);
-
-  const renderReactionKey = useCallback(
-    (key: string) => {
-      if (failedReactions.has(key)) return <>{key}</>;
-
-      let imgUrl: string | null = null;
-
-      const shortcode = key.replace(/^:/, '').replace(/:$/, '');
-      const pack = imagePacks.get(shortcode);
-
-      if (pack) {
-        imgUrl = pack.url;
-      } else if (key.startsWith('mxc://')) {
-        for (const img of imagePacks.values()) {
-          if (img.url === key) {
-            imgUrl = key;
-            break;
-          }
-        }
-        if (!imgUrl) imgUrl = key;
-      }
-
-      if (imgUrl) {
-        return (
-          <AuthMediaImg
-            client={client}
-            mxcUrl={imgUrl}
-            alt={key}
-            className={css.reactionImg}
-            onError={() => markFailed(key)}
-          />
-        );
-      }
-      return <>{key}</>;
-    },
-    [client, imagePacks, failedReactions, markFailed]
-  );
-
   const threadSummary = event.thread;
   const threadBadge = useMemo(() => {
     if (hideThreadBadge || isRedacted || isUndecryptable) return null;
@@ -635,32 +572,6 @@ export const Message = memo(function Message({
     threadUnreads,
     t,
   ]);
-
-  const handleReactionDelegate = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!canReact) return;
-      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-reaction-key]');
-      if (!btn) return;
-      const key = btn.dataset.reactionKey;
-      if (!key) return;
-      const reaction = reactionMap.get(key);
-      if (reaction) handleReactionClick(reaction);
-    },
-    [canReact, reactionMap, handleReactionClick]
-  );
-
-  // Touch: a long press on a reaction chip lists who reacted instead of opening the message menu.
-  const [reactors, setReactors] = useState<{ key: string; anchor: HTMLElement } | null>(null);
-  const reactorsAnchorRef = useRef<HTMLElement | null>(null);
-  reactorsAnchorRef.current = reactors?.anchor ?? null;
-  const handleReactionContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!window.matchMedia('(pointer: coarse)').matches) return;
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-reaction-key]');
-    if (!btn?.dataset.reactionKey) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setReactors({ key: btn.dataset.reactionKey, anchor: btn });
-  }, []);
 
   // Pinning
   const handlePin = useCallback(() => {
@@ -1029,74 +940,26 @@ export const Message = memo(function Message({
     !showFailedUI &&
     !isRedacted &&
     reactionMap.size > 0 && (
-      <div
+      <ReactionChips
+        client={client}
+        reactions={[...reactionMap.values()]}
+        sendersOf={(key) =>
+          getReactionSenders(isGallery ? (galleryEvents ?? []) : [event], key, (userId) =>
+            members.get(userId)
+          )
+        }
+        canReact={canReact}
+        onToggle={(key) => {
+          const reaction = reactionMap.get(key);
+          if (reaction) handleReactionClick(reaction);
+        }}
         className={[
-          css.reactionsBar,
           isBubble ? css.reactionsBarBubble : null,
           isBubble && isOwn ? css.reactionsBarBubbleOwn : null,
         ]
           .filter(Boolean)
           .join(' ')}
-        role="group"
-        aria-label={t('timeline.reactions')}
-        onClick={handleReactionDelegate}
-        onContextMenu={handleReactionContextMenu}
       >
-        {Array.from(reactionMap.values())
-          .sort((a, b) => b.count - a.count)
-          .map((r) => {
-            const shortcode =
-              wrapShortcode(r.shortcode) ??
-              emojiToShortcode(r.key) ??
-              wrapShortcode(
-                r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
-              ) ??
-              r.key;
-            const senders = getReactionSenders(
-              isGallery ? (galleryEvents ?? []) : [event],
-              r.key,
-              (userId) => members.get(userId)
-            );
-            return (
-              <Tooltip
-                key={r.key}
-                interactive
-                placement="top"
-                className={reactionDetailsCss.tooltip}
-                content={
-                  <ReactionDetails
-                    client={client}
-                    emoji={
-                      shortcode === r.key && !r.key.startsWith('mxc://')
-                        ? null
-                        : renderReactionKey(r.key)
-                    }
-                    shortcode={shortcode}
-                    senders={senders}
-                  />
-                }
-              >
-                <button
-                  type="button"
-                  data-reaction-key={r.key}
-                  data-own={r.isOwn}
-                  className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
-                  aria-label={t('timeline.reactedWith', {
-                    emoji: shortcode,
-                    names: formatReactorNames(
-                      senders.map((s) => s.name),
-                      i18n.language,
-                      t
-                    ),
-                    count: senders.length,
-                  })}
-                >
-                  {renderReactionKey(r.key)}
-                  <span className={css.reactionCount}>{r.count}</span>
-                </button>
-              </Tooltip>
-            );
-          })}
         {canReact && (
           <button
             type="button"
@@ -1107,20 +970,7 @@ export const Message = memo(function Message({
             <SmileyIcon size={20} weight="fill" />
           </button>
         )}
-        {reactors && (
-          <ReactorsSheet
-            anchorRef={reactorsAnchorRef}
-            client={client}
-            senders={getReactionSenders(
-              isGallery ? (galleryEvents ?? []) : [event],
-              reactors.key,
-              (userId) => members.get(userId)
-            )}
-            emoji={renderReactionKey(reactors.key)}
-            onClose={() => setReactors(null)}
-          />
-        )}
-      </div>
+      </ReactionChips>
     );
 
   const MAX_VISIBLE_WITH_OVERFLOW = 3;

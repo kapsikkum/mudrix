@@ -1,6 +1,7 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { fast } from '@/theme/animations.css';
 
 export const threadTabs = style({
   display: 'flex',
@@ -208,6 +209,8 @@ export const markReadButton = style({
   width: '24px',
   height: '24px',
   marginInlineStart: 'auto',
+  // After the reaction button, which already sits at the end
+  selectors: { 'button + &': { marginInlineStart: 0 } },
   border: 'none',
   borderRadius: '6px',
   background: 'transparent',
@@ -218,6 +221,26 @@ export const markReadButton = style({
     color: vars.color.textPrimary,
     backgroundColor: vars.color.bgHover,
   },
+});
+
+export const addReactionButton = style([
+  markReadButton,
+  {
+    opacity: 0,
+    transition: `opacity ${fast}`,
+    selectors: {
+      [`${threadListItem}:hover &, ${threadListItem}:focus-visible &, &:focus-visible, &[data-open="true"]`]:
+        { opacity: 1 },
+    },
+    '@media': { '(pointer: coarse)': { opacity: 1 } },
+  },
+]);
+
+// Only as wide as its chips, so the rest of the line still opens the thread
+export const threadReactions = style({
+  alignSelf: 'flex-start',
+  maxWidth: '100%',
+  ':empty': { marginTop: '-2px' },
 });
 
 export const threadItemReplyCount = style({
