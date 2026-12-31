@@ -13,6 +13,7 @@ export type RoomEntry = {
   name: string;
   kind: RoomKind;
   isVoice: boolean;
+  canPost: boolean;
   avatarMxc: string | null;
   /** Unread mentions of the user */
   mentions: number;
@@ -39,6 +40,7 @@ export function useRoomEntries(): RoomEntry[] {
         name,
         kind: dm ? 'dm' : 'room',
         isVoice: room.isVoice,
+        canPost: room.canPost,
         avatarMxc: dm ? room.dmUserAvatar : room.avatarUrl,
         ...roomUnreadState(room),
         lastActiveTs: room.lastActivity ?? 0,
@@ -51,6 +53,7 @@ export function useRoomEntries(): RoomEntry[] {
         name: space.name || '(unknown)',
         kind: 'space',
         isVoice: false,
+        canPost: false,
         avatarMxc: space.avatarUrl,
         mentions: 0,
         unread: false,
