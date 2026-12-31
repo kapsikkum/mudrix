@@ -131,7 +131,7 @@ export function RoomSwitcher() {
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const listboxId = useId();
@@ -150,7 +150,7 @@ export function RoomSwitcher() {
     setQuery('');
     setHighlightedIndex(0);
     setLoadingId(null);
-    setSelected([]);
+    setPicked([]);
     setMessage('');
   }, [setAddState, setForwardState, forwardState, addState]);
 
@@ -158,7 +158,8 @@ export function RoomSwitcher() {
     (entry: RoomEntry) => {
       if (loadingId) return;
       if (forwardState?.open) {
-        setSelected((ids) =>
+        if (!entry.canPost) return;
+        setPicked((ids) =>
           ids.includes(entry.roomId)
             ? ids.filter((id) => id !== entry.roomId)
             : [...ids, entry.roomId]
@@ -170,12 +171,18 @@ export function RoomSwitcher() {
     [loadingId, forwardState, addState, toast, setAddState, t]
   );
 
+  const entries = useRoomEntries();
+  // The permission may change while the list is open
+  const selected = useMemo(
+    () => picked.filter((id) => entries.find((e) => e.roomId === id)?.canPost !== false),
+    [picked, entries]
+  );
+
   const sendForward = useCallback(() => {
     if (!forwardState?.open || sending) return;
     void forwardMessage(selected, forwardState, message, toast, setSending, close, t);
   }, [forwardState, sending, selected, message, toast, close, t]);
 
-  const entries = useRoomEntries();
   const graph = useSpaceGraph();
 
   const scope = useMemo<'room' | 'dm' | 'space' | null>(() => {
@@ -326,7 +333,8 @@ export function RoomSwitcher() {
         ) : (
           displayed.map((entry, idx) => {
             const isPending = loadingId === entry.roomId;
-            const entryClass = `${css.resultItem}${isPending ? ` ${css.resultItemLoading}` : ''}`;
+            const isBlocked = inForwardMode && !entry.canPost;
+            const entryClass = `${css.resultItem}${isPending ? ` ${css.resultItemLoading}` : ''}${isBlocked ? ` ${css.resultItemBlocked}` : ''}`;
             return (
               <div
                 key={entry.roomId}
@@ -335,7 +343,7 @@ export function RoomSwitcher() {
                 aria-selected={
                   inForwardMode ? selected.includes(entry.roomId) : idx === highlightedIndex
                 }
-                aria-disabled={isPending}
+                aria-disabled={isPending || isBlocked}
                 tabIndex={-1}
                 className={entryClass}
                 data-highlighted={idx === highlightedIndex}
@@ -366,8 +374,13 @@ export function RoomSwitcher() {
                     <StackIcon size={14} weight="bold" />
                   </span>
                 )}
-                <span className={css.resultName}>
-                  <HighlightedText text={entry.name} query={searchText} />
+                <span className={css.resultText}>
+                  <span className={css.resultName}>
+                    <HighlightedText text={entry.name} query={searchText} />
+                  </span>
+                  {isBlocked && (
+                    <span className={css.resultReason}>{t('timeline.cannotPost')}</span>
+                  )}
                 </span>
                 {inForwardMode &&
                   (selected.includes(entry.roomId) ? (

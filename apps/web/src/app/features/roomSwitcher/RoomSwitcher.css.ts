@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
 
@@ -53,13 +53,33 @@ export const resultItem = style({
   },
 });
 
-export const resultName = style({
+export const resultItemBlocked = style({
+  cursor: 'default',
+});
+
+export const resultText = style({
   flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+});
+
+globalStyle(`${resultItemBlocked} > :not(${resultText})`, { opacity: 0.5 });
+
+export const resultReason = style({
+  fontSize: fontSize.xs,
+  color: vars.color.textMuted,
+});
+
+export const resultName = style({
   fontSize: fontSize.sm,
   color: vars.color.textPrimary,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+  selectors: {
+    [`${resultItemBlocked} &`]: { color: vars.color.textMuted },
+  },
 });
 
 export const resultItemLoading = style({
