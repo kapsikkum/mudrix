@@ -534,6 +534,14 @@ class TimelineModel(
         for (entry in entries.filter { it.sendFailed }) scope.launch { retry(entry) }
     }
 
+    /** Whether a message quoted in this thread is in the room instead; if not, the thread loads up to it */
+    suspend fun isOutsideThread(eventId: String): Boolean {
+        if (entries.any { it.shows(eventId) }) return false
+        val inThread = runCatching { timeline?.showInThread(eventId) }.getOrNull()
+        if (inThread == true) withTimeoutOrNull(2_000) { while (entries.none { it.shows(eventId) }) delay(50) }
+        return inThread == false
+    }
+
     suspend fun loadUntil(eventId: String, maxPages: Int = 15): Boolean {
         repeat(maxPages) {
             if (entries.any { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }) return true

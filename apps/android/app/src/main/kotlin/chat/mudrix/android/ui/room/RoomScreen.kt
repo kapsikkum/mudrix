@@ -662,7 +662,17 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         selectText = { selectingText = it },
         onEditHistory = { entry -> editHistoryFor = entry },
         openThread = if (threadRoot != null) null else ({ entry -> entry.eventId?.let { navigator.push(Route.Thread(room.id, it)) } }),
-        jumpTo = { eventId -> scope.launch { jump(eventId) } },
+        jumpTo = { eventId ->
+            scope.launch {
+                if (threadRoot != null && timeline.isOutsideThread(eventId)) {
+                    // The room is under the thread, and scrolls to the message once it is back
+                    onBack()
+                    notifier.eventToFocus = room.id to eventId
+                } else {
+                    jump(eventId)
+                }
+            }
+        },
         linkPreviews = linkPreviews,
         isEncrypted = room.isEncrypted,
         retry = { timeline.retrySending() },
