@@ -144,11 +144,11 @@ What the dots and badges mean is in [Unread indicators](UNREAD-INDICATORS.md).
 
 ## Emoji and stickers
 
-| Feature                                     | Proposal  | Spec  | Support  | Notes                                                                                                                    |
-| ------------------------------------------- | --------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Custom emoji and sticker packs              | [MSC2545] | v1.19 | Partly   | Reads `m.room.image_pack` and `im.ponies.room_emotes`. Web and desktop write both; Android and iOS write only the second |
-| Your own pack, and packs you use everywhere | [MSC2545] | v1.19 | All apps | `im.ponies.user_emotes`, `im.ponies.emote_rooms` and `m.image_pack.rooms`                                                |
-| Recently used emoji                         | [MSC4356] | v1.18 | All apps | `m.recent_emoji`. Web, desktop and Android also use `io.element.recent_emoji`                                            |
+| Feature                                     | Proposal  | Spec  | Support  | Notes                                                                         |
+| ------------------------------------------- | --------- | ----- | -------- | ----------------------------------------------------------------------------- |
+| Custom emoji and sticker packs              | [MSC2545] | v1.19 | All apps | Reads and writes both `m.room.image_pack` and `im.ponies.room_emotes`         |
+| Your own pack, and packs you use everywhere | [MSC2545] | v1.19 | All apps | `im.ponies.user_emotes`, `im.ponies.emote_rooms` and `m.image_pack.rooms`     |
+| Recently used emoji                         | [MSC4356] | v1.18 | All apps | `m.recent_emoji`. Web, desktop and Android also use `io.element.recent_emoji` |
 
 ## Notifications
 
