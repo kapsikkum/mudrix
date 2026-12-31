@@ -44,7 +44,7 @@ use matrix_sdk_ui::room_list_service::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Error, ListDiff, MudrixClient, Result};
+use crate::{joining::ChangedElsewhere, Error, ListDiff, MudrixClient, Result};
 use matrix_sdk::notification_settings::RoomNotificationMode;
 use matrix_sdk_base::RoomInfoNotableUpdateReasons;
 
@@ -162,22 +162,26 @@ pub struct LastMessage {
 /// instead. Computes the name when the SDK hasn't cached one yet, e.g. for a room restored from
 /// the store before its state was synced.
 pub(crate) async fn room_display_name(room: &Room) -> Option<String> {
-    fn text(name: RoomDisplayName) -> Option<String> {
-        let name = match name {
-            RoomDisplayName::Named(name)
-            | RoomDisplayName::Aliased(name)
-            | RoomDisplayName::Calculated(name)
-            | RoomDisplayName::EmptyWas(name) => name.trim().to_owned(),
-            RoomDisplayName::Empty => return None,
-        };
-        (!name.is_empty()).then_some(name)
-    }
     if let Some(name) = room.cached_display_name() {
         // The cache only holds `Empty` until the state that names the room arrives (the SDK
         // recomputes it, and re-emits the room, when that happens)
-        return text(name);
+        return real_name(room, name);
     }
-    room.display_name().await.ok().and_then(text)
+    let name = room.display_name().await.ok()?;
+    real_name(room, name)
+}
+
+fn real_name(room: &Room, name: RoomDisplayName) -> Option<String> {
+    let name = match name {
+        RoomDisplayName::Named(name) | RoomDisplayName::Aliased(name) => name,
+        // The cached name can be older than the name loaded for a room that synced without state
+        RoomDisplayName::Calculated(name) | RoomDisplayName::EmptyWas(name) => {
+            room.name().unwrap_or(name)
+        }
+        RoomDisplayName::Empty => room.name()?,
+    };
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// A DM without its own picture shows the other person's, from the room's heroes. Only the direct
@@ -599,7 +603,7 @@ impl MudrixClient {
     }
 
     /// What the invite showed of a room, before joining it
-    async fn invite_snapshot(&self, room_id: &RoomId) -> crate::joining::JoinedHere {
+    pub(crate) async fn invite_snapshot(&self, room_id: &RoomId) -> crate::joining::JoinedHere {
         match self.sdk().get_room(room_id) {
             Some(room) if room.state() == RoomState::Invited => {
                 let extras = room_extras(self, &room).await;
@@ -655,7 +659,7 @@ impl MudrixClient {
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
             // Synapse can send a declined remote invite without any state, which the SDK keeps as
-            // joined. A room joined here can also lack its state for minutes after a remote join,
+            // joined. A room that was really joined can also lack its state after a remote join,
             // and must stay listed meanwhile (the app shows "not joined" for unlisted rooms).
             Box::new(move |room: &RoomListItem| {
                 room.state() != RoomState::Joined
@@ -766,6 +770,8 @@ impl MudrixClient {
             /// A room was joined here, or its join failed: the filter keeps it while it has no
             /// state
             JoinsChanged,
+            /// Rooms joined or left on another device that the sync didn't tell about
+            ChangedElsewhere(ChangedElsewhere),
             /// A room that could be a friendship changed, hidden or not: refresh the
             /// live validated set in the background
             FriendshipChanged,
@@ -864,7 +870,11 @@ impl MudrixClient {
             stream::select(
                 row_changes,
                 stream::select(
-                    self.joined_here_changes().map(|_| Update::JoinsChanged),
+                    stream::select(
+                        self.joined_here_changes().map(|_| Update::JoinsChanged),
+                        self.memberships_elsewhere(&service, &list)
+                            .map(Update::ChangedElsewhere),
+                    ),
                     self.friendship_room_updates()
                         .map(|_| Update::FriendshipChanged),
                 ),
@@ -1103,6 +1113,7 @@ impl MudrixClient {
                 Update::JoinsChanged => {
                     controller.set_filter(self.build_filter(&current).await);
                 }
+                Update::ChangedElsewhere(changed) => self.apply_elsewhere(changed).await,
                 Update::FriendshipChanged => {
                     self.spawn_friendship_visibility_refresh();
                 }
@@ -3259,14 +3270,7 @@ struct RoomFeedInfo {
 /// The room's name as cached, without the SDK's placeholders and without computing one (the read
 /// that could touch membership): `None` until a name has been synced.
 fn cached_room_name(room: &Room) -> Option<String> {
-    let name = match room.cached_display_name()? {
-        RoomDisplayName::Named(name)
-        | RoomDisplayName::Aliased(name)
-        | RoomDisplayName::Calculated(name)
-        | RoomDisplayName::EmptyWas(name) => name.trim().to_owned(),
-        RoomDisplayName::Empty => return None,
-    };
-    (!name.is_empty()).then_some(name)
+    real_name(room, room.cached_display_name()?)
 }
 
 async fn room_feed_info(room: &Room) -> RoomFeedInfo {
