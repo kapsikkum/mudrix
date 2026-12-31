@@ -5,10 +5,10 @@ use serde_json::Value;
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
     CallMember, CallSession, DraftPersona, IncomingCall, IncomingCallEvent, MudrixClient,
-    Notification, PersonaCatalog, PusherConfig, QrLoginControl, QrLoginStatus, RedactedEvent,
-    ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona, ServerFeatures,
-    ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode,
-    SpaceSections, StateChange, SyncedSettings,
+    Notification, PersonaCatalog, PusherConfig, QrLoginControl, QrLoginStatus, ReactedEvent,
+    RedactedEvent, ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona,
+    ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
+    SpaceNode, SpaceSections, StateChange, SyncedSettings,
 };
 
 rpc_methods! {
@@ -364,6 +364,13 @@ rpc_methods! {
         watch fn watchRedactions(listener: Listener<RedactedEvent>) -> Subscription {
             Ok(listener.clone().watch(async move {
                 this.watch_redactions(|r| listener.emit(&r)).await
+            }))
+        }
+
+        /// The message of every reaction the sync sees, for reactions shown outside a timeline.
+        watch fn watchReactions(listener: Listener<ReactedEvent>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                this.watch_reactions(|r| listener.emit(&r)).await
             }))
         }
 

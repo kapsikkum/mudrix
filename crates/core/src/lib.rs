@@ -105,8 +105,8 @@ pub use error::{Error, Result};
 pub use event_history::{EventVersion, SearchDirection, TimestampEvent};
 pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
-    EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit, SearchResults,
-    ServerNotification,
+    EmojiPack, Notification, NotificationKind, PackImage, ReactedEvent, RedactedEvent, SearchHit,
+    SearchResults, ServerNotification,
 };
 pub use friends::{Friend, FriendRequestsOpen, FriendStatus, FRIENDSHIP_ROOM_TYPE};
 pub use homeserver::HomeserverSoftware;

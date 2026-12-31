@@ -2137,6 +2137,17 @@ public enum QrLoginStatus: Codable, Hashable, Sendable {
     }
 }
 
+/// A message someone reacted to
+public struct ReactedEvent: Codable, Hashable, Sendable {
+    public var roomId: String
+    public var eventId: String
+
+    public init(roomId: String, eventId: String) {
+        self.roomId = roomId
+        self.eventId = eventId
+    }
+}
+
 public struct Reaction: Codable, Hashable, Sendable {
     public var key: String
     public var count: Int
@@ -3432,8 +3443,10 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     public var latestTimestamp: Int?
     /// The user wrote in it or started it
     public var participated: Bool
+    /// The first message was deleted
+    public var redacted: Bool
 
-    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
+    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool, redacted: Bool) {
         self.rootEventId = rootEventId
         self.sender = sender
         self.persona = persona
@@ -3448,6 +3461,7 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
         self.latestTitle = latestTitle
         self.latestTimestamp = latestTimestamp
         self.participated = participated
+        self.redacted = redacted
     }
 }
 
@@ -5295,6 +5309,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         watch("MudrixClient.watchRedactions", [.listener(RedactedEvent.self, listener)])
     }
 
+    /// The message of every reaction the sync sees, for reactions shown outside a timeline.
+    @discardableResult
+    public func watchReactions(listener: @escaping @Sendable (ReactedEvent) -> Void) -> Subscription {
+        watch("MudrixClient.watchReactions", [.listener(ReactedEvent.self, listener)])
+    }
+
     public func setPusher(config: PusherConfig) async throws {
         _ = try await call("MudrixClient.setPusher", [.value(config)]) as Empty
     }
@@ -5637,6 +5657,16 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// The room's threads; `mine` only those the user took part in.
     public func threads(roomId: String, mine: Bool, from: String? = nil) async throws -> ThreadPage {
         try await call("MudrixClient.threads", [.value(roomId), .value(mine), .value(from)])
+    }
+
+    /// A message's reactions from the server, most used first, for messages outside a timeline.
+    public func messageReactions(roomId: String, eventId: String) async throws -> [Reaction] {
+        try await call("MudrixClient.messageReactions", [.value(roomId), .value(eventId)])
+    }
+
+    /// Adds or removes the user's reaction with `key`. Does nothing if it's already that way.
+    public func setMessageReaction(roomId: String, eventId: String, key: String, on: Bool) async throws {
+        _ = try await call("MudrixClient.setMessageReaction", [.value(roomId), .value(eventId), .value(key), .value(on)]) as Empty
     }
 
     public func addToSpace(spaceId: String, childId: String, suggested: Bool) async throws {

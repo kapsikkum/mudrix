@@ -1434,6 +1434,13 @@ sealed interface QrLoginStatus {
     }
 }
 
+/** A message someone reacted to */
+@Serializable
+data class ReactedEvent(
+    val roomId: String,
+    val eventId: String,
+)
+
 @Serializable
 data class Reaction(
     val key: String,
@@ -2304,6 +2311,8 @@ data class ThreadInfo(
     val latestTimestamp: Long? = null,
     /** The user wrote in it or started it */
     val participated: Boolean,
+    /** The first message was deleted */
+    val redacted: Boolean,
 )
 
 @Serializable
@@ -3862,6 +3871,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchRedactions(listener: (RedactedEvent) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchRedactions", handle, listOf(Arg.listener<RedactedEvent>(listener)), ::Subscription)
 
+    /** The message of every reaction the sync sees, for reactions shown outside a timeline. */
+    fun watchReactions(listener: (ReactedEvent) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchReactions", handle, listOf(Arg.listener<ReactedEvent>(listener)), ::Subscription)
+
     suspend fun setPusher(config: PusherConfig) {
         Runtime.callUnit("MudrixClient.setPusher", handle, listOf(Arg.value<PusherConfig>(config)))
     }
@@ -4217,6 +4230,15 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** The room's threads; `mine` only those the user took part in. */
     suspend fun threads(roomId: String, mine: Boolean, from: String? = null): ThreadPage =
         Runtime.call("MudrixClient.threads", handle, listOf(Arg.value<String>(roomId), Arg.value<Boolean>(mine), Arg.value<String?>(from)))
+
+    /** A message's reactions from the server, most used first, for messages outside a timeline. */
+    suspend fun messageReactions(roomId: String, eventId: String): List<Reaction> =
+        Runtime.call("MudrixClient.messageReactions", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+
+    /** Adds or removes the user's reaction with `key`. Does nothing if it's already that way. */
+    suspend fun setMessageReaction(roomId: String, eventId: String, key: String, on: Boolean) {
+        Runtime.callUnit("MudrixClient.setMessageReaction", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId), Arg.value<String>(key), Arg.value<Boolean>(on)))
+    }
 
     suspend fun addToSpace(spaceId: String, childId: String, suggested: Boolean) {
         Runtime.callUnit("MudrixClient.addToSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<String>(childId), Arg.value<Boolean>(suggested)))
