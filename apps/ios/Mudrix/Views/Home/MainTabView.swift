@@ -141,7 +141,7 @@ struct MainTabView: View {
             .onChange(of: totalUnread, initial: true) { _, count in notifier.updateBadge(count) }
             .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
             .onChange(of: roomList.joinedRooms) { _, rooms in roomListUpdated(rooms) }
-            .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
+            .onChange(of: shareRooms, initial: true) { _, _ in ShareSender.publishRooms(roomList) }
             .fullScreenCover(isPresented: encryptionSetupPresented) {
                 EncryptionSetupScreen(model: encryptionSetup)
             }
@@ -310,6 +310,9 @@ struct MainTabView: View {
     private var totalUnread: Int {
         roomList.unreadTotal
     }
+
+    @MainActor
+    private var shareRooms: [String] { roomList.joinedRooms.map { "\($0.id)|\($0.canPost)" } }
 
     @MainActor
     private var readRooms: [String] {

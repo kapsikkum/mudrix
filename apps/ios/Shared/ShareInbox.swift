@@ -35,6 +35,8 @@ enum ShareInbox {
         var avatar: String? = nil
         /// Picks the placeholder colour (the other person of a DM); missing in lists saved by older versions
         var avatarId: String? = nil
+        /// Whether the user can post there; missing in lists saved by older versions, which counts as yes
+        var canPost: Bool? = nil
     }
 
     struct Item: Codable, Identifiable {
@@ -169,10 +171,6 @@ enum ShareInbox {
         guard let avatars, let files = try? FileManager.default.contentsOfDirectory(at: avatars, includingPropertiesForKeys: nil) else { return }
         let kept = Set(mxcs.compactMap { avatarFile($0)?.lastPathComponent })
         for file in files where !kept.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
-    }
-
-    static func loadRooms() -> [RoomEntry] {
-        storedRooms()?.rooms ?? []
     }
 
     static func loadRoomsWithAccount() -> (account: String?, rooms: [RoomEntry]) {

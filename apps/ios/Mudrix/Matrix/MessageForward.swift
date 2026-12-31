@@ -15,4 +15,9 @@ enum MessageForward {
             }
             .sorted { ($0.lastActivity ?? 0) > ($1.lastActivity ?? 0) }
     }
+
+    /// The rooms picked that can still be posted in: the permission may change while the sheet is open
+    static func selection(_ picked: [String], rooms: [RoomSummary]) -> [String] {
+        picked.filter { id in !rooms.contains { $0.id == id && !$0.canPost } }
+    }
 }

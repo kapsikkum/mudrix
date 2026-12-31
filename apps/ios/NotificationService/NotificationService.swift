@@ -145,7 +145,7 @@ final class NotificationService: UNNotificationServiceExtension {
             sender: message.sender, senderName: message.senderName, roomName: message.roomName,
             body: NotificationText.text(of: message), isDirect: message.isDirect, highlight: message.highlight,
             ts: message.ts, threadId: message.threadId, isInvite: message.kind == .invite,
-            isFriendRequest: message.kind == .friendRequest,
+            isFriendRequest: message.kind == .friendRequest, canPost: message.canPost,
             hideContent: ShareInbox.hideContent)
         content.title = preview.title
         content.body = preview.body
@@ -172,7 +172,8 @@ final class NotificationService: UNNotificationServiceExtension {
             roomId: call.roomId, eventId: call.eventId, userId: userId, sender: call.sender,
             senderName: call.senderName, roomName: call.roomName,
             body: call.ring ? L10n.format("call.isCalling", name) : L10n.plain("call.event.started", name),
-            isDirect: true, highlight: call.ring, hideContent: false)
+            isDirect: true, highlight: call.ring, canPost: rooms(for: userId)[call.roomId]?.canPost ?? true,
+            hideContent: false)
         content.title = preview.title
         content.body = preview.body
         content.threadIdentifier = preview.threadIdentifier ?? ""
@@ -293,11 +294,12 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     private static func content(for request: UNNotificationRequest) -> UNNotificationContent {
+        let payload = PushPayload.parse(request.content.userInfo)
         let preview = NotificationPreviewBuilder.fallback(
-            payload: PushPayload.parse(request.content.userInfo),
+            payload: payload,
             alertTitle: request.content.title,
             alertBody: request.content.body,
-            rooms: Self.rooms,
+            rooms: Self.rooms(for: payload?.userId),
             hideContent: Self.hideContent)
         // Keeps the sound, badge and interruption level the gateway chose
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
@@ -317,9 +319,13 @@ final class NotificationService: UNNotificationServiceExtension {
 
     /// The room names the app publishes for the share extension; a room it doesn't know (new,
     /// or joined after the app last ran) keeps the gateway's text
-    private static var rooms: [String: NotificationPreview.Room] {
-        ShareInbox.loadRooms().reduce(into: [:]) { rooms, room in
-            rooms[room.id] = NotificationPreview.Room(name: room.name, isDirect: room.isDirect)
+    private static func rooms(for userId: String?) -> [String: NotificationPreview.Room] {
+        let stored = ShareInbox.loadRoomsWithAccount()
+        // The list is one account's; another account in the same room may be allowed to post
+        let isOther = userId != nil && stored.account != nil && stored.account != userId
+        return stored.rooms.reduce(into: [:]) { rooms, room in
+            rooms[room.id] = NotificationPreview.Room(name: room.name, isDirect: room.isDirect,
+                                                      canPost: isOther || room.canPost ?? true)
         }
     }
 
