@@ -141,4 +141,83 @@ final class ComposerUploadsTests: XCTestCase {
         XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "image/svg+xml", options: off))
         XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "video/mp4", options: off))
     }
+
+    func testTheRowInTheChatGoesOnFromTheBackgroundUpload() {
+        let id = UUID()
+        XCTAssertNil(uploads.sentSoFar(nil))
+        XCTAssertNil(uploads.sentSoFar(id))
+        let token = uploads.start(id)
+        uploads.progress(id, token: token, fraction: 0.4)
+        XCTAssertEqual(uploads.sentSoFar(id), 0.4)
+        // Sending starts a failed one from the beginning
+        uploads.fail(id, token: token)
+        XCTAssertNil(uploads.sentSoFar(id))
+    }
+
+    @MainActor
+    func testAFileThatIsNotStoppedGoesThrough() async throws {
+        let result = try await UploadCancels().run(UUID()) { "file" }
+        XCTAssertEqual(result, "file")
+    }
+
+    @MainActor
+    func testStoppingAFileDoesNotWaitForAnUploadThatGoesOn() async {
+        let cancels = UploadCancels()
+        let id = UUID()
+        var finishUpload: CheckedContinuation<Void, Never>?
+        var wasCancelled = false
+        let uploadEnded = expectation(description: "the upload ends on its own")
+        let sending = Task { () -> Bool in
+            do {
+                try await cancels.run(id) {
+                    // Like a call into the core, which doesn't stop with its task
+                    await withCheckedContinuation { finishUpload = $0 }
+                    wasCancelled = Task.isCancelled
+                    uploadEnded.fulfill()
+                }
+                return false
+            } catch {
+                return error is CancellationError
+            }
+        }
+        while finishUpload == nil { await Task.yield() }
+        cancels.cancel(id)
+        let stopped = await sending.value
+        XCTAssertTrue(stopped)
+        XCTAssertFalse(wasCancelled)
+        finishUpload?.resume()
+        await fulfillment(of: [uploadEnded], timeout: 5)
+        XCTAssertTrue(wasCancelled)
+    }
+
+    @MainActor
+    func testAFileStoppedBeforeItsTurnNeverStarts() async throws {
+        let cancels = UploadCancels()
+        let id = UUID()
+        cancels.cancel(id)
+        let other = try await cancels.run(UUID()) { "file" }
+        XCTAssertEqual(other, "file")
+        var started = false
+        do {
+            try await cancels.run(id) { started = true }
+            XCTFail("a stopped file must not go through")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertFalse(started)
+    }
+
+    @MainActor
+    func testAFailedUploadIsNotTakenForAStoppedOne() async throws {
+        let cancels = UploadCancels()
+        let id = UUID()
+        do {
+            try await cancels.run(id) { throw URLError(.notConnectedToInternet) }
+            XCTFail("the failure must come through")
+        } catch {
+            XCTAssertTrue(error is URLError)
+        }
+        let again = try await cancels.run(id) { "again" }
+        XCTAssertEqual(again, "again")
+    }
 }

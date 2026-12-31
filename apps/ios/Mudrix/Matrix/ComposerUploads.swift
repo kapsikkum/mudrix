@@ -73,6 +73,12 @@ final class ComposerUploads {
         states[id]
     }
 
+    /// How far a file being sent already got in the background; nil when it still has to start, or start again
+    func sentSoFar(_ id: UUID?) -> Double? {
+        guard let id, let state = states[id], state.status != .failed else { return nil }
+        return state.progress
+    }
+
     /// Whether `token` is the attempt this attachment is still waiting for
     func isCurrent(_ id: UUID, token: Int) -> Bool {
         tokens[id] == token
@@ -109,5 +115,50 @@ final class ComposerUploads {
             return !["image/gif", "image/webp", "image/svg+xml"].contains(mimetype)
         }
         return options.stripMetadata || options.maxSide != nil
+    }
+}
+
+/// Which files of a send were stopped, also while they waited for their turn, and the work to stop for the
+/// current one (Android's `UploadCancels`)
+@MainActor
+final class UploadCancels {
+    private var cancelled: Set<UUID> = []
+    private var running: [UUID: () -> Void] = [:]
+
+    func cancel(_ id: UUID) {
+        cancelled.insert(id)
+        running[id]?()
+    }
+
+    /// Runs what comes before the file's message is sent; throws `CancellationError` once the file was stopped.
+    /// It doesn't wait for the work to end: an upload the core is busy with doesn't stop with its task.
+    func run<Value: Sendable>(_ id: UUID, _ work: @escaping @MainActor () async throws -> Value) async throws -> Value {
+        if cancelled.contains(id) { throw CancellationError() }
+        let task = Task { try await work() }
+        let answer = Answer<Value>()
+        running[id] = {
+            task.cancel()
+            answer.give(.failure(CancellationError()))
+        }
+        defer { running.removeValue(forKey: id) }
+        return try await withCheckedThrowingContinuation { continuation in
+            answer.waiting = continuation
+            Task { answer.give(await task.result) }
+        }
+    }
+
+    func forget(_ id: UUID) {
+        cancelled.remove(id)
+    }
+
+    /// Whichever comes first, the work or the cancel, is the answer
+    @MainActor
+    private final class Answer<Value: Sendable> {
+        var waiting: CheckedContinuation<Value, Error>?
+
+        func give(_ result: Result<Value, Error>) {
+            waiting?.resume(with: result)
+            waiting = nil
+        }
     }
 }

@@ -1025,7 +1025,7 @@ private struct UploadingRow: View {
                 } else {
                     theme.fill
                 }
-                UploadProgressRing(progress: upload.progress)
+                UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
                 if upload.compressing { CompressingOverlay(upload: upload) }
             }
             .frame(width: size.width, height: size.height)
@@ -1035,9 +1035,24 @@ private struct UploadingRow: View {
         .padding(.trailing, isBubble ? WZ.Space.space6 : 0)
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.format("timeline.uploading", upload.filename))
-        .accessibilityValue(upload.progress.map { "\(Int($0 * 100))%" } ?? "")
+        .modifier(UploadAccessibility(upload: upload))
+    }
+}
+
+/// Reads a file on its way as one element, with its cancel button as an action
+private struct UploadAccessibility: ViewModifier {
+    let upload: PendingUpload
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.format("timeline.uploading", upload.filename))
+            .accessibilityValue(upload.progress.map { "\(Int($0 * 100))%" } ?? "")
+            .accessibilityActions {
+                if let cancel = upload.cancel {
+                    Button(String(localized: "composer.cancelUpload"), action: cancel)
+                }
+            }
     }
 }
 
@@ -1061,12 +1076,16 @@ private struct UploadingGallery: View {
                 let upload = uploads[index]
                 ZStack {
                     theme.fill.overlay {
-                        if let preview = upload.preview { Image(uiImage: preview).resizable().scaledToFill() }
+                        // What sticks out of the tile must not take the taps on the next one's cancel button
+                        if let preview = upload.preview {
+                            Image(uiImage: preview).resizable().scaledToFill().allowsHitTesting(false)
+                        }
                     }
-                    UploadProgressRing(progress: upload.progress)
+                    UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
                     if upload.compressing { CompressingOverlay(upload: upload) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: isBubble ? 0 : WZ.Radius.md, style: .continuous))
+                .modifier(UploadAccessibility(upload: upload))
             }
             .frame(maxWidth: GalleryGridView.maxWidth)
             .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
@@ -1074,12 +1093,10 @@ private struct UploadingGallery: View {
         }
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.format("timeline.uploading", uploads.map(\.filename).joined(separator: ", ")))
     }
 }
 
-/// "Compressing 42%" and a cancel button over a video that is being shrunk before it is sent
+/// "Compressing 42%" over a video that is being shrunk before it is sent
 private struct CompressingOverlay: View {
     let upload: PendingUpload
     @Environment(\.theme) private var theme
@@ -1098,29 +1115,37 @@ private struct CompressingOverlay: View {
                 .padding(.horizontal, WZ.Space.space4)
                 .padding(.vertical, WZ.Space.space2)
                 .background(theme.overlay, in: Capsule())
-            if let cancel = upload.cancel {
-                Button {
-                    cancel()
-                } label: {
-                    Text(String(localized: "common.cancel"))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.textOnAccent)
-                        .padding(.horizontal, WZ.Space.space5)
-                        .padding(.vertical, WZ.Space.space2)
-                        .background(theme.overlay, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
         }
         .padding(WZ.Space.space4)
     }
 }
 
+/// How far a file is, with a cross in the ring that stops it while `cancel` is set
 private struct UploadProgressRing: View {
     @Environment(\.theme) private var theme
     let progress: Double?
+    var cancel: (() -> Void)?
 
     var body: some View {
+        if let cancel {
+            Button(action: cancel) {
+                // An empty ring until it starts: a spinner would sit under the cross
+                ring(progress ?? 0)
+                    .overlay {
+                        Image("ph-x-regular")
+                            .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
+                            .foregroundStyle(theme.textOnAccent)
+                    }
+                    .padding(WZ.Space.space1)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            ring(progress)
+        }
+    }
+
+    private func ring(_ progress: Double?) -> some View {
         ZStack {
             Circle().fill(theme.overlay)
             if let progress {
