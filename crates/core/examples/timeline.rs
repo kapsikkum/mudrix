@@ -97,6 +97,73 @@ fn urlencode(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
+async fn send(timeline: &RoomTimeline, text: &str) -> Result<String, BoxError> {
+    timeline.send_text(text, None).await?;
+    wait_for(timeline, text, |entries| event_id_of(entries, text)).await
+}
+
+/// A thread loads up to a quoted reply or its first message, and tells which are elsewhere
+async fn check_showing_in_thread(
+    alice: &mudrix_core::MudrixClient,
+    bob: &mudrix_core::MudrixClient,
+) -> Result<(), BoxError> {
+    let room_id = alice
+        .create_room_with(CreateRoomOptions {
+            name: "Jumping in threads".into(),
+            is_public: true,
+            ..Default::default()
+        })
+        .await?;
+    let main = alice.timeline(&room_id).await?;
+    let outside = send(&main, "outside").await?;
+    let root = send(&main, "root").await?;
+    let kind = TimelineKind::Thread {
+        root_event_id: root.clone(),
+    };
+    let thread = alice.timeline_of(&room_id, kind.clone()).await?;
+    let first = send(&thread, "reply 0").await?;
+    for number in 1..80 {
+        send(&thread, &format!("reply {number}")).await?;
+    }
+
+    bob.join(&room_id, &[]).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let thread = bob.timeline_of(&room_id, kind).await?;
+    let loaded = wait_for(&thread, "the newest replies", |entries| {
+        event_id_of(entries, "reply 79").map(|_| event_id_of(entries, "reply 0").is_some())
+    })
+    .await?;
+    assert!(!loaded, "the whole thread was loaded at once");
+    assert!(!thread.show_in_thread(&outside).await?);
+    assert!(thread.show_in_thread("$missing").await.is_err());
+    for (id, body) in [(&first, "reply 0"), (&root, "root")] {
+        assert!(thread.show_in_thread(id).await?);
+        let shown = wait_for(&thread, body, |entries| event_id_of(entries, body)).await?;
+        assert_eq!(&shown, id);
+    }
+    let bodies = wait_for(&thread, "the whole thread", |entries| {
+        Some(
+            entries
+                .iter()
+                .filter_map(|entry| match entry {
+                    TimelineEntry::Event {
+                        content: EntryContent::Text { body, .. },
+                        ..
+                    } => Some(body.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await?;
+    let expected: Vec<String> = std::iter::once("root".to_owned())
+        .chain((0..80).map(|number| format!("reply {number}")))
+        .collect();
+    assert_eq!(bodies, expected);
+    println!("a thread loads up to a reply or its first message, and tells which are elsewhere");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
     let (alice, _, _) = common::register("timeline", "a").await?;
@@ -389,6 +456,8 @@ async fn main() -> Result<(), BoxError> {
 
     bob.report_event(&room_id, &latest, Some("test")).await?;
     println!("report with score accepted");
+
+    check_showing_in_thread(&alice, &bob).await?;
 
     let public_id = alice
         .create_room_with(CreateRoomOptions {

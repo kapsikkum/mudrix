@@ -999,6 +999,8 @@ const MAIN_ROUNDS: usize = 10;
 const MAX_MAIN_BATCH: u16 = 200;
 const THREAD_ROUNDS: usize = 40;
 const THREAD_PAGE: u16 = 30;
+/// How long a loaded message may take to show up in its timeline
+const SHOWN_TIMEOUT: Duration = Duration::from_secs(2);
 /// A prefetched thread loads a page when fewer items than this are already there
 const PREFETCHED_ITEMS: usize = 20;
 /// Recently opened or prefetched threads kept, so reopening one shows it at once
@@ -2626,6 +2628,50 @@ impl RoomTimeline {
         Ok(start.event_id)
     }
 
+    /// Loads a thread's older replies until `event_id` shows. `false` if the message isn't part of
+    /// this thread, so it is in the room.
+    pub async fn show_in_thread(&self, event_id: &str) -> Result<bool> {
+        let Some(root) = &self.thread_root else {
+            return Ok(false);
+        };
+        let event_id = parse_event_id(event_id)?;
+        if has_event(&self.shown(), &event_id).await {
+            return Ok(true);
+        }
+        if event_id != *root {
+            let event = self.room.load_or_fetch_event(&event_id, None).await?;
+            let event_root = matrix_sdk::serde_helpers::extract_thread_root(event.raw());
+            if event_root.as_ref() != Some(root) {
+                return Ok(false);
+            }
+        }
+        loop {
+            let at_start = self.paginate_back(THREAD_PAGE).await?;
+            if has_event(&self.shown(), &event_id).await {
+                return Ok(true);
+            }
+            if at_start {
+                break;
+            }
+        }
+        // The SDK adds what it loaded to the timeline in a task of its own, a moment later
+        let timeline = self.shown();
+        let (_, updates) = timeline.subscribe().await;
+        let mut updates = std::pin::pin!(updates);
+        let shows = async {
+            while !has_event(&timeline, &event_id).await {
+                if updates.next().await.is_none() {
+                    return false;
+                }
+            }
+            true
+        };
+        match matrix_sdk::timeout::timeout(shows, SHOWN_TIMEOUT).await {
+            Ok(true) => Ok(true),
+            _ => Err(Error::Sdk("the thread doesn't show this message".into())),
+        }
+    }
+
     /// Streams `focused` or, without it, the live timeline (built again whenever its updates end)
     async fn stream(
         &self,
@@ -3493,7 +3539,7 @@ impl RoomTimeline {
         Ok(())
     }
 
-    /// Fetches the message a reply points at when its preview is `unavailable`.
+    /// Fetches the message that `event_id`, a reply, points at when its preview is `unavailable`.
     pub async fn load_reply_details(&self, event_id: &str) -> Result<()> {
         self.shown()
             .fetch_details_for_event(&parse_event_id(event_id)?)

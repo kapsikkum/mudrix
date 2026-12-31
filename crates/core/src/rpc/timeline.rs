@@ -236,6 +236,12 @@ rpc_methods! {
             this.show_unread().await
         }
 
+        /// Loads a thread's older replies until `eventId` shows; resolves `false` when the message
+        /// isn't part of this thread, so it is in the room.
+        call fn showInThread(event_id: String) -> bool {
+            this.show_in_thread(&event_id).await
+        }
+
         /// Loads older events until a few more items show (or the start); `events` is the page size.
         call fn paginateBack(events: u16) -> bool {
             this.paginate_back(events).await
@@ -277,6 +283,7 @@ rpc_methods! {
             this.toggle_group_reaction(&item_keys, &key).await
         }
 
+        /// Fetches the message that `eventId`, a reply, points at when its preview is `unavailable`.
         call fn loadReplyDetails(event_id: String) -> () {
             this.load_reply_details(&event_id).await
         }

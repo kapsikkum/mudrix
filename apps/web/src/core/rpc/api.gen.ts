@@ -4757,6 +4757,14 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.showUnread', this, []) as Promise<string | null>;
   }
 
+  /**
+   * Loads a thread's older replies until `eventId` shows; resolves `false` when the message
+   * isn't part of this thread, so it is in the room.
+   */
+  showInThread(eventId: string): Promise<boolean> {
+    return runtime.call('RoomTimeline.showInThread', this, [eventId]) as Promise<boolean>;
+  }
+
   /** Loads older events until a few more items show (or the start); `events` is the page size. */
   paginateBack(events: number): Promise<boolean> {
     return runtime.call('RoomTimeline.paginateBack', this, [events]) as Promise<boolean>;
@@ -4820,6 +4828,7 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.toggleGroupReaction', this, [itemKeys, key]) as Promise<void>;
   }
 
+  /** Fetches the message that `eventId`, a reply, points at when its preview is `unavailable`. */
   loadReplyDetails(eventId: string): Promise<void> {
     return runtime.call('RoomTimeline.loadReplyDetails', this, [eventId]) as Promise<void>;
   }

@@ -4381,6 +4381,13 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun showUnread(): String? =
         Runtime.call("RoomTimeline.showUnread", handle, listOf())
 
+    /**
+     * Loads a thread's older replies until `eventId` shows; resolves `false` when the message
+     * isn't part of this thread, so it is in the room.
+     */
+    suspend fun showInThread(eventId: String): Boolean =
+        Runtime.call("RoomTimeline.showInThread", handle, listOf(Arg.value<String>(eventId)))
+
     /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateBack", handle, listOf(Arg.value<Long>(events)))
@@ -4423,6 +4430,7 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("RoomTimeline.toggleGroupReaction", handle, listOf(Arg.value<List<String>>(itemKeys), Arg.value<String>(key)))
     }
 
+    /** Fetches the message that `eventId`, a reply, points at when its preview is `unavailable`. */
     suspend fun loadReplyDetails(eventId: String) {
         Runtime.callUnit("RoomTimeline.loadReplyDetails", handle, listOf(Arg.value<String>(eventId)))
     }
