@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Leave DM",
       "startFailed": "Failed to start DM: {{error}}",
-      "resetAvatarConfirm": "Use {{name}}'s profile picture for this DM again?"
+      "resetAvatarConfirm": "Use {{name}}'s profile picture for this DM again?",
+      "convert": {
+        "toDm": "Turn into a direct message",
+        "toDmNote": "Shows this room under Direct messages, named after the person. Only you see the change.",
+        "toRoom": "Turn into a room",
+        "toRoomNote": "Shows this chat under Rooms again. Only you see the change.",
+        "person": "Person",
+        "failed": "Couldn't make the change: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Upgrade room",
@@ -1427,6 +1435,15 @@
       "callUnavailable": "Calls are not available right now",
       "part": {
         "description": "Leave the current room. Example: /part"
+      },
+      "converttodm": {
+        "description": "Show this room as a direct message, just for you. Example: /converttodm @user:server.org",
+        "personNeeded": "Name one person from this room. Example: /converttodm @user:server.org",
+        "done": "This room is now a direct message"
+      },
+      "converttoroom": {
+        "description": "Show this direct message as a room, just for you. Example: /converttoroom",
+        "done": "This direct message is now a room"
       },
       "kick": {
         "description": "Kick a user. Example: /kick @user:server.org reason"

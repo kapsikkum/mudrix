@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "DMを閉じる",
       "startFailed": "DMの開始に失敗しました: {{error}}",
-      "resetAvatarConfirm": "このDMで{{name}}さんのプロフィール画像を再び使いますか？"
+      "resetAvatarConfirm": "このDMで{{name}}さんのプロフィール画像を再び使いますか？",
+      "convert": {
+        "toDm": "ダイレクトメッセージに変更",
+        "toDmNote": "このルームを相手の名前でダイレクトメッセージに表示します。変更はあなたにだけ見えます。",
+        "toRoom": "ルームに変更",
+        "toRoomNote": "このチャットを再びルームに表示します。変更はあなたにだけ見えます。",
+        "person": "相手",
+        "failed": "変更できませんでした: {{error}}"
+      }
     },
     "upgrade": {
       "title": "ルームをアップグレード",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "現在、通話は利用できません",
       "part": {
         "description": "現在のルームを退出します。例: /part"
+      },
+      "converttodm": {
+        "description": "このルームを自分だけダイレクトメッセージとして表示します。例: /converttodm @user:server.org",
+        "personNeeded": "このルームのメンバーを1人指定してください。例: /converttodm @user:server.org",
+        "done": "このルームはダイレクトメッセージになりました"
+      },
+      "converttoroom": {
+        "description": "このダイレクトメッセージを自分だけルームとして表示します。例: /converttoroom",
+        "done": "このダイレクトメッセージはルームになりました"
       },
       "kick": {
         "description": "ユーザーをキックします。例: /kick @user:server.org 理由"

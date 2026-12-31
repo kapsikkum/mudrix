@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Esci dal DM",
       "startFailed": "Impossibile avviare il DM: {{error}}",
-      "resetAvatarConfirm": "Usare di nuovo l'immagine del profilo di {{name}} per questo MD?"
+      "resetAvatarConfirm": "Usare di nuovo l'immagine del profilo di {{name}} per questo MD?",
+      "convert": {
+        "toDm": "Trasforma in messaggio diretto",
+        "toDmNote": "Mostra questa stanza nei messaggi diretti con il nome della persona. Solo tu vedi la modifica.",
+        "toRoom": "Trasforma in stanza",
+        "toRoomNote": "Mostra di nuovo questa chat tra le stanze. Solo tu vedi la modifica.",
+        "person": "Persona",
+        "failed": "Impossibile eseguire la modifica: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Aggiorna stanza",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Le chiamate non sono disponibili al momento",
       "part": {
         "description": "Esci dalla stanza attuale. Esempio: /part"
+      },
+      "converttodm": {
+        "description": "Mostra questa stanza come messaggio diretto, solo per te. Esempio: /converttodm @utente:server.org",
+        "personNeeded": "Indica una persona di questa stanza. Esempio: /converttodm @utente:server.org",
+        "done": "Questa stanza ora è un messaggio diretto"
+      },
+      "converttoroom": {
+        "description": "Mostra questo messaggio diretto come stanza, solo per te. Esempio: /converttoroom",
+        "done": "Questo messaggio diretto ora è una stanza"
       },
       "kick": {
         "description": "Espelli un utente. Esempio: /kick @utente:server.org motivo"

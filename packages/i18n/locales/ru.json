@@ -865,7 +865,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Закрыть личный чат",
       "startFailed": "Не удалось начать личный чат: {{error}}",
-      "resetAvatarConfirm": "Снова использовать фото профиля {{name}} для этого ЛС?"
+      "resetAvatarConfirm": "Снова использовать фото профиля {{name}} для этого ЛС?",
+      "convert": {
+        "toDm": "Сделать личным чатом",
+        "toDmNote": "Показывает эту комнату в личных сообщениях под именем собеседника. Изменение видите только вы.",
+        "toRoom": "Сделать комнатой",
+        "toRoomNote": "Снова показывает этот чат среди комнат. Изменение видите только вы.",
+        "person": "Собеседник",
+        "failed": "Не удалось изменить: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Обновить комнату",
@@ -1467,6 +1475,15 @@
       "callUnavailable": "Звонки сейчас недоступны",
       "part": {
         "description": "Покинуть текущую комнату. Пример: /part"
+      },
+      "converttodm": {
+        "description": "Показывать эту комнату как личный чат, только у вас. Пример: /converttodm @user:server.org",
+        "personNeeded": "Укажите одного участника этой комнаты. Пример: /converttodm @user:server.org",
+        "done": "Эта комната теперь личный чат"
+      },
+      "converttoroom": {
+        "description": "Показывать этот личный чат как комнату, только у вас. Пример: /converttoroom",
+        "done": "Этот личный чат теперь комната"
       },
       "kick": {
         "description": "Исключить пользователя. Пример: /kick @user:server.org причина"

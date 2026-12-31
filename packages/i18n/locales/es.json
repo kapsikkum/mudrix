@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Salir del MD",
       "startFailed": "No se pudo iniciar el MD: {{error}}",
-      "resetAvatarConfirm": "¿Volver a usar la foto de perfil de {{name}} en este MD?"
+      "resetAvatarConfirm": "¿Volver a usar la foto de perfil de {{name}} en este MD?",
+      "convert": {
+        "toDm": "Convertir en mensaje directo",
+        "toDmNote": "Muestra esta sala en Mensajes directos con el nombre de la persona. Solo tú ves el cambio.",
+        "toRoom": "Convertir en sala",
+        "toRoomNote": "Vuelve a mostrar este chat en Salas. Solo tú ves el cambio.",
+        "person": "Persona",
+        "failed": "No se pudo hacer el cambio: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Actualizar sala",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Las llamadas no están disponibles en este momento",
       "part": {
         "description": "Sal de la sala actual. Ejemplo: /part"
+      },
+      "converttodm": {
+        "description": "Muestra esta sala como mensaje directo, solo para ti. Ejemplo: /converttodm @usuario:servidor.org",
+        "personNeeded": "Indica una persona de esta sala. Ejemplo: /converttodm @usuario:servidor.org",
+        "done": "Esta sala ahora es un mensaje directo"
+      },
+      "converttoroom": {
+        "description": "Muestra este mensaje directo como sala, solo para ti. Ejemplo: /converttoroom",
+        "done": "Este mensaje directo ahora es una sala"
       },
       "kick": {
         "description": "Expulsa a un usuario. Ejemplo: /kick @usuario:servidor.org motivo"
