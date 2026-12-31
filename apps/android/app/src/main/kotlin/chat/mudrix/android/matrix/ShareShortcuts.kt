@@ -35,7 +35,7 @@ object ShareShortcuts {
         val theme = placeholderTheme(context, prefs)
         // The placeholder's look is part of the key, so a theme or setting change redraws the icons
         val key = top.map {
-            "${it.id}|${it.displayName}|${it.avatarUrl}|${prefs.placeholderLogo(it.isDirect)}|${theme.avatarColor(it.avatarId, it.displayName).toArgb()}"
+            "${it.id}|${it.displayName}|${it.avatarUrl}|${it.canPost}|${prefs.placeholderLogo(it.isDirect)}|${theme.avatarColor(it.avatarId, it.displayName).toArgb()}"
         }
         if (key == published) return
         val shortcuts = top.map { room ->
@@ -48,7 +48,8 @@ object ShareShortcuts {
                 .setShortLabel(room.displayName)
                 .setIcon(icon)
                 .setLongLived(true)
-                .setCategories(setOf(CATEGORY))
+                // The system's share sheet only suggests the rooms that have the category
+                .setCategories(if (room.canPost) setOf(CATEGORY) else emptySet())
                 .setPerson(Person.Builder().setName(room.displayName).setKey(room.id).setIcon(icon).build())
                 .setIntent(
                     Intent(context, NotifierActivity::class.java)

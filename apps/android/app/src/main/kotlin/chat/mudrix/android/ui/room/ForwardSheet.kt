@@ -23,6 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -54,19 +56,24 @@ internal fun forwardTargets(rooms: List<RoomSummary>, query: String): List<RoomS
         .sortedByDescending { it.lastActivity ?: 0L }
 }
 
+/** The rooms picked that can still be posted in: the permission may change while the sheet is open */
+internal fun forwardSelection(selected: List<String>, rooms: List<RoomSummary>): List<String> =
+    selected.filter { id -> rooms.none { it.id == id && !it.canPost } }
+
 /** "Forward message": picks rooms or chats and sends the message there, with an optional message of your own */
 @Composable
 fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf(listOf<String>()) }
+    var picked by remember { mutableStateOf(listOf<String>()) }
     var message by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     val targets = remember(session.roomList?.joinedRooms, query) { forwardTargets(session.roomList?.joinedRooms.orEmpty(), query) }
+    val selected = forwardSelection(picked, session.roomList?.joinedRooms.orEmpty())
 
     fun toggle(roomId: String) {
-        selected = if (roomId in selected) selected - roomId else selected + roomId
+        picked = if (roomId in selected) selected - roomId else selected + roomId
     }
 
     fun send() {
@@ -99,23 +106,19 @@ fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !sending) { toggle(room.id) }
+                        .clickable(enabled = room.canPost && !sending) { toggle(room.id) }
                         .padding(start = WZ.Space.space6, end = WZ.Space.space3, top = WZ.Space.space2, bottom = WZ.Space.space2),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
-                    Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
-                    Text(
-                        room.displayName,
-                        Modifier.weight(1f),
-                        style = wizardFont(WZ.FontSize.lg, FontWeight.Medium),
-                        color = theme.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(Modifier.alpha(if (room.canPost) 1f else WZ.Opacity.disabled)) {
+                        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
+                    }
+                    RoomTargetName(room, Modifier.weight(1f), wizardFont(WZ.FontSize.lg, FontWeight.Medium))
                     Checkbox(
                         room.id in selected,
                         onCheckedChange = null,
+                        Modifier.alpha(if (room.canPost) 1f else WZ.Opacity.disabled),
                         colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted),
                     )
                 }
@@ -140,6 +143,23 @@ fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss
             } else {
                 PrimaryButton(tr("common.send"), ::send, enabled = selected.isNotEmpty())
             }
+        }
+    }
+}
+
+/** A room's name in a list of rooms to send to, with the reason under it when the user can't post there */
+@Composable
+internal fun RoomTargetName(room: RoomSummary, modifier: Modifier, style: TextStyle) {
+    Column(modifier) {
+        Text(
+            room.displayName,
+            style = style,
+            color = if (room.canPost) theme.textPrimary else theme.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!room.canPost) {
+            Text(tr("timeline.cannotPost"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
     }
 }

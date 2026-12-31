@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -85,6 +86,7 @@ import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.applyCaptureBlock
 import chat.mudrix.android.ui.followReducedMotion
+import chat.mudrix.android.ui.room.RoomTargetName
 import chat.mudrix.android.ui.theme.MudrixThemeRoot
 import chat.mudrix.android.ui.theme.rememberAppTheme
 import chat.mudrix.android.ui.theme.theme
@@ -249,7 +251,7 @@ private fun ShareScreen(
     var selectedIds by remember { mutableStateOf(listOfNotNull(suggestedRoom)) }
     val roomList = session.roomList
     val allRooms = roomList?.joinedRooms.orEmpty().take(200).sortedByDescending { it.id == suggestedRoom }
-    val selected = selectedIds.mapNotNull { id -> allRooms.firstOrNull { it.id == id } }
+    val selected = selectedIds.mapNotNull { id -> allRooms.firstOrNull { it.id == id && it.canPost } }
     val rooms = if (search.isEmpty()) allRooms else allRooms.filter { it.displayName.contains(search, ignoreCase = true) }
     val restoring = session.state == MatrixSession.State.Restoring || (roomList != null && !roomList.isLoaded)
     val canSend = selected.isNotEmpty() && !loading && (items.isNotEmpty() || message.isNotBlank())
@@ -321,23 +323,19 @@ private fun ShareScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = WZ.Space.space11)
-                                .clickable { selectedIds = if (room.id in selectedIds) selectedIds - room.id else selectedIds + room.id }
+                                .clickable(enabled = room.canPost) { selectedIds = if (room.id in selectedIds) selectedIds - room.id else selectedIds + room.id }
                                 .padding(start = WZ.Space.space5, end = WZ.Space.space2, top = WZ.Space.space2, bottom = WZ.Space.space2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
+                            Box(Modifier.alpha(if (room.canPost) 1f else WZ.Opacity.disabled)) {
+                                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
+                            }
                             Spacer(Modifier.width(WZ.Space.space5))
-                            Text(
-                                room.displayName,
-                                Modifier.weight(1f),
-                                style = wizardFont(WZ.FontSize.lg),
-                                color = theme.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            RoomTargetName(room, Modifier.weight(1f), wizardFont(WZ.FontSize.lg))
                             Checkbox(
-                                room.id in selectedIds,
+                                room in selected,
                                 onCheckedChange = null,
+                                Modifier.alpha(if (room.canPost) 1f else WZ.Opacity.disabled),
                                 colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted),
                             )
                         }

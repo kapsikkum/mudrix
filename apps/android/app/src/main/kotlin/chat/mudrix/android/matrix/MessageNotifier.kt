@@ -91,6 +91,7 @@ class MessageNotifier {
         val eventIds: List<String>,
         val threadId: String?,
         val inviteLike: Boolean,
+        val canReply: Boolean,
         val friendRequestSender: String?,
         val title: CharSequence?,
         val largeIcon: Icon?,
@@ -274,6 +275,7 @@ class MessageNotifier {
             roomId = roomId,
             threadId = conversation.threadId,
             inviteLike = conversation.inviteLike,
+            canReply = conversation.canReply,
             friendRequestSender = conversation.friendRequestSender,
             style = rebuilt,
             eventIds = remainingIds,
@@ -313,6 +315,7 @@ class MessageNotifier {
             eventIds = eventIds(delivered, style),
             threadId = extras.getString(EXTRA_THREAD_ID),
             inviteLike = extras.getBoolean(EXTRA_INVITE_FLAG),
+            canReply = extras.getBoolean(EXTRA_CAN_REPLY, true),
             friendRequestSender = extras.getString(EXTRA_FRIEND_REQUEST_SENDER),
             title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
             largeIcon = delivered.notification.getLargeIcon(),
@@ -465,6 +468,7 @@ class MessageNotifier {
             roomId = notification.roomId,
             threadId = notification.threadId,
             inviteLike = inviteLike,
+            canReply = notificationHasReply(notification.kind, notification.canPost),
             friendRequestSender = friendRequestSender,
             style = style,
             eventIds = previousIds + notification.eventId,
@@ -485,6 +489,7 @@ class MessageNotifier {
         roomId: String,
         threadId: String?,
         inviteLike: Boolean,
+        canReply: Boolean,
         friendRequestSender: String?,
         style: NotificationCompat.MessagingStyle,
         eventIds: List<String>,
@@ -497,7 +502,7 @@ class MessageNotifier {
         val tag = "$userId|$roomId"
         val shownIds = eventIds.takeLast(style.messages.size)
         // An invite or friend request isn't a conversation yet: no reply or mark-read actions for it
-        val reply = if (!inviteLike) NotificationCompat.Action.Builder(
+        val reply = if (!inviteLike && canReply) NotificationCompat.Action.Builder(
             PhIcons.id("arrow-bend-up-left"),
             L10n.format("timeline.reply"),
             actionIntent(ACTION_REPLY, roomId, userId, tag, ROOM_ID, mutable = true),
@@ -530,6 +535,7 @@ class MessageNotifier {
                 putStringArrayList(EXTRA_EVENT_IDS, ArrayList(shownIds))
                 putString(EXTRA_THREAD_ID, threadId)
                 putBoolean(EXTRA_INVITE_FLAG, inviteLike)
+                putBoolean(EXTRA_CAN_REPLY, canReply)
                 friendRequestSender?.let { putString(EXTRA_FRIEND_REQUEST_SENDER, it) }
             })
             // Only a plain invite goes to the inbox; a friend request carries its sender instead
@@ -539,7 +545,7 @@ class MessageNotifier {
         largeIcon?.let(builder::setLargeIcon)
         deliver(
             userId, tag, ROOM_ID, builder.build(),
-            Conversation(style, shownIds, threadId, inviteLike, friendRequestSender, title, largeIcon, time),
+            Conversation(style, shownIds, threadId, inviteLike, canReply, friendRequestSender, title, largeIcon, time),
         )
     }
 
@@ -914,6 +920,7 @@ class MessageNotifier {
         private const val EXTRA_EVENT_IDS = "chat.mudrix.eventIds"
         private const val EXTRA_THREAD_ID = "chat.mudrix.threadId"
         private const val EXTRA_INVITE_FLAG = "chat.mudrix.invite"
+        private const val EXTRA_CAN_REPLY = "chat.mudrix.canReply"
         private const val MAX_SHOWN = 500
         /** A room's conversation notification; placeholders and missed calls use their own IDs under the same tag */
         private const val ROOM_ID = 1
@@ -1005,6 +1012,9 @@ internal fun isInviteLikeNotification(kind: NotificationKind): Boolean =
 
 /** Whether a notification carries the reply and mark-as-read actions: only a room message does */
 internal fun notificationHasMessageActions(kind: NotificationKind): Boolean = !isInviteLikeNotification(kind)
+
+/** Whether a notification offers a reply: for a room message, unless the user can't post in its room */
+internal fun notificationHasReply(kind: NotificationKind, canPost: Boolean): Boolean = notificationHasMessageActions(kind) && canPost
 
 /** Whether a pushed event is loaded into its room ahead of a tap: not for an invite-like kind */
 internal fun notificationPreloadsEvent(kind: NotificationKind): Boolean = !isInviteLikeNotification(kind)
