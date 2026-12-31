@@ -649,12 +649,9 @@ pub fn run() {
 
             #[cfg(target_os = "linux")]
             ensure_font_dpi();
+            app.manage(media_server::start(app.handle().clone())?);
             // Read first: the window's frame is chosen when it is built, because a Wayland
             // compositor settles server-side decorations when the window is first mapped
-            #[cfg(target_os = "linux")]
-            app.manage(media_server::start(app.handle().clone())?);
-            #[cfg(not(target_os = "linux"))]
-            app.manage(media_server::Server { port: 0 });
             let loaded = settings::load(app.handle());
             let start_hidden =
                 loaded.start_minimized && std::env::args().any(|a| a == AUTOSTART_FLAG);

@@ -14,5 +14,10 @@
   <string>Mudrix uses system audio to share sound along with your screen.</string>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>Mudrix uses your location when you share it in a message.</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
 </dict>
 </plist>

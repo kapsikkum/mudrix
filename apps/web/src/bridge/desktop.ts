@@ -11,13 +11,13 @@ import { startWindowControls } from './windowControls';
 
 // A call page the desktop app opened in the browser runs the desktop build outside Tauri
 export const isDesktop = import.meta.env.DESKTOP && '__TAURI_INTERNALS__' in window;
-/** The Linux shell: only there is media served by range instead of from a blob */
+/** The Linux shell (CEF): used by CEF bootstrap checks */
 export const isLinuxDesktop = isDesktop && /Linux/.test(navigator.userAgent);
 /**
- * For `<video controls>`: the player menu's own Download goes through the webview, which on Linux
- * saves nothing. The app's Download buttons do.
+ * For `<video controls>`: the player menu's own Download goes through the webview, which does not
+ * save files on desktop. The app's Download buttons do.
  */
-export const videoControlsList = isLinuxDesktop ? 'nodownload' : undefined;
+export const videoControlsList = isDesktop ? 'nodownload' : undefined;
 const isMacDesktop = isDesktop && /Mac/.test(navigator.userAgent);
 
 /**
