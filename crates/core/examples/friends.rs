@@ -121,12 +121,17 @@ async fn main() -> Result<(), BoxError> {
 
     // The first message opens a DM and links it back to the friendship room; a
     // second open returns the same room, never the friendship room itself.
+    assert_eq!(alice.existing_dm(&bob_id).await?, None);
     let dm_room = alice.start_dm(&bob_id).await?;
     assert_ne!(dm_room, room_id);
     friends_until(&alice, "alice's dm linked", |friends| {
         row(friends, &bob_id).is_some_and(|f| f.dm_room_id.as_deref() == Some(dm_room.as_str()))
     })
     .await?;
+    assert_eq!(
+        alice.existing_dm(&bob_id).await?.as_deref(),
+        Some(dm_room.as_str())
+    );
     assert_eq!(alice.start_dm(&bob_id).await?, dm_room);
     println!("dm opened and linked from the friendship room");
 

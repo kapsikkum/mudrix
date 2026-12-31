@@ -3028,6 +3028,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun startDm(userId: String): String =
         Runtime.call("MudrixClient.startDm", handle, listOf(Arg.value<String>(userId)))
 
+    /** The direct chat `startDm` would open instead of starting a new one. */
+    suspend fun existingDm(userId: String): String? =
+        Runtime.call("MudrixClient.existingDm", handle, listOf(Arg.value<String>(userId)))
+
     suspend fun invite(roomId: String, userId: String) {
         Runtime.callUnit("MudrixClient.invite", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(userId)))
     }

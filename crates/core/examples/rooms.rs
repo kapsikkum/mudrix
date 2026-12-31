@@ -331,7 +331,12 @@ async fn main() -> Result<(), BoxError> {
     .await?;
     println!("removed {} recent messages of the other user", recent.len());
 
+    assert_eq!(other.existing_dm(&me_id).await?, None);
     let dm = other.start_dm(&me_id).await?;
+    assert_eq!(
+        other.existing_dm(&me_id).await?.as_deref(),
+        Some(dm.as_str())
+    );
     let rooms = room_list_until(&me, "the DM invite", Some(&dm), |rooms| {
         find(rooms, &dm).is_some_and(|r| r.is_invite && r.is_direct)
     })
@@ -343,6 +348,38 @@ async fn main() -> Result<(), BoxError> {
         "DM invite is a DM from {:?} ({:?}), invited at {:?}",
         invite.dm_user_id, invite.dm_user_name, info.timestamp
     );
+
+    // Starting a chat makes a new room while the invite waits, so there is no chat to open yet
+    assert_eq!(me.existing_dm(&other_id).await?, None);
+    me.accept_invite(&dm).await?;
+    eventually("the accepted DM as the chat to open", async || {
+        (me.existing_dm(&other_id).await.ok()?.as_deref() == Some(dm.as_str())).then_some(())
+    })
+    .await?;
+    assert_eq!(me.start_dm(&other_id).await?, dm);
+    let third = other_id.replacen(':', "-third:", 1);
+    other.invite(&dm, &third).await?;
+    eventually("the DM that became a group", async || {
+        let mine = me.existing_dm(&other_id).await.ok()?;
+        let theirs = other.existing_dm(&me_id).await.ok()?;
+        (mine.is_none() && theirs.is_none()).then_some(())
+    })
+    .await?;
+    other.kick(&dm, &third, None).await?;
+    eventually("the DM with two people again", async || {
+        (me.existing_dm(&other_id).await.ok()?.as_deref() == Some(dm.as_str())).then_some(())
+    })
+    .await?;
+    me.leave(&dm).await?;
+    eventually("no chat after leaving", async || {
+        me.existing_dm(&other_id)
+            .await
+            .ok()?
+            .is_none()
+            .then_some(())
+    })
+    .await?;
+    println!("the chat to open follows invites, groups and leaving");
 
     let space = other
         .create_room_with(CreateRoomOptions {

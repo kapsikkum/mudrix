@@ -1503,10 +1503,17 @@ impl MudrixClient {
         self.open_dm_locked(user_id).await
     }
 
-    /// `start_dm` with `dm_opens` already held: lookup, creation and linking are
-    /// one serialized unit, so no second open can slip between "no DM found" and
-    /// "DM created" on this client.
-    async fn open_dm_locked(&self, user_id: &UserId) -> Result<String> {
+    /// The direct chat [`Self::start_dm`] would open with this person instead of
+    /// starting a new one. It asks the very same lookup, so a room `start_dm` skips
+    /// (a friendship room, a DM that became a group, one this user left) is not
+    /// reported here either.
+    pub async fn existing_dm(&self, user_id: &str) -> Result<Option<String>> {
+        Ok(self.find_dm(parse_user_id(user_id)?).await.1)
+    }
+
+    /// The winning friendship room with `user_id`, if any, and the direct chat to
+    /// open with them, if there is one. Creates and links nothing.
+    async fn find_dm(&self, user_id: &UserId) -> (Option<String>, Option<String>) {
         let (winner, hint) = self.friendship_dm_target(user_id.as_str()).await;
         let mut dm_room_id: Option<String> = None;
         if let Some(hint) = hint {
@@ -1553,6 +1560,14 @@ impl MudrixClient {
             // re-check still sees as a joined two-person room.
             dm_room_id = self.pending_created_dm(user_id, winner.as_deref()).await;
         }
+        (winner, dm_room_id)
+    }
+
+    /// `start_dm` with `dm_opens` already held: lookup, creation and linking are
+    /// one serialized unit, so no second open can slip between "no DM found" and
+    /// "DM created" on this client.
+    async fn open_dm_locked(&self, user_id: &UserId) -> Result<String> {
+        let (winner, dm_room_id) = self.find_dm(user_id).await;
         let dm_room_id = match dm_room_id {
             Some(id) => id,
             None => {

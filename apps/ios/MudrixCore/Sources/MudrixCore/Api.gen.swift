@@ -4350,6 +4350,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.startDm", [.value(userId)])
     }
 
+    /// The direct chat `startDm` would open instead of starting a new one.
+    public func existingDm(userId: String) async throws -> String? {
+        try await call("MudrixClient.existingDm", [.value(userId)])
+    }
+
     public func invite(roomId: String, userId: String) async throws {
         _ = try await call("MudrixClient.invite", [.value(roomId), .value(userId)]) as Empty
     }

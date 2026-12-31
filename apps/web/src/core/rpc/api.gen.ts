@@ -2606,6 +2606,11 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.startDm', this, [userId]) as Promise<string>;
   }
 
+  /** The direct chat `startDm` would open instead of starting a new one. */
+  existingDm(userId: string): Promise<string | null> {
+    return runtime.call('MudrixClient.existingDm', this, [userId]) as Promise<string | null>;
+  }
+
   invite(roomId: string, userId: string): Promise<void> {
     return runtime.call('MudrixClient.invite', this, [roomId, userId]) as Promise<void>;
   }
