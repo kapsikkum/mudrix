@@ -350,7 +350,7 @@ fn read_legacy_rows(path: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
 
 /// WebKitGTK stores local-storage values as UTF-16LE blobs.
 fn decode_webkit_value(bytes: &[u8]) -> Result<String, String> {
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return Err(ERR.into());
     }
     let units: Vec<u16> = bytes
@@ -564,13 +564,15 @@ fn import_entries(rows: &BTreeMap<String, Vec<u8>>) -> Result<Vec<ImportEntry>, 
     build_import(rows).map(|(entries, _locations)| entries)
 }
 
+const CRYPTO_DATABASE: &str = "matrix-sdk-crypto.sqlite3";
+
 /// Whether `location` names an existing store in `root`: a real directory
-/// (never a symlink, never a traversal — re-checked here) containing at least
-/// one regular, non-symlink `*.sqlite3` file. Metadata only: no store database
-/// is ever opened or read by the migration (the WebKit registry file is the
-/// only database read anywhere in this module). An empty or missing directory
-/// means the core would create a fresh store at this root — which would lose
-/// the encrypted history a registry entry points at — so it counts absent.
+/// (never a symlink, never a traversal — re-checked here) containing a
+/// regular, non-symlink `matrix-sdk-crypto.sqlite3` file. Metadata only: no
+/// store database is ever opened or read by the migration (the WebKit registry
+/// file is the only database read anywhere in this module). A missing, empty,
+/// or partial directory lacking the crypto database means the core would
+/// refuse to restore or lose the encrypted history, so it counts absent.
 fn store_present(root: &Path, location: &str) -> bool {
     if !crate::is_store_location(location) {
         return false;
@@ -580,24 +582,8 @@ fn store_present(root: &Path, location: &str) -> bool {
         Ok(meta) if meta.file_type().is_dir() => {}
         _ => return false,
     }
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return false;
-    };
-    for entry in entries.take(128) {
-        let Ok(entry) = entry else { continue };
-        let name = entry.file_name();
-        if !name.to_string_lossy().ends_with(".sqlite3") {
-            continue;
-        }
-        if entry
-            .path()
-            .symlink_metadata()
-            .is_ok_and(|meta| meta.file_type().is_file())
-        {
-            return true;
-        }
-    }
-    false
+    std::fs::symlink_metadata(dir.join(CRYPTO_DATABASE))
+        .is_ok_and(|meta| meta.file_type().is_file())
 }
 
 fn stores_present(root: &Path, locations: &BTreeSet<String>) -> bool {
@@ -1020,6 +1006,8 @@ mod tests {
         std::fs::write(debug_store.join("notes.txt"), b"x").unwrap();
         assert!(!store_present(&debug_root, &store)); // no sqlite: absent
         std::fs::write(debug_store.join("matrix-sdk-state.sqlite3"), b"").unwrap();
+        assert!(!store_present(&debug_root, &store)); // missing crypto DB: absent
+        std::fs::write(debug_store.join(CRYPTO_DATABASE), b"").unwrap();
         assert!(store_present(&debug_root, &store)); // present in its own root
         assert!(!store_present(&release_root, &store)); // wrong root: absent
 
@@ -1050,16 +1038,16 @@ mod tests {
         let root = base.join("data");
         let real_store = base.join("elsewhere");
         std::fs::create_dir_all(&real_store).unwrap();
-        std::fs::write(real_store.join("matrix-sdk-state.sqlite3"), b"").unwrap();
+        std::fs::write(real_store.join(CRYPTO_DATABASE), b"").unwrap();
         std::fs::create_dir_all(&root).unwrap();
         std::os::unix::fs::symlink(&real_store, root.join(STORE)).unwrap();
         assert!(!store_present(&root, STORE)); // symlinked store dir
-                                               // A real dir whose only sqlite file is a symlink also counts absent.
+                                               // A real dir whose crypto database is a symlink also counts absent.
         let real_file = base.join("real.sqlite3");
         std::fs::write(&real_file, b"").unwrap();
         let dir_store = root.join("mudrix-123e4567-e89b-42d3-a456-426614174002");
         std::fs::create_dir_all(&dir_store).unwrap();
-        std::os::unix::fs::symlink(&real_file, dir_store.join("matrix-sdk-state.sqlite3")).unwrap();
+        std::os::unix::fs::symlink(&real_file, dir_store.join(CRYPTO_DATABASE)).unwrap();
         assert!(!store_present(
             &root,
             "mudrix-123e4567-e89b-42d3-a456-426614174002"

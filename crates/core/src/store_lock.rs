@@ -10,7 +10,13 @@ const FILE_NAME: &str = "opening.lock";
 const POLL: Duration = Duration::from_millis(20);
 const MAX_POLLS: usize = 500;
 
-/// Held until the file is dropped. Gives up after a while, so a stuck process can't block sign-in.
+/// Held only while opening/migrating the store, until the file is dropped. Gives up after a while,
+/// so a stuck process can't block sign-in.
+///
+/// Deliberately not held for the lifetime of `MudrixClient`: `flock` is per open file description,
+/// so a lifetime lock would contend with same-process reopens where the old `Arc<MudrixClient>`
+/// can still be alive briefly — `Rpc::reset()` spawns `stop_sync()` in the background on reload,
+/// and `logout()` races a timeout before releasing the handle.
 pub(crate) async fn lock(location: &str) -> Option<File> {
     let file = std::fs::create_dir_all(location)
         .and_then(|()| File::create(Path::new(location).join(FILE_NAME)))
