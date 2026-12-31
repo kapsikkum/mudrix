@@ -42,9 +42,8 @@ internal fun rememberMutualRooms(userId: String, enabled: Boolean): MutualRooms?
     var mutual by remember(userId, enabled) { mutableStateOf<MutualRooms?>(null) }
     LaunchedEffect(userId, enabled) {
         if (!enabled) return@LaunchedEffect
-        val stored = session.client?.session ?: return@LaunchedEffect
         val list = session.roomList ?: return@LaunchedEffect
-        val ids = MutualRoomsLookup.fetch(stored.homeserverUrl, stored.accessToken, userId)
+        val ids = runCatching { list.client.mutualRooms(userId) }.getOrNull()
         mutual = if (ids != null) {
             MutualRoomsLookup.classify(ids, list.joinedRooms, list.spaces, list.graph)
         } else {
