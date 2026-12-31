@@ -1599,10 +1599,9 @@ export class CallMedia {
     const local = this.localParticipant;
     const identity = this.session?.identity();
     if (local && identity && !members.some((m) => m.isOwnDevice)) {
-      const split = identity.lastIndexOf(':');
       members.push({
-        userId: identity.slice(0, split),
-        deviceId: identity.slice(split + 1),
+        userId: this.client.userId() ?? '',
+        deviceId: identity.slice(identity.lastIndexOf(':') + 1),
         identity: local.identity,
         serviceUrl: null,
         intent: null,
