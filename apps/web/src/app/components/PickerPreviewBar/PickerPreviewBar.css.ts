@@ -26,6 +26,8 @@ export const emoji = style({
   lineHeight: 1,
   textAlign: 'center',
   flexShrink: 0,
+  overflowX: 'clip',
+  whiteSpace: 'nowrap',
 });
 
 export const text = style({

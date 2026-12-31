@@ -1,14 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useAccountData } from '@/app/data';
-
-export interface RecentEmojiEntry {
-  emoji: string;
-  label: string;
-  url?: string;
-  /** How many times it has been used. */
-  total: number;
-}
+import { mergeRecentEmoji, type RecentEmojiEntry } from './recentEmojiData';
 
 /** How many are offered in the picker. */
 const MAX_SHOWN = 30;
@@ -20,54 +13,6 @@ const MAX_STORED = 100;
 // read `io.element.recent_emoji` (`[[emoji, count]]`) instead, so that is kept in step too.
 const RECENT_EMOJI_ACCOUNT_DATA = 'm.recent_emoji';
 const LEGACY_RECENT_EMOJI_ACCOUNT_DATA = 'io.element.recent_emoji';
-
-function parseRecentEmoji(content: unknown): RecentEmojiEntry[] {
-  if (!content || typeof content !== 'object') return [];
-  const list = (content as Record<string, unknown>).recent_emoji;
-  if (!Array.isArray(list)) return [];
-  const out: RecentEmojiEntry[] = [];
-  for (const item of list) {
-    if (typeof item !== 'object' || item === null) continue;
-    const { emoji, total, label, url } = item as Record<string, unknown>;
-    if (typeof emoji !== 'string' || !emoji) continue;
-    out.push({
-      emoji,
-      // Entries from before counts were kept have none; they stay in the order they were saved.
-      total: typeof total === 'number' && total > 0 ? total : 1,
-      label: typeof label === 'string' ? label : '',
-      ...(typeof url === 'string' && url ? { url } : {}),
-    });
-  }
-  return out;
-}
-
-function parseLegacyRecentEmoji(content: unknown): RecentEmojiEntry[] {
-  if (!content || typeof content !== 'object') return [];
-  const list = (content as Record<string, unknown>).recent_emoji;
-  if (!Array.isArray(list)) return [];
-  const out: RecentEmojiEntry[] = [];
-  for (const item of list) {
-    if (!Array.isArray(item) || typeof item[0] !== 'string' || !item[0]) continue;
-    out.push({
-      emoji: item[0],
-      total: typeof item[1] === 'number' && item[1] > 0 ? item[1] : 1,
-      label: '',
-    });
-  }
-  return out;
-}
-
-/** Both lists as one, each emoji with the higher of its two counts (as Element merges them). */
-function merge(current: unknown, legacy: unknown): RecentEmojiEntry[] {
-  const byEmoji = new Map<string, RecentEmojiEntry>();
-  for (const entry of [...parseRecentEmoji(current), ...parseLegacyRecentEmoji(legacy)]) {
-    const known = byEmoji.get(entry.emoji);
-    if (!known || entry.total > known.total) {
-      byEmoji.set(entry.emoji, { ...entry, label: entry.label || known?.label || '' });
-    }
-  }
-  return [...byEmoji.values()];
-}
 
 /** The most used first. Ties keep the stored order, which has the latest use first. */
 function mostUsed(stored: RecentEmojiEntry[]): RecentEmojiEntry[] {
@@ -86,7 +31,7 @@ export function useRecentEmoji(client: MatrixClient | null | undefined): {
   const legacyContent = useAccountData(LEGACY_RECENT_EMOJI_ACCOUNT_DATA);
 
   useEffect(() => {
-    const entries = client ? merge(content, legacyContent) : [];
+    const entries = client ? mergeRecentEmoji(content, legacyContent) : [];
     latestRef.current = entries;
     setStored(entries);
   }, [client, content, legacyContent]);

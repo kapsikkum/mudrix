@@ -205,7 +205,7 @@ export const sectionHeader = style({
 
 export const grid = style({
   display: 'grid',
-  gridTemplateColumns: 'repeat(8, 1fr)',
+  gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
   gap: '2px',
   padding: '0 4px',
 });
@@ -224,6 +224,7 @@ export const emojiItem = style({
   lineHeight: 1,
   padding: 0,
   position: 'relative',
+  overflow: 'hidden',
   ':hover': {
     backgroundColor: vars.color.bgHover,
   },
