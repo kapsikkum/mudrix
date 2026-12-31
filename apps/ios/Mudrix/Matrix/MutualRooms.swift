@@ -1,5 +1,4 @@
 import Foundation
-import MudrixCore
 
 /// A room or space both people are in
 struct MutualEntry: Identifiable, Equatable {
@@ -16,7 +15,7 @@ struct MutualRooms: Equatable {
     var isEmpty: Bool { rooms.isEmpty && spaces.isEmpty }
 }
 
-/// The rules of MSC2666 mutual rooms: the paths asked, the ids in an answer, and the profile's two groups
+/// The rules of MSC2666 mutual rooms: the ids in an answer, sorted into the profile's two groups
 enum MutualRoomsLookup {
     /// A joined room as the lookup needs it
     struct JoinedRoom: Equatable {
@@ -25,18 +24,6 @@ enum MutualRoomsLookup {
         let avatarUrl: String?
         let isDirect: Bool
         let isSpace: Bool
-    }
-
-    private static let paths = [
-        "/_matrix/client/unstable/uk.half-shot.msc2666/user/mutual_rooms",
-        "/_matrix/client/v3/user/mutual_rooms",
-    ]
-
-    /// The room ids of a `mutual_rooms` answer, or nil when the body is not one
-    static func parseJoined(_ body: Data) -> [String]? {
-        guard case .object(let fields)? = try? JSONDecoder().decode(JSONValue.self, from: body),
-              case .array(let joined)? = fields["joined"] else { return nil }
-        return joined.compactMap(\.string)
     }
 
     /// The joined rooms and spaces among `ids`, by name; direct chats and unknown ids are left out
@@ -58,22 +45,5 @@ enum MutualRoomsLookup {
             entries.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }
         return MutualRooms(rooms: sorted(foundRooms), spaces: sorted(foundSpaces))
-    }
-
-    /// Asks the homeserver; nil when it does not support the lookup
-    static func fetch(homeserverUrl: String, accessToken: String, userId: String) async -> [String]? {
-        let base = homeserverUrl.hasSuffix("/") ? String(homeserverUrl.dropLast()) : homeserverUrl
-        for path in paths {
-            guard var components = URLComponents(string: base + path) else { continue }
-            components.queryItems = [URLQueryItem(name: "user_id", value: userId)]
-            guard let url = components.url else { continue }
-            var request = URLRequest(url: url)
-            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-            request.timeoutInterval = 15
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
-            if let ids = parseJoined(data) { return ids }
-        }
-        return nil
     }
 }
