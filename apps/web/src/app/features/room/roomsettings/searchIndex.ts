@@ -38,6 +38,7 @@ export const ROOM_SETTINGS_INDEX: SettingsIndexEntry<RoomSettingsTab>[] = [
   ...SHARED,
   ['general', 'room.settings.security.messageHistory', 'room.settings.security.historyNote'],
   ['general', 'room.settings.general.e2ee', 'room.settings.general.encryptionNote'],
+  ['general', 'room.dm.convert.toDm', 'room.dm.convert.toDmNote'],
   ['general', 'room.settings.bridges.title'],
   ['general', 'room.upgrade.title'],
   ...permissions(false),

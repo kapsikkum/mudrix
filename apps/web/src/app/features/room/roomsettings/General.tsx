@@ -28,6 +28,7 @@ import { Toggle } from '@/app/components/Toggle';
 import * as css from '@/app/components/Settings/Settings.css';
 import { RoomBridges } from './RoomBridges';
 import { AddressesSection } from './AddressesSection';
+import { DirectSection } from './DirectSection';
 import { IdentitySection } from './IdentitySection';
 import { MemberProfileSection } from './MemberProfileSection';
 import { RoomSpacesSection } from './RoomSpaces';
@@ -291,6 +292,8 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       <div className={css.divider} />
 
       <MemberProfileSection roomId={roomId} />
+
+      <DirectSection roomId={roomId} />
 
       <div className={css.divider} />
 
