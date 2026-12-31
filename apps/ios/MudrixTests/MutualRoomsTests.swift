@@ -1,24 +1,7 @@
 import XCTest
-import MudrixCore
 @testable import Mudrix
 
 final class MutualRoomsTests: XCTestCase {
-    func testTheAnswerIsItsRoomIds() {
-        let body = Data(#"{"joined":["!a:example.org","!b:example.org"]}"#.utf8)
-        XCTAssertEqual(MutualRoomsLookup.parseJoined(body), ["!a:example.org", "!b:example.org"])
-    }
-
-    func testItemsThatAreNotIdsAreLeftOut() {
-        let body = Data(#"{"joined":["!a:example.org",3,null,{"id":"!b"}]}"#.utf8)
-        XCTAssertEqual(MutualRoomsLookup.parseJoined(body), ["!a:example.org"])
-    }
-
-    func testABodyWithoutJoinedIsNotAnAnswer() {
-        XCTAssertNil(MutualRoomsLookup.parseJoined(Data("{}".utf8)))
-        XCTAssertNil(MutualRoomsLookup.parseJoined(Data("{\"joined\":{}}".utf8)))
-        XCTAssertNil(MutualRoomsLookup.parseJoined(Data("not json".utf8)))
-    }
-
     func testRoomsAndSpacesAreSeparatedAndSorted() {
         let rooms = [
             room("!b", name: "Beta"),

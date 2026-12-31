@@ -10,10 +10,7 @@ extension MutualRoomsLookup {
     /// The rooms and spaces `userId` shares with us; nil when the server can't tell
     @MainActor
     static func load(client: MudrixClient, userId: String) async -> MutualRooms? {
-        let stored = client.session
-        guard let ids = await fetch(homeserverUrl: stored.homeserverUrl, accessToken: stored.accessToken, userId: userId) else {
-            return nil
-        }
+        guard let ids = (try? await client.mutualRooms(userId: userId)) ?? nil else { return nil }
         var rooms: [JoinedRoom] = []
         for id in ids {
             guard let details = try? await client.roomDetails(roomId: id) else { continue }
