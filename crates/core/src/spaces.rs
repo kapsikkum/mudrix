@@ -1,8 +1,13 @@
 use std::{
     collections::{HashMap, HashSet},
+    pin::pin,
     sync::Arc,
 };
 
+use futures_util::{
+    future::{select, Either},
+    StreamExt,
+};
 use matrix_sdk::{
     ruma::{
         api::{
@@ -20,6 +25,7 @@ use matrix_sdk::{
 };
 use matrix_sdk_ui::spaces::SpaceService;
 use serde::Serialize;
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::rooms::room_display_name;
 use crate::{Error, ListDiff, MudrixClient, Result};
@@ -369,13 +375,19 @@ impl MudrixClient {
         mut on_update: impl FnMut(Vec<ListDiff<SpaceSummary>>),
     ) {
         let mut updates = self.sdk().subscribe_to_all_room_updates();
+        let mut joins = pin!(self.joined_here_changes());
         let mut current = self.space_summaries(top_level_only).await;
         on_update(vec![ListDiff::Reset {
             values: current.clone(),
         }]);
         loop {
-            match updates.recv().await {
-                Ok(update) => {
+            let update = match select(pin!(updates.recv()), joins.next()).await {
+                Either::Left((update, _)) => Some(update),
+                Either::Right(_) => None,
+            };
+            match update {
+                None => {}
+                Some(Ok(update)) => {
                     let touches_space = update
                         .iter_all_room_ids()
                         .any(|id| self.sdk().get_room(id).is_none_or(|room| room.is_space()));
@@ -383,8 +395,8 @@ impl MudrixClient {
                         continue;
                     }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Some(Err(RecvError::Lagged(_))) => {}
+                Some(Err(RecvError::Closed)) => break,
             }
             let next = self.space_summaries(top_level_only).await;
             if next != current {

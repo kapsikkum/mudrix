@@ -3896,6 +3896,11 @@ impl MudrixClient {
         }
     }
 
+    /// Runs another round for a membership change that came without a room update
+    pub(crate) fn wake_friends_worker(&self) {
+        self.friends.worker.wake_worker();
+    }
+
     /// Calls `on_change` with the full friends list now and on every change.
     ///
     /// All subscriptions on a client share the one worker (see

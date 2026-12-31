@@ -1,14 +1,30 @@
 use std::{
     collections::{HashMap, HashSet},
+    future::IntoFuture,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
-use futures_util::{stream, Stream};
+use futures_util::{stream, Stream, StreamExt};
 use matrix_sdk::{
-    ruma::{OwnedRoomId, RoomId},
+    config::RequestConfig,
+    ruma::{
+        api::client::{
+            membership::joined_rooms::v3::Request as JoinedRoomsRequest,
+            state::get_state_event_for_key::v3::{Request as StateEventRequest, StateEventFormat},
+            sync::sync_events::msc4186,
+        },
+        events::{AnySyncStateEvent, StateEventType},
+        serde::Raw,
+        uint, OwnedRoomId, RoomId,
+    },
+    sleep::sleep,
     Client, Room, RoomState,
 };
+use matrix_sdk_base::{RawStateEventWithKeys, RoomInfoNotableUpdateReasons};
+use matrix_sdk_ui::room_list_service::{self, RoomList, RoomListLoadingState, RoomListService};
 use serde::{Deserialize, Serialize};
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     rooms::{parse_user_id, RoomSummary},
@@ -17,6 +33,9 @@ use crate::{
 
 /// Where the rooms joined here are kept in the state store
 const STORE_KEY: &[u8] = b"io.github.kapsikkum.mudrix.joined_here";
+
+/// Most invites asked for at once when checking which are still open
+const MAX_INVITES: u32 = 1000;
 
 /// What the invite showed of a room this device joined, for as long as the room has no state
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -66,7 +85,20 @@ impl JoinedHere {
 
 type Rooms = HashMap<OwnedRoomId, JoinedHere>;
 
-/// Rooms joined on this device whose `m.room.create` hasn't synced yet. A remote join with partial
+struct JoinedElsewhere {
+    room: Room,
+    shown_as: RoomState,
+    state: Vec<Raw<AnySyncStateEvent>>,
+}
+
+/// Rooms whose membership the sync got wrong, with the state they were wrongly shown in
+#[derive(Default)]
+pub(crate) struct ChangedElsewhere {
+    left: Vec<(Room, RoomState)>,
+    joined: Vec<JoinedElsewhere>,
+}
+
+/// Rooms known to be joined whose `m.room.create` hasn't synced yet. A remote join with partial
 /// state can take minutes to deliver it, and the room list mustn't take them for ghost rooms.
 ///
 /// Also holds the live validated-friendship set the room-list filter reads (see
@@ -376,6 +408,14 @@ pub(crate) fn join_hint_kept_at_load(state: Option<RoomState>) -> bool {
     matches!(state, Some(RoomState::Joined | RoomState::Invited))
 }
 
+/// The room type an `m.room.create` event gives (`Some(None)` when it has none); `None` for any
+/// other event
+fn create_type(event: &Raw<AnySyncStateEvent>) -> Option<Option<String>> {
+    let event: serde_json::Value = event.deserialize_as_unchecked().ok()?;
+    (event["type"] == "m.room.create")
+        .then(|| event["content"]["type"].as_str().map(ToOwned::to_owned))
+}
+
 impl MudrixClient {
     async fn joined_here_rooms(&self) -> Arc<Mutex<Option<Rooms>>> {
         let state = &self.joined_here;
@@ -487,6 +527,320 @@ impl MudrixClient {
             self.save_joined_here().await;
             self.joined_here.changes.send_modify(|n| *n += 1);
         }
+    }
+
+    // SDK workaround (0.21): it only believes the sync, which can miss joins and leaves elsewhere
+    /// Rooms joined or left on another device that the sync didn't tell about. Synapse skips rooms
+    /// left during a break and can send joined ones without their state. Continuwuity never tells
+    /// sliding sync about left rooms, nor that a known room is joined now: the room count drops, or
+    /// the room gets an update.
+    pub(crate) fn memberships_elsewhere(
+        &self,
+        service: &RoomListService,
+        list: &RoomList,
+    ) -> impl Stream<Item = ChangedElsewhere> + '_ {
+        use room_list_service::State;
+        enum Hint {
+            Sync(State),
+            Count(Option<u32>),
+            Room,
+        }
+        let states = service.state();
+        let states = stream::iter([states.get()]).chain(states).map(Hint::Sync);
+        let counts = list.loading_state().map(|state| {
+            Hint::Count(match state {
+                RoomListLoadingState::Loaded {
+                    maximum_number_of_rooms,
+                } => maximum_number_of_rooms,
+                RoomListLoadingState::NotLoaded => None,
+            })
+        });
+        let hints = stream::select(
+            stream::select(states, counts),
+            self.unexpected_room_updates().map(|()| Hint::Room),
+        )
+        .ready_chunks(64);
+        stream::unfold(
+            (Box::pin(hints), true, None),
+            move |(mut hints, mut behind, mut count)| async move {
+                loop {
+                    let mut check = false;
+                    for hint in hints.next().await? {
+                        match hint {
+                            Hint::Sync(state) => {
+                                behind |= state != State::Running;
+                                check |= behind
+                                    && matches!(
+                                        state,
+                                        State::SettingUp | State::Recovering | State::Running
+                                    );
+                            }
+                            Hint::Count(new) => {
+                                check |= new.is_some() && count.is_some() && new != count;
+                                count = new;
+                            }
+                            Hint::Room => check = true,
+                        }
+                    }
+                    if !check {
+                        continue;
+                    }
+                    match self.changed_elsewhere(count).await {
+                        Ok(changed) => return Some((changed, (hints, false, count))),
+                        Err(e) => {
+                            tracing::warn!("Couldn't check for missed joins and leaves: {e}");
+                            behind = true;
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /// Rooms that got something new but aren't joined as far as we know, or lack their state
+    fn unexpected_room_updates(&self) -> impl Stream<Item = ()> + '_ {
+        let changes = self.sdk().room_info_notable_update_receiver();
+        stream::unfold(changes, move |mut changes| async move {
+            loop {
+                let update = match changes.recv().await {
+                    Ok(update) => update,
+                    Err(RecvError::Lagged(_)) => return Some(((), changes)),
+                    Err(RecvError::Closed) => return None,
+                };
+                let Some(room) = self.sdk().get_room(&update.room_id) else {
+                    continue;
+                };
+                let unexpected = if room.state() == RoomState::Joined {
+                    room.create_content().is_none()
+                        && !self.joined_here_filter().await(room.room_id())
+                } else {
+                    let reasons = update.reasons;
+                    reasons.intersects(
+                        RoomInfoNotableUpdateReasons::RECENCY_STAMP
+                            | RoomInfoNotableUpdateReasons::NONE,
+                    ) && !reasons.contains(RoomInfoNotableUpdateReasons::MEMBERSHIP)
+                };
+                if unexpected {
+                    return Some(((), changes));
+                }
+            }
+        })
+    }
+
+    async fn joined_on_server(&self) -> Result<HashSet<OwnedRoomId>> {
+        let response = self.sdk().send(JoinedRoomsRequest::new()).await?;
+        Ok(response.joined_rooms.into_iter().collect())
+    }
+
+    async fn changed_elsewhere(&self, count: Option<u32>) -> Result<ChangedElsewhere> {
+        // Read before asking the server, so a room joined meanwhile isn't taken for a left one
+        let rooms: Vec<(Room, RoomState)> = self
+            .sdk()
+            .rooms()
+            .into_iter()
+            .map(|room| {
+                let state = room.state();
+                (room, state)
+            })
+            .collect();
+        let joined = self.joined_on_server().await?;
+        let dropped = self.dropped_filter();
+        let mut left = Vec::new();
+        let mut missed = Vec::new();
+        let mut invites = Vec::new();
+        for (room, state) in rooms {
+            let id = room.room_id();
+            match (state, joined.contains(id)) {
+                (RoomState::Joined, false) if !dropped(id) => left.push((room, state)),
+                (RoomState::Joined, true) if room.create_content().is_some() => {
+                    self.clear_dropped(id);
+                }
+                (_, true) => missed.push((room, state)),
+                (RoomState::Invited, false) => invites.push((room, state)),
+                _ => {}
+            }
+        }
+        let expected = joined.len() + invites.len();
+        if !invites.is_empty() && count.is_none_or(|count| (count as usize) < expected) {
+            match self.closed_invites(invites).await {
+                Ok(closed) => left.extend(closed),
+                Err(e) => tracing::warn!("Couldn't check for invites answered elsewhere: {e}"),
+            }
+        }
+        let joined_here = self.joined_here_filter().await;
+        if left.iter().any(|(room, _)| joined_here(room.room_id())) {
+            // A server with several workers can answer from before a join that was just sent
+            sleep(Duration::from_secs(3)).await;
+            let joined = self.joined_on_server().await?;
+            left.retain(|(room, _)| !joined.contains(room.room_id()));
+        }
+        Ok(ChangedElsewhere {
+            left,
+            joined: self.load_missing_state(missed).await,
+        })
+    }
+
+    /// The invites among `invites` that the server no longer has
+    async fn closed_invites(
+        &self,
+        invites: Vec<(Room, RoomState)>,
+    ) -> Result<Vec<(Room, RoomState)>> {
+        let open = self.open_invites().await?;
+        if open.len() >= MAX_INVITES as usize {
+            return Ok(Vec::new());
+        }
+        let mut closed = Vec::new();
+        for (room, state) in invites {
+            if open.contains(room.room_id()) {
+                continue;
+            }
+            // The server leaves out invites from ignored users, which are still there once the
+            // user is no longer ignored
+            let inviter = room.invite_details().await.ok().and_then(|i| i.inviter);
+            if let Some(inviter) = inviter {
+                if self.sdk().is_user_ignored(inviter.user_id()).await {
+                    continue;
+                }
+            }
+            closed.push((room, state));
+        }
+        Ok(closed)
+    }
+
+    async fn open_invites(&self) -> Result<HashSet<OwnedRoomId>> {
+        let mut list = msc4186::request::List::default();
+        list.ranges = vec![(uint!(0), (MAX_INVITES - 1).into())];
+        let mut filters = msc4186::request::ListFilters::default();
+        filters.is_invite = Some(true);
+        list.filters = Some(filters);
+        let mut request = msc4186::Request::new();
+        request.conn_id = Some("invites".to_owned());
+        request.timeout = Some(Duration::ZERO);
+        request.lists.insert("invites".to_owned(), list);
+        Ok(self.sdk().send(request).await?.rooms.into_keys().collect())
+    }
+
+    pub(crate) async fn apply_elsewhere(&self, changed: ChangedElsewhere) {
+        if changed.left.is_empty() && changed.joined.is_empty() {
+            return;
+        }
+        for (room, shown_as) in changed.left {
+            if room.state() != shown_as {
+                continue;
+            }
+            if let Err(e) = self.mark_left(&room).await {
+                tracing::warn!("Couldn't mark {} as left: {e}", room.room_id());
+            }
+        }
+        for joined in changed.joined {
+            self.show_joined_elsewhere(joined).await;
+        }
+        // None of this came from a sync, so nothing else tells the space rail and friends list
+        self.joined_here.bump();
+        self.spawn_friendship_visibility_refresh();
+        self.wake_friends_worker();
+    }
+
+    async fn mark_left(&self, room: &Room) -> Result<()> {
+        room.update_and_save_room_info(|mut info| {
+            info.mark_as_left();
+            info.mark_state_partially_synced();
+            info.mark_members_missing();
+            (info, RoomInfoNotableUpdateReasons::MEMBERSHIP)
+        })
+        .await
+        .map_err(matrix_sdk::Error::from)?;
+        self.forget_join(room.room_id()).await;
+        Ok(())
+    }
+
+    /// Skips rooms whose encryption is unknown: messages there could be sent in plain text
+    async fn load_missing_state(&self, rooms: Vec<(Room, RoomState)>) -> Vec<JoinedElsewhere> {
+        stream::iter(rooms)
+            .map(|(room, shown_as)| async move {
+                let load = |event_type: StateEventType| {
+                    let mut request = StateEventRequest::new(
+                        room.room_id().to_owned(),
+                        event_type,
+                        String::new(),
+                    );
+                    request.format = StateEventFormat::Event;
+                    self.sdk()
+                        .send(request)
+                        .with_request_config(RequestConfig::short_retry())
+                        .into_future()
+                };
+                let (create, encryption, name, avatar) = futures_util::join!(
+                    load(StateEventType::RoomCreate),
+                    load(StateEventType::RoomEncryption),
+                    load(StateEventType::RoomName),
+                    load(StateEventType::RoomAvatar),
+                );
+                if let Err(e) = &encryption {
+                    let unencrypted = e
+                        .as_client_api_error()
+                        .is_some_and(|e| e.status_code.as_u16() == 404);
+                    if !unencrypted {
+                        tracing::warn!("Couldn't load the state of {}: {e}", room.room_id());
+                        return None;
+                    }
+                }
+                let state = [create, encryption, name, avatar]
+                    .into_iter()
+                    .flatten()
+                    .map(|response| Raw::from_json(response.event_or_content))
+                    .collect();
+                Some(JoinedElsewhere {
+                    room,
+                    shown_as,
+                    state,
+                })
+            })
+            .buffer_unordered(4)
+            .filter_map(|joined| async { joined })
+            .collect()
+            .await
+    }
+
+    async fn show_joined_elsewhere(&self, joined: JoinedElsewhere) {
+        let JoinedElsewhere {
+            room,
+            shown_as,
+            state,
+        } = joined;
+        let complete = shown_as == RoomState::Joined && room.create_content().is_some();
+        if room.state() != shown_as || complete {
+            return;
+        }
+        let mut info = self.invite_snapshot(room.room_id()).await;
+        let create = state.iter().find_map(create_type);
+        if matches!(&create, Some(Some(t)) if t == crate::FRIENDSHIP_ROOM_TYPE) {
+            info.set_is_friendship(true);
+        }
+        // Before the room counts as joined, or a friendship would show up in the room list until
+        // it is validated
+        if info.is_friendship() || (create.is_none() && room.create_content().is_none()) {
+            self.remember_join(room.room_id(), info).await;
+        }
+        let saved = room
+            .update_and_save_room_info(|mut info| {
+                info.mark_as_joined();
+                if shown_as != RoomState::Joined {
+                    info.mark_members_missing();
+                }
+                for mut event in state
+                    .into_iter()
+                    .filter_map(RawStateEventWithKeys::try_from_raw_state_event)
+                {
+                    info.handle_state_event(&mut event);
+                }
+                (info, RoomInfoNotableUpdateReasons::MEMBERSHIP)
+            })
+            .await;
+        if let Err(e) = saved {
+            tracing::warn!("Couldn't save the state of {}: {e}", room.room_id());
+        }
+        self.clear_dropped(room.room_id());
     }
 
     // There is no settle-from-diffs path any more: dropping a hint because a
@@ -682,6 +1036,23 @@ mod tests {
         let bytes = serde_json::to_vec(&rooms).unwrap();
         let back: Rooms = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(back, rooms);
+    }
+
+    #[test]
+    fn a_loaded_create_event_tells_the_room_type() {
+        let event = |json: serde_json::Value| Raw::new(&json).unwrap().cast_unchecked();
+        let create = |content: serde_json::Value| {
+            create_type(&event(serde_json::json!({
+                "type": "m.room.create", "state_key": "", "content": content,
+            })))
+        };
+        assert_eq!(create(serde_json::json!({})), Some(None));
+        assert_eq!(
+            create(serde_json::json!({ "type": crate::FRIENDSHIP_ROOM_TYPE })),
+            Some(Some(crate::FRIENDSHIP_ROOM_TYPE.to_owned()))
+        );
+        let name = serde_json::json!({ "type": "m.room.name", "content": { "type": "x" } });
+        assert_eq!(create_type(&event(name)), None);
     }
 
     #[test]
