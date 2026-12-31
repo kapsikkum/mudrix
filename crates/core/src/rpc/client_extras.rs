@@ -228,6 +228,12 @@ rpc_methods! {
             this.server_features().await
         }
 
+        /// The account data event to keep "Block all invites" in (`default_action` `"block"`), or
+        /// null when the server has no such setting.
+        call fn invitePermissionType() -> Option<String> {
+            this.invite_permission_type().await
+        }
+
         /// Encrypts and uploads a file; returns the `file` object for message content.
         call fn uploadEncryptedMedia(data: Bytes) -> Value {
             this.upload_encrypted_media(data.0).await
