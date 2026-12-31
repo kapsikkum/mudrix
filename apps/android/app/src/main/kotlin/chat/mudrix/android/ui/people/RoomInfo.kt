@@ -276,6 +276,10 @@ fun RoomInfoSheet(
                         }
                     }
 
+                    if (room.isDirect || memberCount > 1) {
+                        item { RoomDirectSection(room, client, onError = { error = it }, onDone = onDismiss) }
+                    }
+
                     item {
                         GroupedSection {
                             ActionRow(
