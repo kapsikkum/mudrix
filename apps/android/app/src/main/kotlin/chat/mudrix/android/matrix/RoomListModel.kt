@@ -90,6 +90,11 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         private set
     var isLoaded by mutableStateOf(false)
         private set
+
+    /** The rooms and what each space holds are known, so [spaceContaining] can answer */
+    var spacesLoaded by mutableStateOf(false)
+        private set
+    private var spacesReceived = false
     var sections by mutableStateOf(listOf<RoomSection>())
         private set
     var roomTags by mutableStateOf(mapOf<String, Set<String>>())
@@ -149,6 +154,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
             client.watchSpaces { diffs ->
                 diffs.forEach { it.applyTo(spaceList) }
                 spaces = spaceList.toList()
+                spacesReceived = true
                 refreshGraph()
             },
             client.watchAllSpaces { diffs ->
@@ -562,7 +568,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     fun refreshGraph() {
         graphJob?.cancel()
         graphJob = scope.launch {
-            delay(150)
+            if (spacesLoaded) delay(150)
             val graph = runCatching { client.spaceGraph() }.getOrNull() ?: return@launch
             this@RoomListModel.graph = graph
             val children = graph.associate { node -> node.spaceId to node.children.map { it.roomId } }
@@ -572,6 +578,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
             spaceRooms = spaces.associate { space ->
                 space.id to mutableSetOf<String>().also { descendants(space.id, it) }
             }
+            if (isLoaded && spacesReceived) spacesLoaded = true
         }
     }
 }

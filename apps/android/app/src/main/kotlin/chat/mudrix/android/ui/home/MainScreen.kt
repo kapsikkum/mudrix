@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.home
 
+import android.os.Process
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import chat.mudrix.android.ui.PredictiveBackStack
@@ -55,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -175,6 +177,14 @@ fun MainScreen(roomList: RoomListModel) {
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // A voice room you aren't in opens as a sheet to join from, instead of a page
     var voiceSheet by remember { mutableStateOf<String?>(null) }
+
+    // Kept with the activity: one rebuilt in the same process, after a language change for example, is no new start
+    var startedIn by rememberSaveable { mutableIntStateOf(0) }
+    var startupChat by remember {
+        mutableStateOf(if (prefs.openLastChat && startedIn != Process.myPid()) prefs.lastChat(session.userId) else null)
+    }
+    var startupHandled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { startedIn = Process.myPid() }
 
     fun opensVoiceSheet(roomId: String): Boolean {
         if (roomList.room(roomId)?.isVoice != true || calls.isInCall(roomId)) return false
@@ -333,6 +343,7 @@ fun MainScreen(roomList: RoomListModel) {
         val roomId = notifier.roomToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.roomToOpen = null
+        startupChat = null
         showCreateSpace = false
         showExplore = false
         ownProfile = false
@@ -352,6 +363,7 @@ fun MainScreen(roomList: RoomListModel) {
         // and one for a thread reply its thread, over the room
         val opensChat = notifier.opensChat
         notifier.opensChat = false
+        startupHandled = true
         if (thread != null) showThread(roomId, thread) else show(roomId, chat = opensChat)
     }
     // A tapped friend-request notification: the sender's profile, never the hidden friendship room.
@@ -360,6 +372,7 @@ fun MainScreen(roomList: RoomListModel) {
         val sender = notifier.profileToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.profileToOpen = null
+        startupChat = null
         profileUserId = sender
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
@@ -368,10 +381,27 @@ fun MainScreen(roomList: RoomListModel) {
         .map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
-    // Back to the space that was open when the app last closed, once the spaces have loaded
-    var startupHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(roomList.isLoaded, roomList.spaces) {
+    val openChat = LastChat.shown(paths[tab].orEmpty()) { roomList.room(it)?.isVoice == true }
+    LaunchedEffect(openChat) { openChat?.let { prefs.saveLastChat(session.userId, it) } }
+
+    // The last chat when the setting asks for it, else back to the space that was open when the app last closed, once
+    // the spaces have loaded. A notification or share that opens the app comes first.
+    LaunchedEffect(roomList.isLoaded, roomList.spacesLoaded, roomList.spaces) {
         if (startupHandled || !roomList.isLoaded) return@LaunchedEffect
+        if (startupChat != null) {
+            // The chat opens over its space
+            if (!roomList.spacesLoaded) return@LaunchedEffect
+            val chat = LastChat.toOpen(startupChat, roomList.joinedRooms)
+            startupChat = null
+            val opening = notifier.roomToOpen != null || notifier.profileToOpen != null || notifier.accountToOpen != null
+            // Something was opened while the spaces loaded
+            val moved = tab != Tab.home || !paths[Tab.home].isNullOrEmpty()
+            if (moved || (chat != null && !opening)) {
+                startupHandled = true
+                if (!moved && chat != null) show(chat, chat = true)
+                return@LaunchedEffect
+            }
+        }
         if (modern && roomList.spaces.isEmpty()) return@LaunchedEffect
         startupHandled = true
         if (!modern) return@LaunchedEffect
