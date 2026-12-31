@@ -6,6 +6,8 @@ enum QrMode { case scan, show }
 
 struct QrSignInSheet: View {
     let server: String
+    /// Some servers let only signed-in devices make codes, so this one can just scan theirs
+    let canShow: Bool
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -17,7 +19,7 @@ struct QrSignInSheet: View {
                 if let mode {
                     QrAttemptView(mode: mode, showSteps: ["auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.signInStep3"],
                                   doneText: nil,
-                                  switchMode: { self.mode = mode == .scan ? .show : .scan }, onClose: { dismiss() }) { scanned, control, listener in
+                                  switchMode: canShow ? { self.mode = mode == .scan ? .show : .scan } : nil, onClose: { dismiss() }) { scanned, control, listener in
                         try await session.loginWithQr(server: server, scanned: scanned, control: control, listener: listener)
                     }
                     .id(mode)
@@ -104,7 +106,7 @@ private struct QrAttemptView: View {
     let mode: QrMode
     let showSteps: [String.LocalizationValue]
     let doneText: String?
-    let switchMode: () -> Void
+    let switchMode: (() -> Void)?
     let onClose: () -> Void
     let work: (Data?, QrLoginControl, @escaping @Sendable (QrLoginStatus) -> Void) async throws -> Void
     @Environment(\.theme) private var theme
@@ -151,9 +153,12 @@ private struct QrAttemptView: View {
         .foregroundStyle(theme.textPrimary)
     }
 
+    @ViewBuilder
     private var switchButton: some View {
-        Button(String(localized: mode == .scan ? "auth.qr.showQrInstead" : "auth.qr.scanQrInstead"), action: switchMode)
-            .buttonStyle(SecondaryButtonStyle())
+        if let switchMode {
+            Button(String(localized: mode == .scan ? "auth.qr.showQrInstead" : "auth.qr.scanQrInstead"), action: switchMode)
+                .buttonStyle(SecondaryButtonStyle())
+        }
     }
 
     private func start(_ scanned: Data?) async {
