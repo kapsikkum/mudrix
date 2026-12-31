@@ -239,6 +239,8 @@ fn has_synced(state: &room_list_service::State) -> bool {
 pub struct MudrixClient {
     client: Client,
     restored: bool,
+    /// Restored for one room only (`StoreConfig::push_room`), so the others aren't loaded
+    single_room: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
     /// The server has *provenly* rejected this session's tokens (see
@@ -386,6 +388,7 @@ impl MudrixClient {
         Self {
             client,
             restored: false,
+            single_room: false,
             shared_tokens: Arc::new(Mutex::new(None)),
             token_rejected: Arc::new(AtomicBool::new(false)),
             token_fatal: tokio::sync::broadcast::channel(16).0,
@@ -578,6 +581,7 @@ impl MudrixClient {
         let (client, shared_tokens) = chosen.expect("the last candidate is always kept");
         Ok(Self {
             restored: true,
+            single_room: store.push_room.is_some(),
             shared_tokens,
             token_rejected: Arc::new(AtomicBool::new(rejected)),
             #[cfg(not(target_arch = "wasm32"))]
@@ -838,6 +842,11 @@ impl MudrixClient {
                 .build()
                 .await?,
         );
+        // SDK workaround (0.21): the sync position is stored with the encryption keys, so it
+        // outlives a lost room store and the server would only send what changed since
+        if self.restored && !self.single_room && self.client.rooms().is_empty() {
+            service.expire_sessions().await;
+        }
         let mut sync = self.sync.lock().unwrap();
         if sync.is_none() {
             crate::send_recovery::watch_send_errors(self.client.clone());
