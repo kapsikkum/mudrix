@@ -2,6 +2,7 @@ package chat.mudrix.android.media
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,15 @@ class GifApiTest {
         assertTrue(GifApi.isGif("GIF87a....".toByteArray()))
         assertFalse(GifApi.isGif("PNG".toByteArray()))
         assertFalse(GifApi.isGif(ByteArray(0)))
+    }
+
+    @Test
+    fun `reads a gif's size from its header`() {
+        val header = "GIF89a".toByteArray() + byteArrayOf(0xF4.toByte(), 0x01, 0x90.toByte(), 0x00)
+        assertEquals(500 to 144, GifApi.gifSize(header))
+        assertNull(GifApi.gifSize("GIF89a".toByteArray()))
+        assertNull(GifApi.gifSize("GIF89a".toByteArray() + ByteArray(4)))
+        assertNull(GifApi.gifSize(ByteArray(10)))
     }
 
     @Test

@@ -2,6 +2,7 @@ package chat.mudrix.android.matrix
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.serialization.json.Json
@@ -80,6 +81,25 @@ class GifFavouritesTest {
         )
         assertEquals(emptyList<String>(), GifFavourites.legacyUrls(null))
         assertEquals(emptyList<String>(), GifFavourites.legacyUrls("not json"))
+    }
+
+    @Test
+    fun onlyAPlainGifFromTheHomeserverGetsAStar() {
+        fun url(mimetype: String?, source: String) = GifFavourites.receivedGifUrl(mimetype, Json.parseToJsonElement(source))
+        assertEquals("mxc://x/abc", url("image/gif", """{"url":"mxc://x/abc"}"""))
+        assertNull(url("image/png", """{"url":"mxc://x/abc"}"""))
+        assertNull(url(null, """{"url":"mxc://x/abc"}"""))
+        assertNull(url("image/gif", """{"url":"https://x/abc.gif"}"""))
+        assertNull(url("image/gif", """{"file":{"url":"mxc://x/abc"}}"""))
+        assertNull(url("image/gif", """{"url":null}"""))
+    }
+
+    @Test
+    fun aFullListRefusesANewStarButStillAllowsRemoving() {
+        val full = urls(50)
+        assertTrue(GifFavourites.isFull(full, adding = "mxc://new"))
+        assertFalse(GifFavourites.isFull(full, adding = full[3]))
+        assertFalse(GifFavourites.isFull(urls(49), adding = "mxc://new"))
     }
 
     @Test

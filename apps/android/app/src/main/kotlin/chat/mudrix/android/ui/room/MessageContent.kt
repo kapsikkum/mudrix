@@ -134,6 +134,7 @@ import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.GifFavourites
 import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
@@ -537,6 +538,8 @@ fun ImageMessageView(
                 color = theme.textOnAccent,
             )
         }
+        val gifUrl = GifFavourites.receivedGifUrl(media.mimetype, media.source)
+        if (!hidden && gifUrl != null) GifFavouriteStar(gifUrl, Modifier.align(Alignment.TopEnd))
     }
     if (showViewer) {
         RoomMediaViewer(

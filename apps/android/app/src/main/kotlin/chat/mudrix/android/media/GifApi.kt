@@ -86,6 +86,13 @@ object GifApi {
         return head == "GIF87a" || head == "GIF89a"
     }
 
+    /** A GIF's width and height, from its header */
+    fun gifSize(bytes: ByteArray): Pair<Int, Int>? {
+        if (!isGif(bytes) || bytes.size < 10) return null
+        fun at(index: Int) = (bytes[index].toInt() and 0xFF) or ((bytes[index + 1].toInt() and 0xFF) shl 8)
+        return (at(6) to at(8)).takeIf { (width, height) -> width > 0 && height > 0 }
+    }
+
     // --- replies ------------------------------------------------------------------------------------
 
     private fun JsonObject.text(key: String): String? =
