@@ -194,6 +194,13 @@ impl Redraw {
             self.again.set(true);
             return;
         }
+        struct Running<'a>(&'a Cell<bool>);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+        let _running = Running(&self.running);
         loop {
             self.again.set(false);
             draw();
@@ -201,7 +208,6 @@ impl Redraw {
                 break;
             }
         }
-        self.running.set(false);
     }
 }
 
@@ -339,6 +345,22 @@ mod tests {
         assert_eq!(rounds.get(), 2);
         redraw.run(|| rounds.set(rounds.get() + 1));
         assert_eq!(rounds.get(), 3);
+    }
+
+    #[test]
+    fn a_panic_during_a_redraw_resets_running() {
+        let redraw = Redraw::default();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            redraw.run(|| {
+                redraw.run(|| panic!("ran inside the panicking one"));
+                panic!("draw failed");
+            });
+        }));
+        assert!(panicked.is_err());
+        assert!(!redraw.running.get());
+        let rounds = Cell::new(0);
+        redraw.run(|| rounds.set(rounds.get() + 1));
+        assert_eq!(rounds.get(), 1);
     }
 
     #[test]
