@@ -83,7 +83,7 @@ export function Sessions() {
     if (!session.oauthClientId) return;
     void MudrixClient.discover(session.homeserverUrl)
       .then((info) => {
-        if (!cancelled) setQrLinkAvailable(info.qrLogin);
+        if (!cancelled) setQrLinkAvailable(info.qrLoginByScanning);
       })
       .catch(() => {});
     return () => {
