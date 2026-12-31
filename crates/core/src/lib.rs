@@ -122,7 +122,7 @@ pub use link_embed::{
 };
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
-pub use media_download::DownloadProgress;
+pub use media_download::{DownloadProgress, MediaDownloadRequest};
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;

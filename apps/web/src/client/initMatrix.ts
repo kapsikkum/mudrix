@@ -20,6 +20,7 @@ import {
 } from '@/core/storage';
 import { clearMediaCache, mediaCacheDbName } from '@/app/features/timeline/message/mediaCache';
 import { clearCoreMediaCache } from '@/core/media';
+import { clearWebMediaStreams } from '@/bridge/webMediaStream';
 import { queryClient } from '@/app/queryClient';
 import { publicUrl } from '@/util/publicUrl';
 import { toCredentials } from './accounts';
@@ -144,6 +145,7 @@ async function endSession() {
   await Promise.race([handlersDone, sleep(SESSION_END_TIMEOUT_MS)]);
   subscriptions.splice(0).forEach((s) => s.cancel());
   clearCoreMediaCache();
+  clearWebMediaStreams();
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: 'clearSession' });
     const registration = await navigator.serviceWorker?.getRegistration();

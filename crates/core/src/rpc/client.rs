@@ -310,6 +310,12 @@ rpc_methods! {
             Ok(Bytes(this.media_head(source.0, length).await?))
         }
 
+        /// Download URL and optional `Authorization` header for a message's media source, so a
+        /// browser service worker can stream it by range without buffering the whole file in the core.
+        call fn mediaDownloadRequest(source: super::types::MediaSource) -> crate::MediaDownloadRequest {
+            this.media_download_request(source.0).await
+        }
+
         /// Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;
         /// scaled to fit unless `crop` is set.
         call fn thumbnail(mxc: String, width: u32, height: u32, crop: Option<bool>) -> Bytes {

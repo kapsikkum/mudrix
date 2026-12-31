@@ -1051,6 +1051,16 @@ sealed interface LoginIdentifier {
     }
 }
 
+/**
+ * Download URL and optional `Authorization` header for streaming media outside the core
+ * (for example from a browser service worker).
+ */
+@Serializable
+data class MediaDownloadRequest(
+    val url: String,
+    val authorization: String? = null,
+)
+
 @Serializable
 data class MediaInfo(
     /** Opaque media source (`{ url }` or `{ file }` for encrypted media) */
@@ -3132,6 +3142,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     suspend fun mediaHead(source: MediaSource, length: Long): Bytes =
         Runtime.call("MudrixClient.mediaHead", handle, listOf(Arg.value<MediaSource>(source), Arg.value<Long>(length)))
+
+    /**
+     * Download URL and optional `Authorization` header for a message's media source, so a
+     * browser service worker can stream it by range without buffering the whole file in the core.
+     */
+    suspend fun mediaDownloadRequest(source: MediaSource): MediaDownloadRequest =
+        Runtime.call("MudrixClient.mediaDownloadRequest", handle, listOf(Arg.value<MediaSource>(source)))
 
     /**
      * Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;

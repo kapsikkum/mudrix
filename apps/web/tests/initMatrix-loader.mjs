@@ -13,6 +13,7 @@ const INIT_MATRIX_STUBS = new Set([
   '@/core/storage',
   '@/app/features/timeline/message/mediaCache',
   '@/core/media',
+  '@/bridge/webMediaStream',
   '@/app/queryClient',
   '@/util/publicUrl',
   './accounts',
@@ -62,6 +63,7 @@ export const deleteStore = async () => {};
 export const clearMediaCache = async () => {};
 export const mediaCacheDbName = (userId) => 'media-' + userId;
 export const clearCoreMediaCache = noop;
+export const clearWebMediaStreams = noop;
 export const publicUrl = (value) => value;
 export const toCredentials = (account) => ({
   userId: account.session.userId,

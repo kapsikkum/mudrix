@@ -1571,6 +1571,18 @@ public enum LoginIdentifier: Codable, Hashable, Sendable {
     }
 }
 
+/// Download URL and optional `Authorization` header for streaming media outside the core
+/// (for example from a browser service worker).
+public struct MediaDownloadRequest: Codable, Hashable, Sendable {
+    public var url: String
+    public var authorization: String?
+
+    public init(url: String, authorization: String? = nil) {
+        self.url = url
+        self.authorization = authorization
+    }
+}
+
 public struct MediaInfo: Codable, Hashable, Sendable {
     /// Opaque media source (`{ url }` or `{ file }` for encrypted media)
     public var source: JSONValue
@@ -4460,6 +4472,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// downloading the rest of unencrypted media. Encrypted media is fetched whole and cut.
     public func mediaHead(source: MediaSource, length: Int) async throws -> Data {
         try await call("MudrixClient.mediaHead", [.value(source), .value(length)])
+    }
+
+    /// Download URL and optional `Authorization` header for a message's media source, so a
+    /// browser service worker can stream it by range without buffering the whole file in the core.
+    public func mediaDownloadRequest(source: MediaSource) async throws -> MediaDownloadRequest {
+        try await call("MudrixClient.mediaDownloadRequest", [.value(source)])
     }
 
     /// Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;

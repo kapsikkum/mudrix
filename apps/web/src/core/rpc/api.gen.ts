@@ -831,6 +831,12 @@ export type LoginIdentifier =
   | { type: 'email'; address: string }
   | { type: 'phone'; number: string };
 
+/**
+ * Download URL and optional `Authorization` header for streaming media outside the core
+ * (for example from a browser service worker).
+ */
+export type MediaDownloadRequest = { url: string; authorization: string | null };
+
 export type MediaInfo = {
   /**
    * Opaque media source (`{ url }` or `{ file }` for encrypted media)
@@ -2757,6 +2763,16 @@ export class MudrixClient extends Remote {
    */
   mediaHead(source: MediaSource, length: number): Promise<Uint8Array> {
     return runtime.call('MudrixClient.mediaHead', this, [source, length]) as Promise<Uint8Array>;
+  }
+
+  /**
+   * Download URL and optional `Authorization` header for a message's media source, so a
+   * browser service worker can stream it by range without buffering the whole file in the core.
+   */
+  mediaDownloadRequest(source: MediaSource): Promise<MediaDownloadRequest> {
+    return runtime.call('MudrixClient.mediaDownloadRequest', this, [
+      source,
+    ]) as Promise<MediaDownloadRequest>;
   }
 
   /**

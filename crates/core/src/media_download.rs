@@ -32,6 +32,16 @@ pub struct DownloadProgress {
     pub total: Option<u64>,
 }
 
+/// Download URL and optional `Authorization` header for streaming media outside the core
+/// (for example from a browser service worker).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct MediaDownloadRequest {
+    pub url: String,
+    pub authorization: Option<String>,
+}
+
 /// Running downloads by the token their app gave them
 #[derive(Default)]
 pub(crate) struct Downloads {
@@ -225,6 +235,31 @@ impl MudrixClient {
         }
     }
 
+    /// Resolves the download URL and optional bearer header for a message's media source so a
+    /// browser service worker can stream it by range without buffering the whole file in the core.
+    pub async fn media_download_request(&self, source: Value) -> Result<MediaDownloadRequest> {
+        let parsed: MediaSource = serde_json::from_value(source)
+            .map_err(|e| Error::InvalidId(format!("media source: {e}")))?;
+        let uri = match parsed {
+            MediaSource::Plain(uri) => uri,
+            MediaSource::Encrypted(file) => file.url,
+        };
+        let (url, authenticated) = resolve_download_url(self.sdk(), &uri).await?;
+        let authorization = if authenticated {
+            let token = self
+                .sdk()
+                .access_token()
+                .ok_or_else(|| Error::Sdk("missing access token".into()))?;
+            Some(format!("Bearer {token}"))
+        } else {
+            None
+        };
+        Ok(MediaDownloadRequest {
+            url: url.to_string(),
+            authorization,
+        })
+    }
+
     /// The first `length` bytes of a message's media (all of it when it is shorter). The fetch
     /// is ranged and only that prefix is read, encrypted or not, so a head of a large file stays
     /// cheap: an encrypted file's ciphertext prefix decrypts on its own, as AES-CTR counts its
@@ -363,6 +398,21 @@ fn download_http() -> Option<&'static reqwest::Client> {
     .ok()
 }
 
+/// Builds the authenticated or legacy media download URL for `uri` on the client's homeserver.
+async fn resolve_download_url(client: &Client, uri: &MxcUri) -> Result<(url::Url, bool)> {
+    let (server, media_id) = uri
+        .parts()
+        .map_err(|e| Error::InvalidId(format!("media url: {e}")))?;
+    let versions = client.supported_versions().await?;
+    let authenticated = get_content::v1::Request::PATH_BUILDER.is_supported(&versions);
+    let mut url = client.homeserver();
+    url.path_segments_mut()
+        .map_err(|_| Error::InvalidId("homeserver URL cannot be a base".into()))?
+        .pop_if_empty()
+        .extend(download_path(authenticated, server.as_str(), media_id));
+    Ok((url, authenticated))
+}
+
 /// Starts the download of an `mxc://` file from the homeserver; `None` when it can't be started
 /// this way (the caller then uses the SDK).
 async fn open_download(
@@ -370,14 +420,7 @@ async fn open_download(
     uri: &MxcUri,
     range: Option<u64>,
 ) -> Option<reqwest::Response> {
-    let (server, media_id) = uri.parts().ok()?;
-    let versions = client.supported_versions().await.ok()?;
-    let authenticated = get_content::v1::Request::PATH_BUILDER.is_supported(&versions);
-    let mut url = client.homeserver();
-    url.path_segments_mut()
-        .ok()?
-        .pop_if_empty()
-        .extend(download_path(authenticated, server.as_str(), media_id));
+    let (mut url, authenticated) = resolve_download_url(client, uri).await.ok()?;
     #[cfg(not(target_arch = "wasm32"))]
     let http = download_http()?;
     // The browser decides about redirects for a fetch

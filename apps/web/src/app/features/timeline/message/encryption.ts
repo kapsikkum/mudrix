@@ -31,7 +31,13 @@ import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
 import type { AudioStream } from '@/app/hooks/useAudioPlayback';
-import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
+import { closeMediaStream, isDesktop, openMediaStream } from '@/bridge/desktop';
+import {
+  canStreamWebMedia,
+  closeWebMediaStream,
+  openWebMediaStream,
+  type MediaRequestClient,
+} from '@/bridge/webMediaStream';
 
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
 const MANUAL_VIDEO_MIN_BYTES = 8 * 1024 * 1024;
@@ -50,7 +56,7 @@ export interface ManualVideoLoad {
   progress: DownloadProgress | null;
   /** The user started this download, so playback may begin as soon as it is ready. */
   autoPlay: boolean;
-  /** The desktop shell streams the file by range, so there is nothing to download first. */
+  /** Streams the file by range, so there is nothing to download first. */
   streaming: boolean;
   start: () => void;
   cancel: () => void;
@@ -304,15 +310,11 @@ export function useDecryptedMedia(
   const videoCachedInMemory = videoCacheKey !== null && getCachedBlobUrl(videoCacheKey) !== null;
   // An encrypted video may still sit in the persistent cache: wait for that check before offering a click.
   const videoCacheMissed = !fullTarget || missedKey === fullTarget.key;
-  // On Linux the shell serves a large video by byte range, so it plays before all of it is here.
-  // Streams open on play, not for every row: the shell only keeps a few.
+  // Desktop and supported browsers serve a large video by byte range, so it plays before all of
+  // it is here. Streams open on play, not for every row: only a few are kept open at once.
+  const canStream = isDesktop || canStreamWebMedia();
   const streamWanted =
-    deferVideo &&
-    isLinuxDesktop &&
-    enabled &&
-    manualRequested &&
-    !mediaSrc &&
-    media?.source != null;
+    deferVideo && canStream && enabled && manualRequested && !mediaSrc && media?.source != null;
   const streamKey = streamWanted && media ? JSON.stringify(media.source) : null;
   // A streamed URL and a stream failure belong to the media source that produced them. Keying both
   // by source makes edited or replaced media drop the old stream, and gives the new source its own
@@ -321,31 +323,43 @@ export function useDecryptedMedia(
   const [streamFailedKey, setStreamFailedKey] = useState<string | null>(null);
   const streaming = streamKey !== null && streamFailedKey !== streamKey;
   const streamUrl = stream !== null && stream.key === streamKey ? stream.url : null;
-  const streamSourceRef = useRef<unknown>(media?.source ?? null);
+  const streamSourceRef = useRef<MediaSource | null>(media?.source ?? null);
   streamSourceRef.current = media?.source ?? null;
   // The stream this component opened, so cleanup closes only what it opened on this path
-  const openedStreamRef = useRef<{ key: string; source: unknown } | null>(null);
+  const openedStreamRef = useRef<{ key: string; close: () => void } | null>(null);
 
   useEffect(() => {
     if (!streaming || streamUrl || streamKey === null) return;
     let cancelled = false;
     const source = streamSourceRef.current;
-    openMediaStream(
-      client as unknown as { ready: Promise<number> },
-      source,
-      fullMimeType,
-      videoSize
-    ).then(
-      (url) => {
-        if (cancelled) {
-          // The effect went away while the shell was still opening it: release it right away
-          void closeMediaStream(client as unknown as { ready: Promise<number> }, source).catch(
-            () => {}
-          );
+    if (!source) return;
+    const open = isDesktop
+      ? (() => {
+          const shell = client as unknown as { ready: Promise<number> };
+          return openMediaStream(shell, source, fullMimeType, videoSize).then((url) => ({
+            url,
+            close: () => void closeMediaStream(shell, source).catch(() => {}),
+          }));
+        })()
+      : openWebMediaStream(
+          client as unknown as MediaRequestClient,
+          source,
+          fullMimeType,
+          videoSize
+        ).then((url) => (url ? { url, close: () => closeWebMediaStream(url) } : null));
+    open.then(
+      (opened) => {
+        if (!opened) {
+          if (!cancelled) setStreamFailedKey(streamKey);
           return;
         }
-        openedStreamRef.current = { key: streamKey, source };
-        setStream({ key: streamKey, url });
+        if (cancelled) {
+          // The effect went away while the stream was still opening: release it right away
+          opened.close();
+          return;
+        }
+        openedStreamRef.current = { key: streamKey, close: opened.close };
+        setStream({ key: streamKey, url: opened.url });
       },
       () => {
         if (!cancelled) setStreamFailedKey(streamKey);
@@ -365,11 +379,9 @@ export function useDecryptedMedia(
       openedStreamRef.current = null;
       // Its URL is gone with it: playing again opens a new one
       setStream((current) => (current?.key === streamKey ? null : current));
-      void closeMediaStream(client as unknown as { ready: Promise<number> }, opened.source).catch(
-        () => {}
-      );
+      opened.close();
     };
-  }, [client, streamKey]);
+  }, [streamKey]);
 
   const onMediaError = useCallback(() => {
     // An element with no source of its own (a poster-only placeholder, or the render between two
@@ -695,7 +707,7 @@ export function useDecryptedMedia(
   mediaRef.current = media;
   const openAudioStream = useCallback(async (): Promise<AudioStream | null> => {
     const audio = mediaRef.current;
-    if (!isLinuxDesktop || !audio?.source) return null;
+    if ((!isDesktop && !canStreamWebMedia()) || !audio?.source) return null;
     const { source } = audio;
     const size = typeof audio.size === 'number' && audio.size >= 0 ? audio.size : undefined;
     if (size !== undefined && size < STREAM_AUDIO_MIN_BYTES) return null;
@@ -703,12 +715,26 @@ export function useDecryptedMedia(
       ? await resolveCached(fullCacheKey)
       : mxcUrl && getCachedBlobUrl(mediaBlobCacheKey(mxcUrl));
     if (cached) return null;
-    const shell = client as unknown as { ready: Promise<number> };
-    const url = await openMediaStream(shell, source, audio.mimetype, size);
+    if (isDesktop) {
+      const shell = client as unknown as { ready: Promise<number> };
+      const url = await openMediaStream(shell, source, audio.mimetype, size);
+      return {
+        url,
+        retryUrl: url + STREAM_RETRY,
+        close: () => void closeMediaStream(shell, source).catch(() => {}),
+      };
+    }
+    const url = await openWebMediaStream(
+      client as unknown as MediaRequestClient,
+      source,
+      audio.mimetype,
+      size
+    );
+    if (!url) return null;
     return {
       url,
       retryUrl: url + STREAM_RETRY,
-      close: () => void closeMediaStream(shell, source).catch(() => {}),
+      close: () => closeWebMediaStream(url),
     };
   }, [client, fullCacheKey, mxcUrl]);
 
