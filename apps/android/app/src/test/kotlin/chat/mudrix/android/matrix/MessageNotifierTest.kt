@@ -62,6 +62,13 @@ class MessageNotifierTest {
     }
 
     @Test
+    fun `a room the user cannot post in offers no reply`() {
+        assertTrue(notificationHasReply(NotificationKind.message, canPost = true))
+        assertFalse(notificationHasReply(NotificationKind.message, canPost = false))
+        assertFalse(notificationHasReply(NotificationKind.invite, canPost = true))
+    }
+
+    @Test
     fun `an invite-like push does not preload its event, a message does`() {
         assertTrue(notificationPreloadsEvent(NotificationKind.message))
         assertFalse(notificationPreloadsEvent(NotificationKind.invite))
