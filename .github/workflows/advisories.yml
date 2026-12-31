@@ -1,0 +1,59 @@
+name: Advisories
+
+# Checks what is already in the lock files against the security databases once a week, so a new advisory
+# shows up without a commit. Scheduled runs only happen on the default branch, so it checks out both.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_AUDIT: '0.23.0'
+  CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+
+jobs:
+  advisories:
+    name: Known security problems (${{ matrix.branch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, next]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.branch }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Unmaintained and yanked crates are listed as warnings; only a vulnerability fails the job
+      - name: Rust packages
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT}"
+          curl -sSfL -o "$RUNNER_TEMP/cargo-audit.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT}/${name}.tgz"
+          echo "${CARGO_AUDIT_SHA256}  $RUNNER_TEMP/cargo-audit.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" --strip-components=1 -C "$RUNNER_TEMP" "${name}/cargo-audit"
+          "$RUNNER_TEMP/cargo-audit" audit --file Cargo.lock
+
+      - name: npm packages
+        if: success() || failure()
+        run: npm audit --omit=dev
+
+      - name: Chromium in the Linux app
+        if: success() || failure()
+        run: node tools/ci/chromium-age.mjs
