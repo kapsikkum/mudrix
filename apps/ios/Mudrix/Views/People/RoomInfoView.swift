@@ -172,6 +172,10 @@ struct RoomInfoView: View {
                 }
                 .foregroundStyle(theme.textPrimary)
 
+                if room.isDirect || memberCount > 1 {
+                    RoomDirectSection(room: room, client: client, onError: { error = $0 }, onDone: { dismiss() })
+                }
+
                 Section {
                     Button { setArchived(!isArchived) } label: {
                         Label(L10n.format(RoomMenu.archiveKey(archived: isArchived)), image: "ph-tray-regular")
