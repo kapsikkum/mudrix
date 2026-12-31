@@ -115,6 +115,33 @@ extension EnvironmentValues {
     @Entry var mediaTimeline: TimelineModel?
 }
 
+/// Tells the chat a page was opened from that it's hidden, so nothing arriving there counts as read
+private struct PageOverChat: ViewModifier {
+    let isOpen: Bool
+    @Environment(\.mediaTimeline) private var timeline
+    @State private var counted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { count(isOpen) }
+            .onChange(of: isOpen) { _, isOpen in count(isOpen) }
+            .onDisappear { count(false) }
+    }
+
+    private func count(_ open: Bool) {
+        guard open != counted, let timeline else { return }
+        counted = open
+        timeline.pagesOver += open ? 1 : -1
+    }
+}
+
+extension View {
+    /// For a full-screen page opened from a message, or the message itself where the system shows the page (`isOpen`)
+    func pageOverChat(isOpen: Bool = true) -> some View {
+        modifier(PageOverChat(isOpen: isOpen))
+    }
+}
+
 /// The arrangement of a gallery's tiles: two columns of squares, three from five tiles
 struct GalleryLayout<Tile: View>: View {
     let ids: [String]
@@ -386,11 +413,14 @@ struct MediaViewer: View {
     var isPrivateRoom = true
 
     var body: some View {
-        if let model, items.indices.contains(startIndex) {
-            LiveMediaViewer(model: model, fallback: items, start: items[startIndex], actions: actions, isPrivateRoom: isPrivateRoom)
-        } else {
-            MediaViewerContent(items: items, startIndex: startIndex, actions: actions)
+        Group {
+            if let model, items.indices.contains(startIndex) {
+                LiveMediaViewer(model: model, fallback: items, start: items[startIndex], actions: actions, isPrivateRoom: isPrivateRoom)
+            } else {
+                MediaViewerContent(items: items, startIndex: startIndex, actions: actions)
+            }
         }
+        .pageOverChat()
     }
 }
 

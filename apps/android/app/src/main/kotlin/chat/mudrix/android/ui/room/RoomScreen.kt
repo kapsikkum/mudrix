@@ -293,6 +293,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var showMedia by remember { mutableStateOf(false) }
     var showJumpToDate by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showMembers by remember { mutableStateOf(false) }
     var editHistoryFor by remember { mutableStateOf<ChatEntry?>(null) }
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
@@ -530,9 +531,11 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         positioned = true
         openAtFirstUnread()
     }
-    // The newest message while it's on screen, which is when the room counts as read
+    val isShown = !calls.showCallScreen && timeline.pagesOver == 0 &&
+        !showInfo && !showMedia && !showSearch && !showThreads && !showMembers && !showJumpToDate
+    // The newest message while it's on screen with nothing over the chat, which is when the room counts as read
     val readUpTo = timeline.entries.lastOrNull()?.id
-        ?.takeIf { positioned && !opening && !jumping && isAtBottom && timeline.isLive }
+        ?.takeIf { positioned && !opening && !jumping && isShown && isAtBottom && timeline.isLive }
     LaunchedEffect(readUpTo) {
         if (readUpTo == null) return@LaunchedEffect
         unreadRead = true
@@ -720,6 +723,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             inCall = calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
             onJumpToDate = { showJumpToDate = true }, onShowMedia = { showMedia = true }, onSearch = { showSearch = true },
+            onShowMembers = { showMembers = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads, LocalAudioPlaybacks provides audioPlaybacks) {
@@ -919,6 +923,11 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
         }
     }
+    if (showMembers) {
+        WizardSheet(onDismiss = { showMembers = false }) {
+            SheetPage { MembersScreen(room.id) { showMembers = false } }
+        }
+    }
     if (showJumpToDate) {
         JumpToDateSheet(            client = client,
             roomId = room.id,
@@ -1017,6 +1026,7 @@ private fun RoomTopBar(
     onJumpToDate: () -> Unit,
     onShowMedia: () -> Unit,
     onSearch: () -> Unit,
+    onShowMembers: () -> Unit,
     /** The room's threads together, for a dot on the menu that opens them */
     threadsUnread: UnreadState = UnreadState(),
 ) {
@@ -1043,7 +1053,6 @@ private fun RoomTopBar(
     val hint = if (partnerId != null) tr("call.viewProfile") else tr("timeline.showsRoomSettingsMembers")
     val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ MentionBadge(mentions) }) else null
     var profileUserId by remember { mutableStateOf<String?>(null) }
-    var showMembers by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -1118,7 +1127,7 @@ private fun RoomTopBar(
                     { moreMenu = false },
                     buildList<MenuItem> {
                         if (room.isDirect) add(MenuItem(tr("common.settings"), "gear") { onShowInfo() })
-                        add(MenuItem(tr("common.members"), "users") { showMembers = true })
+                        add(MenuItem(tr("common.members"), "users") { onShowMembers() })
                         add(MenuItem(tr("timeline.threads"), "chat-dots") { onShowThreads() })
                         add(MenuItem(tr("room.jumpToDate.title"), "calendar-blank") { onJumpToDate() })
                         add(MenuItem(tr("timeline.mediaLinksAndDocs"), "images") { onShowMedia() })
@@ -1128,11 +1137,6 @@ private fun RoomTopBar(
         }
     }
     profileUserId?.let { UserProfileSheet(it, room.id, onDismiss = { profileUserId = null }) }
-    if (showMembers) {
-        WizardSheet(onDismiss = { showMembers = false }) {
-            SheetPage { MembersScreen(room.id) { showMembers = false } }
-        }
-    }
 }
 
 /**
