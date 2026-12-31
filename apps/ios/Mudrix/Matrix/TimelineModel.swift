@@ -11,7 +11,10 @@ struct PendingUpload: Identifiable {
     var progress: Double?
     /// True while a video is being shrunk before it is uploaded; `progress` is then that work's
     var compressing = false
+    /// Stops the file; nil once it is uploaded
     var cancel: (() -> Void)?
+    /// The composer attachment whose background upload this file goes out with
+    var uploadId: UUID?
     /// The media this was sent as: the row stays until the message with it is in the timeline, so
     /// nothing is missing or there twice in between
     var sentKey: String?
@@ -389,6 +392,7 @@ final class TimelineModel: ObservableObject {
 
     /// Background uploads of composer attachments, by attachment id (see `ComposerUploads`)
     private let preuploads = ComposerUploads()
+    private let uploadCancels = UploadCancels()
     private var preuploadTasks: [UUID: Task<Void, Never>] = [:]
     private var preuploadSources: [UUID: JSONValue] = [:]
     /// What each composer attachment's background upload is doing, for the tray
@@ -802,6 +806,10 @@ final class TimelineModel: ObservableObject {
                     guard let self, self.preuploads.isCurrent(id, token: token) else { return }
                     self.preuploads.progress(id, token: token, fraction: fraction)
                     self.preuploadStates = self.preuploads.snapshot()
+                    // Already sent from the composer: its row in the chat goes on from here
+                    if let index = self.uploads.firstIndex(where: { $0.uploadId == id }) {
+                        self.uploads[index].progress = self.preuploads.sentSoFar(id)
+                    }
                 }
             }
             guard preuploads.isCurrent(id, token: token) else { return }
@@ -847,8 +855,13 @@ final class TimelineModel: ObservableObject {
         let galleries = asGallery ? GalleryTags.batches(mimeTypes: mimeTypes) : []
         var pending = files.map { file in
             let type = UTType(filenameExtension: file.url.pathExtension) ?? .data
-            return PendingUpload(preview: file.preview ?? (type.conforms(to: .image) ? UIImage(contentsOfFile: file.url.path) : nil),
-                                 isVideo: type.conforms(to: .movie), filename: file.url.lastPathComponent)
+            var item = PendingUpload(preview: file.preview ?? (type.conforms(to: .image) ? UIImage(contentsOfFile: file.url.path) : nil),
+                                     isVideo: type.conforms(to: .movie), filename: file.url.lastPathComponent)
+            item.progress = preuploads.sentSoFar(file.id)
+            item.uploadId = file.id
+            let id = item.id
+            item.cancel = { [weak self] in self?.cancelUpload(id) }
+            return item
         }
         for batch in galleries {
             let id = UUID()
@@ -860,7 +873,9 @@ final class TimelineModel: ObservableObject {
             return false
         }
         var sent = true
-        for (number, batch) in galleries.enumerated() {
+        // The caption and reply go with the first message that is sent, so stopping one file doesn't lose them
+        var isFirst = true
+        for batch in galleries {
             var ready: [UploadedFile] = []
             for index in batch {
                 let uploaded = await upload(files[index].url, as: pending[index].id, prep: prep, preuploadId: files[index].id) { file in
@@ -870,9 +885,10 @@ final class TimelineModel: ObservableObject {
                 }
                 if !uploaded { sent = false }
             }
-            let text = number == 0 ? caption : nil
-            let reply = number == 0 ? replyTo : nil
-            // A file that failed is left out; what remains is still sent together
+            let text = isFirst ? caption : nil
+            let reply = isFirst ? replyTo : nil
+            if !ready.isEmpty { isFirst = false }
+            // A file that failed or was stopped is left out; what remains is still sent together
             if ready.count == 1 {
                 ready[0].caption = text
                 ready[0].replyTo = reply
@@ -888,7 +904,6 @@ final class TimelineModel: ObservableObject {
         }
         let inGallery = Set(galleries.joined())
         for (index, (file, item)) in zip(files, pending).enumerated() where !inGallery.contains(index) {
-            let isFirst = index == 0 && galleries.isEmpty
             let tag = galleries.isEmpty && tags.indices.contains(index) ? tags[index] : nil
             let uploaded = await upload(file.url, as: item.id, prep: prep, preuploadId: file.id) { uploaded in
                 var uploaded = uploaded
@@ -896,6 +911,7 @@ final class TimelineModel: ObservableObject {
                 uploaded.replyTo = isFirst ? replyTo : nil
                 uploaded.spoiler = spoiler
                 uploaded.extraContent = tag.map { GalleryTags.content($0) }
+                isFirst = false
                 try await timeline.sendUploaded(file: uploaded)
             }
             if !uploaded { sent = false }
@@ -924,28 +940,64 @@ final class TimelineModel: ObservableObject {
         uploads.removeAll { $0.sentKey.map(shown.contains) == true }
     }
 
+    /// Stops a file on its way, also one still waiting for its turn; it is not sent
+    private func cancelUpload(_ id: UUID) {
+        guard let index = uploads.firstIndex(where: { $0.id == id && $0.cancel != nil }) else { return }
+        let upload = uploads.remove(at: index)
+        uploadCancels.cancel(id)
+        if let uploadId = upload.uploadId { cancelPreupload(uploadId) }
+    }
+
     /// Whether the file was uploaded and its send went through
     @discardableResult
     private func upload(_ original: URL, as id: UUID, prep: UploadPrep?, preuploadId: UUID? = nil,
                         send: (UploadedFile) async throws -> Void) async -> Bool {
         guard let timeline else { return false }
         // The attachment's background upload is done with once this file is sent, or dropped
-        defer { if let preuploadId { cancelPreupload(preuploadId) } }
+        defer {
+            if let preuploadId { cancelPreupload(preuploadId) }
+            uploadCancels.forget(id)
+        }
+        do {
+            let ready = try await uploadCancels.run(id) {
+                try await self.uploaded(original, as: id, in: timeline, prep: prep, preuploadId: preuploadId)
+            }
+            guard let ready else { return false }
+            if let index = uploads.firstIndex(where: { $0.id == id }) {
+                uploads[index].sentKey = MediaLoader.key(ready.source)
+                uploads[index].cancel = nil
+            }
+            return await report { try await send(ready) }
+        } catch is CancellationError {
+            // Stopped: nothing to send and nothing to show
+            sendFailure = CancellationError()
+            return false
+        } catch {
+            return await report { throw error }
+        }
+    }
+
+    /// Prepares and uploads one file, or takes what its background upload already did. Nil when it could not
+    /// be prepared (the reason is in sendError).
+    private func uploaded(_ original: URL, as id: UUID, in timeline: RoomTimeline, prep: UploadPrep?,
+                          preuploadId: UUID?) async throws -> UploadedFile? {
         var url = original
         if let prep {
-            // A file that cannot be prepared is not sent (the reason is in sendError)
-            guard let prepared = await prepare(original, id: id, prep: prep) else { return false }
+            guard let prepared = await prepare(original, id: id, prep: prep) else { return nil }
             url = prepared
         }
         defer {
             if url != original { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         }
+        try Task.checkCancellation()
         // Only bytes that are sent exactly as they are get a background upload, so a file that was
         // prepared above is uploaded here instead
         var preuploaded: JSONValue?
         if let preuploadId {
             if url == original {
                 preuploaded = await awaitPreupload(preuploadId)
+                // Stopped meanwhile: without this it would upload again from the start
+                try Task.checkCancellation()
             } else {
                 // The bytes were rewritten, so the background upload of the original is no use
                 cancelPreupload(preuploadId)
@@ -969,35 +1021,32 @@ final class TimelineModel: ObservableObject {
         } else if type.conforms(to: .audio) {
             file.durationMs = await MediaMetadata.duration(at: url).map { Int($0 * 1000) }
         }
-        return await report {
-            if let preuploaded {
-                file.source = preuploaded
-            } else {
-                let data = try Data(contentsOf: url)
-                file.size = data.count
-                file.source = try await timeline.uploadFile(data: data, mimetype: mimetype) { [weak self] progress in
-                    guard progress.total > 0 else { return }
-                    let fraction = Double(progress.current) / Double(progress.total)
-                    Task { @MainActor in
-                        guard let self, let index = self.uploads.firstIndex(where: { $0.id == id }) else { return }
-                        self.uploads[index].progress = fraction
-                    }
+        if let preuploaded {
+            file.source = preuploaded
+        } else {
+            let data = try Data(contentsOf: url)
+            file.size = data.count
+            file.source = try await timeline.uploadFile(data: data, mimetype: mimetype) { [weak self] progress in
+                guard progress.total > 0 else { return }
+                let fraction = Double(progress.current) / Double(progress.total)
+                Task { @MainActor in
+                    guard let self, let index = self.uploads.firstIndex(where: { $0.id == id }) else { return }
+                    self.uploads[index].progress = fraction
                 }
             }
-            if type.conforms(to: .movie), let frame = await MediaMetadata.videoFrame(at: url),
-               let source = try? await timeline.uploadFile(data: frame.data, mimetype: "image/jpeg", listener: { _ in }) {
-                file.thumbnail = UploadedThumbnail(source: source, mimetype: "image/jpeg", width: frame.width,
-                                                   height: frame.height, size: frame.data.count)
-                file.blurhash = await MediaMetadata.blurhash(of: frame.data)
-                await media?.keepSent(frame.data, as: source)
-            } else if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
-                await media?.keepSent(data, as: file.source)
-            }
-            if let index = uploads.firstIndex(where: { $0.id == id }) {
-                uploads[index].sentKey = MediaLoader.key(file.source)
-            }
-            try await send(file)
+            // The core finishes an upload that was stopped; the rest is not worth doing
+            try Task.checkCancellation()
         }
+        if type.conforms(to: .movie), let frame = await MediaMetadata.videoFrame(at: url),
+           let source = try? await timeline.uploadFile(data: frame.data, mimetype: "image/jpeg", listener: { _ in }) {
+            file.thumbnail = UploadedThumbnail(source: source, mimetype: "image/jpeg", width: frame.width,
+                                               height: frame.height, size: frame.data.count)
+            file.blurhash = await MediaMetadata.blurhash(of: frame.data)
+            await media?.keepSent(frame.data, as: source)
+        } else if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
+            await media?.keepSent(data, as: file.source)
+        }
+        return file
     }
 
     /// The file to upload for `url`: itself, or a cleaned or shrunk copy. Nil when it must not be sent.
@@ -1021,6 +1070,8 @@ final class TimelineModel: ObservableObject {
             if let ext = prepared.fileExtension { name = url.deletingPathExtension().lastPathComponent + "." + ext }
             return try MediaMetadata.temporaryCopy(of: prepared.data, filename: name)
         } catch {
+            // Stopped meanwhile: nobody waits for this photo any more
+            guard !Task.isCancelled else { return nil }
             sendError = String(localized: "composer.photoPrepareFailed")
             sendFailure = error
             return nil
@@ -1042,15 +1093,12 @@ final class TimelineModel: ObservableObject {
         } catch {
             return url
         }
-        let work = Task { [weak self] () -> Int64 in
-            try await VideoCompressor.compress(source: url, plan: plan, to: output) { fraction in
-                Task { @MainActor in self?.setCompressProgress(id, fraction) }
-            }
-        }
-        setCompressing(id) { work.cancel() }
+        setCompressing(id)
         defer { clearCompressing(id) }
         do {
-            let compressed = try await work.value
+            let compressed = try await VideoCompressor.compress(source: url, plan: plan, to: output) { [weak self] fraction in
+                Task { @MainActor in self?.setCompressProgress(id, fraction) }
+            }
             // The result is only worth sending if it is clearly smaller
             if Double(compressed) > Double(size) * (1 - VideoPlan.minSaving) {
                 try? FileManager.default.removeItem(at: folder)
@@ -1059,7 +1107,6 @@ final class TimelineModel: ObservableObject {
             return output
         } catch is CancellationError {
             try? FileManager.default.removeItem(at: folder)
-            sendFailure = CancellationError()
             return nil
         } catch {
             try? FileManager.default.removeItem(at: folder)
@@ -1068,11 +1115,10 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    private func setCompressing(_ id: UUID, cancel: @escaping () -> Void) {
+    private func setCompressing(_ id: UUID) {
         guard let index = uploads.firstIndex(where: { $0.id == id }) else { return }
         uploads[index].compressing = true
         uploads[index].progress = 0
-        uploads[index].cancel = cancel
     }
 
     private func setCompressProgress(_ id: UUID, _ fraction: Double) {
@@ -1084,7 +1130,6 @@ final class TimelineModel: ObservableObject {
         guard let index = uploads.firstIndex(where: { $0.id == id }) else { return }
         uploads[index].compressing = false
         uploads[index].progress = nil
-        uploads[index].cancel = nil
     }
 
     /// Whether the voice message went. The recording is a temporary file: it goes once the send is done, sent or not
