@@ -31,6 +31,8 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardSwitch
+import chat.mudrix.android.ui.home.LocalNavigator
+import chat.mudrix.android.ui.home.Route
 import chat.mudrix.android.ui.room.PinnedMessagesScreen
 import chat.mudrix.android.ui.room.RoomMediaScreen
 import chat.mudrix.android.ui.search.RoomSearchScreen
@@ -81,7 +83,7 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
     return true
 }
 
-/** Room details and settings; `onJump` opens a message */
+/** Room details and settings; `onJump` closes it and opens the room's chat, at a message if there is one */
 @Composable
 fun RoomInfoSheet(
     room: RoomSummary,
@@ -89,10 +91,11 @@ fun RoomInfoSheet(
     onDismiss: () -> Unit,
     /** Replies to a picture from the room's media; null where you can't post */
     onMediaReply: ((ChatEntry) -> Unit)? = null,
-    onJump: (String) -> Unit,
+    onJump: (String?) -> Unit,
 ) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
+    val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
@@ -188,7 +191,12 @@ fun RoomInfoSheet(
                                 onJump(eventId)
                             }, pop)
                             PeoplePage.Media -> RoomMediaScreen(room, client, onMediaReply, { entry -> entry.eventId?.let(onJump) }, pop)
-                            is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
+                            is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, { entry ->
+                                val threadRoot = entry.threadRoot
+                                // The room goes under the thread, where back leads
+                                onJump(entry.eventId.takeIf { threadRoot == null })
+                                if (threadRoot != null) navigator.push(Route.Thread(room.id, threadRoot))
+                            }, pop)
                             is PeoplePage.Widgets -> RoomWidgetsScreen(room.id, client, page.canManage, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
                             else -> {}

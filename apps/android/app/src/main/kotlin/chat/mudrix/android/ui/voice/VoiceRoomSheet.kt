@@ -193,7 +193,7 @@ fun VoiceRoomSheet(roomId: String, onDismiss: () -> Unit, onOpenCall: () -> Unit
     if (showInfo && client != null) {
         RoomInfoSheet(room, client, onDismiss = { showInfo = false }) { eventId ->
             showInfo = false
-            MessageNotifier.shared.eventToFocus = room.id to eventId
+            MessageNotifier.shared.eventToFocus = eventId?.let { room.id to it }
             openChat()
         }
     }

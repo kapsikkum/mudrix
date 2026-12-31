@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -919,7 +920,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             onJump = { eventId ->
                 showInfo = false
                 scope.launch { timeline.loadPinned() }
-                notifier.eventToFocus = room.id to eventId
+                notifier.eventToFocus = eventId?.let { room.id to it }
             },
         )
     }
@@ -1216,7 +1217,7 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl, subti
 
 /** "via account" after the name of a message sent with a persona; opens the account's profile */
 @Composable
-private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
+private fun PersonaVia(entry: ChatEntry, scale: Float, modifier: Modifier) {
     val account = entry.personaAccountName ?: return
     val label = tr("timeline.personaViaLabel", entry.sender)
     Text(
@@ -1225,7 +1226,7 @@ private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
         color = theme.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clickable(onClick = onClick).semantics { contentDescription = label },
+        modifier = modifier.semantics { contentDescription = label },
     )
 }
 
@@ -1616,10 +1617,20 @@ private fun Modifier.pressGrowth(fromRight: Boolean, progress: () -> Float): Mod
     }
 }
 
+/** What a message in the list of pinned messages can do; `unpin` is null without the right to */
+class PinnedActions(val jump: (ChatEntry) -> Unit, val unpin: ((ChatEntry) -> Unit)?)
+
 /** One message: avatar, name and time, content, link preview, reactions and read receipts */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom: Boolean = true, modifier: Modifier = Modifier, seen: SeenBy? = null) {
+fun MessageRow(
+    entry: ChatEntry,
+    actions: MessageActions? = null,
+    isPrivateRoom: Boolean = true,
+    modifier: Modifier = Modifier,
+    seen: SeenBy? = null,
+    pinned: PinnedActions? = null,
+) {
     val prefs = LocalPrefs.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -1653,8 +1664,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     }
     // The picture of a gallery whose menu is open; null for the whole message
     var menuEntry by remember { mutableStateOf<ChatEntry?>(null) }
-    // Only timeline rows have the menu
-    val longPress: (() -> Unit)? = if (actions != null && entry.isContent && entry.allowsActions) {
+    // Only timeline rows and pinned messages have the menu
+    val longPress: (() -> Unit)? = if ((actions != null || pinned != null) && entry.isContent && entry.allowsActions) {
         {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             menuEntry = null
@@ -1681,6 +1692,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             menuLink = link
         }
     }
+    // Without actions no click at all: a disabled one would still take the tap that opens a pinned message
+    val openProfile = if (actions == null) Modifier else Modifier.clickable { actions.openProfile(entry.sender) }
     val canSwipe = actions?.canPost == true && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
     // A held message grows a little, and stays grown while its menu is open; not with motion reduced.
@@ -1737,10 +1750,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     )
                     .combinedClickable(
                         interactionSource = null,
-                        indication = null,
-                        enabled = longPress != null,
+                        indication = if (pinned != null) LocalIndication.current else null,
+                        enabled = longPress != null || pinned != null,
+                        onClickLabel = if (pinned != null) tr("room.header.jumpToMessage") else null,
                         onLongClick = longPress,
-                        onClick = {},
+                        onClick = { pinned?.jump?.invoke(entry) },
                     )
                     .padding(horizontal = WZ.Space.space6)
                     .padding(
@@ -1761,7 +1775,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                 entry.senderName,
                                 entry.senderAvatarUrl,
                                 if (isBubble) WZ.SizeAvatar.xs else WZ.SizeAvatar.md,
-                                modifier = Modifier.padding(top = WZ.Space.space1).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                modifier = Modifier.padding(top = WZ.Space.space1).then(openProfile),
                             )
                         }
                     }
@@ -1776,13 +1790,13 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                 Text(Formats.time(entry.timestamp), style = wizardFont(WZ.FontSize.xs * scale), color = theme.textMuted)
                                 Text(
                                     entry.senderName,
-                                    Modifier.clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                    openProfile,
                                     style = wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                                     color = roleColor ?: nameColor(entry.colorId),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
+                                PersonaVia(entry, scale, openProfile)
                             }
                         }
                     } else if (!entry.isGrouped) {
@@ -1794,13 +1808,13 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         ) {
                             Text(
                                 entry.senderName,
-                                Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                Modifier.weight(1f, fill = false).then(openProfile),
                                 style = wizardFont((if (isBubble) WZ.FontSize.sm else WZ.FontSize.md) * scale, FontWeight.SemiBold),
                                 color = roleColor ?: nameColor(entry.colorId),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
+                            PersonaVia(entry, scale, openProfile)
                             if (!mediaBubble && !(isBubble && isText)) Text(
                                 Formats.time(entry.timestamp),
                                 style = wizardFont((if (isBubble) WZ.FontSize.xs else WZ.FontSize.sm) * scale),
@@ -1935,7 +1949,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             }
             if (showMenu) {
                 // The row's scope: the menu's own would be cancelled when it closes, stopping a download midway
-                MessageMenu(menuEntry ?: entry, menuLink, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
+                MessageMenu(menuEntry ?: entry, menuLink, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true }, pinned = pinned)
             }
             val remindId = (menuEntry ?: entry).eventId
             if (showRemind && actions != null && remindId != null) {
@@ -2791,7 +2805,15 @@ private val invisibleCharacters = Regex("[\\p{Cc}\\p{Cf}]")
 
 /** The long-press menu of a message, with quick reactions on top; [link] is the link that was pressed */
 @Composable
-private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions?, scope: CoroutineScope, onDismiss: () -> Unit, onRemind: () -> Unit) {
+private fun MessageMenu(
+    entry: ChatEntry,
+    link: String?,
+    actions: MessageActions?,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+    onRemind: () -> Unit,
+    pinned: PinnedActions? = null,
+) {
     val eventId = entry.eventId
     val session = LocalSession.current
     // A bottom sheet like the web's message sheet: the six quick reactions on top (yours lit), rows of at least 48 dp
@@ -2827,6 +2849,10 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
             item(tr("timeline.openLink"), "arrow-square-out") { runCatching { uriHandler.openUri(link) } }
             item(tr("timeline.copyLinkAddress"), "copy") { copyToClipboard(link, L10n.format("timeline.linkCopied")) }
             HorizontalDivider(color = theme.border)
+        }
+        if (pinned != null) {
+            item(tr("room.header.jumpToMessage"), "chat-circle") { pinned.jump(entry) }
+            pinned.unpin?.let { unpin -> item(tr("timeline.unpin"), "push-pin-slash") { unpin(entry) } }
         }
         if (actions != null && entry.itemKey != null) {
             if (actions.canReact) Row(
