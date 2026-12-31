@@ -164,6 +164,11 @@ rpc_methods! {
             this.start_dm(&user_id).await
         }
 
+        /// The direct chat `startDm` would open instead of starting a new one.
+        call fn existingDm(user_id: String) -> Option<String> {
+            this.existing_dm(&user_id).await
+        }
+
         call fn invite(room_id: String, user_id: String) -> () {
             this.invite(&room_id, &user_id).await
         }
