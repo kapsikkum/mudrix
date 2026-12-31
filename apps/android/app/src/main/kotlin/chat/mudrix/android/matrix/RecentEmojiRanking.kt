@@ -35,6 +35,27 @@ object RecentEmojiRanking {
                 byEmoji[entry.emoji] = entry.copy(label = entry.label.takeUnless { it.isNullOrEmpty() } ?: known?.label)
             }
         }
-        return byEmoji.values.toList()
+        return withPictures(byEmoji.values.toList())
+    }
+
+    /**
+     * Some clients save a custom emoji as only its image address. Such an entry gets the address as its picture and a
+     * short name from it, or counts for the entry that already has that picture.
+     */
+    private fun withPictures(entries: List<RecentEmoji.Entry>): List<RecentEmoji.Entry> {
+        val (addresses, named) = entries.partition { it.url == null && it.emoji.startsWith("mxc://") }
+        val out = mutableListOf<RecentEmoji.Entry>()
+        for (entry in entries) {
+            if (entry in named) {
+                val uses = addresses.filter { it.emoji == entry.url }.maxOfOrNull { count(it) } ?: 0L
+                out += if (uses > count(entry)) entry.copy(total = uses) else entry
+                continue
+            }
+            val label = entry.emoji.substringAfterLast('/')
+            val emoji = ":$label:"
+            if (label.isEmpty() || (named + out).any { it.url == entry.emoji || it.emoji == emoji }) continue
+            out += entry.copy(emoji = emoji, label = label, url = entry.emoji)
+        }
+        return out
     }
 }

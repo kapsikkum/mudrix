@@ -64,4 +64,17 @@ class RecentEmojiRankingTest {
         assertEquals("A", merged[0].label)
         assertEquals(4L, merged[1].total)
     }
+
+    @Test fun anImageAddressBecomesAPictureWithAShortName() {
+        val merged = RecentEmojiRanking.merge(
+            listOf(entry("mxc://a/b", 2), entry("a", 1), entry("mxc://c/b", 1), entry("mxc://", 1)),
+            listOf(entry("mxc://a/b", 4)),
+        )
+        assertEquals(listOf(entry(":b:", 4, "b", "mxc://a/b"), entry("a", 1)), merged)
+    }
+
+    @Test fun anImageAddressCountsForTheEmojiThatHasThePicture() {
+        val cat = entry(":cat:", 1, "cat", "mxc://a/b")
+        assertEquals(listOf(cat.copy(total = 3)), RecentEmojiRanking.merge(listOf(entry("mxc://a/b", 3), cat), emptyList()))
+    }
 }
