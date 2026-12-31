@@ -1,6 +1,9 @@
 # Keeps the commit SHA pins in .github/workflows and .github/actions current: Dependabot rewrites the
 # pinned SHA and leaves the trailing `# vX` comment, so a review shows the version change. Weekly, one
 # grouped pull request (branch pushes run the unsigned test builds; a pin never gets the release keys).
+#
+# The package ecosystems get security updates only: a limit of 0 turns the routine version updates off. LiveKit
+# for iOS is not covered, because Dependabot can't read apps/ios/project.yml.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,3 +18,48 @@ updates:
           - '*'
     commit-message:
       prefix: ci
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 0
+    groups:
+      cargo-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: gradle
+    directory: /apps/android
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 0
+    groups:
+      gradle-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+    commit-message:
+      prefix: chore
+      include: scope
