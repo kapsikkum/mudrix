@@ -297,6 +297,7 @@ pub struct MudrixClient {
     pub(crate) joined_here: crate::joining::JoinedHereState,
     pub(crate) settings_sync: crate::settings_sync::SettingsSyncState,
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
+    pub(crate) server_previews: crate::link_previews::ServerPreviews,
     /// `in.cinny.room.power_level_tags` contents by room, kept current by sync
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) stores: crate::store_pause::StoreGate,
@@ -415,6 +416,7 @@ impl MudrixClient {
             joined_here: Default::default(),
             settings_sync: Default::default(),
             room_link_names: Default::default(),
+            server_previews: Default::default(),
             role_tags,
             stores: Default::default(),
             catch_ups: Default::default(),

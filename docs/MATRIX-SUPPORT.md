@@ -83,6 +83,7 @@ the core.
 | Polls                                        | [MSC3381]            | Accepted | Partly   | Creating, voting, editing and ending work with `org.matrix.msc3381.poll.*`. A poll sent as `m.poll.*` shows only as text                       |
 | A place on the map                           | [MSC3488]            | Open     | All apps | `m.location` with the `org.matrix.msc3488` fields                                                                                              |
 | Live location                                | [MSC3489]            | Open     | No       | Not shown either                                                                                                                               |
+| Link previews from the server                | [MSC4452]            | v1.20    | All apps | Unencrypted rooms, or where the user allows it. Not asked for when `m.preview_url` (or `io.element.msc4452.preview_url`) says they are off     |
 | Link previews sent with the message          | [MSC4095]            | Accepted | All apps | Sends `m.url_previews`, reads `com.beeper.linkpreviews` too                                                                                    |
 | Send later                                   | [MSC4140]            | v1.20    | All apps | Not in encrypted rooms. Uses only `org.matrix.msc4140`, so a server has to offer that name                                                     |
 | Jump to a date                               | [MSC3030]            | v1.6     | All apps |                                                                                                                                                |
@@ -331,6 +332,7 @@ Everyone in the room or space can read these, and changing them needs the right 
 [MSC4426]: https://github.com/matrix-org/matrix-spec-proposals/pull/4426
 [MSC4427]: https://github.com/matrix-org/matrix-spec-proposals/pull/4427
 [MSC4440]: https://github.com/matrix-org/matrix-spec-proposals/pull/4440
+[MSC4452]: https://github.com/matrix-org/matrix-spec-proposals/pull/4452
 [MSC4461]: https://github.com/matrix-org/matrix-spec-proposals/pull/4461
 [MSC4577]: https://github.com/matrix-org/matrix-spec-proposals/pull/4577
 [MSC4592]: https://github.com/matrix-org/matrix-spec-proposals/pull/4592

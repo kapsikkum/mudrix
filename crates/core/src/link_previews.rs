@@ -1,17 +1,24 @@
 //! Link previews: from the homeserver (`/preview_url`) and bundled into messages (MSC4095).
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use matrix_sdk::{
+    config::RequestConfig,
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
-        api::client::authenticated_media::get_media_preview, events::room::MediaSource,
-        media::Method, OwnedMxcUri, UInt,
+        api::client::{
+            authenticated_media::get_media_preview,
+            discovery::get_capabilities::{self, v3::Capabilities},
+        },
+        events::room::MediaSource,
+        media::Method,
+        OwnedMxcUri, UInt,
     },
     Client, Room,
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use tokio::sync::OnceCell;
 use url::{Host, Url};
 
 use crate::{Error, Result, UrlPreview};
@@ -21,6 +28,8 @@ const UNSTABLE_PREVIEWS_KEY: &str = "com.beeper.linkpreviews";
 const ENCRYPTED_IMAGE_KEY: &str = "matrix:image:encrypted";
 const UNSTABLE_ENCRYPTED_IMAGE_KEYS: [&str; 2] =
     ["beeper:image:encryption", "matrix:image:encryption"];
+/// What servers call `m.preview_url` (MSC4452) until they have Matrix 1.20
+const UNSTABLE_CAPABILITY: &str = "io.element.msc4452.preview_url";
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(8);
 const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 /// As the web's `checkPublicHttpsUrl` (`integrationFetch.ts`): a preview address is at most this long
@@ -85,9 +94,40 @@ pub enum LinkPreviewChoice {
     Hide,
 }
 
-async fn open_graph(client: &Client, url: &str) -> Result<Option<Value>> {
+/// A server that doesn't name the capability may still have previews
+fn previews_enabled(capabilities: &Capabilities) -> bool {
+    let unstable = capabilities.get(UNSTABLE_CAPABILITY);
+    let turned_off = unstable
+        .as_ref()
+        .and_then(|c| c.get("enabled"))
+        .and_then(Value::as_bool)
+        == Some(false);
+    capabilities.preview_url.enabled && !turned_off
+}
+
+/// Whether the homeserver makes previews for this account, asked once per session
+#[derive(Clone, Default)]
+pub(crate) struct ServerPreviews(Arc<OnceCell<bool>>);
+
+impl ServerPreviews {
+    async fn enabled(&self, client: &Client) -> bool {
+        self.0
+            .get_or_try_init(|| async {
+                client
+                    .send(get_capabilities::v3::Request::new())
+                    .with_request_config(RequestConfig::new().disable_retry())
+                    .await
+                    .map(|response| previews_enabled(&response.capabilities))
+            })
+            .await
+            .copied()
+            .unwrap_or(true)
+    }
+}
+
+async fn open_graph(client: &Client, server: &ServerPreviews, url: &str) -> Result<Option<Value>> {
     // The one choke point for asking the homeserver: never point it at a non-public-https address
-    if !is_public_https_url(url) {
+    if !is_public_https_url(url) || !server.enabled(client).await {
         return Ok(None);
     }
     let response = client
@@ -129,8 +169,12 @@ fn preview_of(url: &str, og: &Value) -> UrlPreview {
 }
 
 /// The homeserver's preview of `url`, if it can make one.
-pub(crate) async fn fetch(client: &Client, url: &str) -> Result<Option<UrlPreview>> {
-    Ok(open_graph(client, url)
+pub(crate) async fn fetch(
+    client: &Client,
+    server: &ServerPreviews,
+    url: &str,
+) -> Result<Option<UrlPreview>> {
+    Ok(open_graph(client, server, url)
         .await?
         .map(|og| preview_of(url, &og))
         .filter(has_content))
@@ -237,8 +281,8 @@ async fn image_entry(room: &Room, mxc: &str, encrypted: bool) -> Option<Map<Stri
     Some(entry)
 }
 
-async fn bundle_entry(room: &Room, url: &str) -> Option<Value> {
-    let og = open_graph(&room.client(), url).await.ok()??;
+async fn bundle_entry(room: &Room, server: &ServerPreviews, url: &str) -> Option<Value> {
+    let og = open_graph(&room.client(), server, url).await.ok()??;
     let preview = preview_of(url, &og);
     if !has_content(&preview) {
         return None;
@@ -265,15 +309,17 @@ async fn bundle_entry(room: &Room, url: &str) -> Option<Value> {
 /// The fields to add to a message's content for `choice`; `None` when there's nothing to add.
 pub(crate) async fn content_for(
     room: &Room,
+    server: &ServerPreviews,
     choice: LinkPreviewChoice,
 ) -> Option<Map<String, Value>> {
     let previews = match choice {
         LinkPreviewChoice::Hide => vec![],
         LinkPreviewChoice::Attach { url } => {
-            let entry = matrix_sdk::timeout::timeout(bundle_entry(room, &url), BUNDLE_TIMEOUT)
-                .await
-                .ok()
-                .flatten()?;
+            let entry =
+                matrix_sdk::timeout::timeout(bundle_entry(room, server, &url), BUNDLE_TIMEOUT)
+                    .await
+                    .ok()
+                    .flatten()?;
             vec![entry]
         }
     };
@@ -438,5 +484,84 @@ mod tests {
         let previews = bundled(None, Some(&good), "see https://example.org").unwrap();
         assert_eq!(previews.len(), 1);
         assert_eq!(previews[0].url, "https://example.org");
+    }
+
+    fn capabilities(value: Value) -> Capabilities {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn only_a_server_that_says_no_has_no_previews() {
+        for (caps, enabled) in [
+            (json!({}), true),
+            (json!({ "m.preview_url": { "enabled": true } }), true),
+            (json!({ "m.preview_url": { "enabled": false } }), false),
+            (json!({ UNSTABLE_CAPABILITY: { "enabled": true } }), true),
+            (json!({ UNSTABLE_CAPABILITY: { "enabled": false } }), false),
+        ] {
+            assert_eq!(
+                previews_enabled(&capabilities(caps.clone())),
+                enabled,
+                "{caps}"
+            );
+        }
+    }
+
+    /// How often two links make the app ask for the capabilities and for a preview
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn requests(name: &str, capabilities: Value) -> (usize, usize, Option<UrlPreview>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let counts = Arc::new([AtomicUsize::new(0), AtomicUsize::new(0)]);
+        let served = counts.clone();
+        let url = crate::catch_up::tests::serve_with(move |request| {
+            let line = request.lines().next().unwrap_or_default();
+            if line.contains("/capabilities") {
+                served[0].fetch_add(1, Ordering::SeqCst);
+                return capabilities.clone();
+            }
+            if line.contains("/preview_url") {
+                served[1].fetch_add(1, Ordering::SeqCst);
+                return json!({ "og:title": "Example" });
+            }
+            json!({ "versions": ["v1.11"] })
+        });
+        let (client, dir) = crate::catch_up::tests::client(name, url).await;
+        let (first, _) = tokio::join!(
+            client.url_preview("https://example.org/a"),
+            client.url_preview("https://example.org/b"),
+        );
+        let _ = std::fs::remove_dir_all(dir);
+        (
+            counts[0].load(Ordering::SeqCst),
+            counts[1].load(Ordering::SeqCst),
+            first.unwrap(),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_with_previews_off_is_not_asked_for_them() {
+        let off = json!({ "capabilities": { "m.preview_url": { "enabled": false } } });
+        let (asked, previews, first) = requests("previews-off", off).await;
+        assert_eq!((asked, previews), (1, 0));
+        assert!(first.is_none());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_that_does_not_say_is_asked_for_previews() {
+        let (asked, previews, first) =
+            requests("previews-unsaid", json!({ "capabilities": {} })).await;
+        assert_eq!((asked, previews), (1, 2));
+        assert_eq!(first.unwrap().title.as_deref(), Some("Example"));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn previews_still_load_when_the_capabilities_do_not() {
+        let (_, previews, first) = requests("previews-unknown", json!([])).await;
+        assert_eq!(previews, 2);
+        assert_eq!(first.unwrap().title.as_deref(), Some("Example"));
     }
 }
