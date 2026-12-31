@@ -6,12 +6,14 @@ struct RoomInfoView: View {
     let client: MudrixClient
     /// Gets the new room after an upgrade
     var onRoomReplaced: ((String) -> Void)?
-    var onJump: ((String) -> Void)?
+    /// Closes the details and opens the room's chat, at a message if there is one
+    var onJump: ((String?) -> Void)?
     /// Replies to a picture from the room's media; nil where you can't post
     var onMediaReply: ((ChatEntry) -> Void)?
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var name = ""
@@ -42,6 +44,16 @@ struct RoomInfoView: View {
     @State private var reportReason = ""
     @State private var saving = false
     @State private var error: String?
+
+    /// A reply in a thread opens the thread over the room's chat
+    private func openPinned(_ entry: ChatEntry, _ jump: (String?) -> Void) {
+        if let root = entry.threadRoot {
+            notifier.threadToOpen = (room.id, root)
+            jump(nil)
+        } else {
+            jump(entry.eventId)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -103,12 +115,13 @@ struct RoomInfoView: View {
                     }
                     NavigationLink {
                         RoomMediaView(room: room, client: client, onReply: onMediaReply,
-                                      onShowInChat: onJump.map { jump in { entry in entry.eventId.map(jump) } })
+                                      onShowInChat: onJump.map { jump in { entry in entry.eventId.map { jump($0) } } })
                     } label: {
                         Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
                     }
                     NavigationLink {
-                        PinnedMessagesView(room: room, client: client, canPin: canPin)
+                        PinnedMessagesView(room: room, client: client, canPin: canPin,
+                                           onJump: onJump.map { jump in { entry in openPinned(entry, jump) } })
                     } label: {
                         LabeledContent { Text("\(pinnedCount)").foregroundStyle(theme.textMuted) } label: { Label(String(localized: "room.header.pinnedMessages"), image: "ph-push-pin-regular") }
                     }

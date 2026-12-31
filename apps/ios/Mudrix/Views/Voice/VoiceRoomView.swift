@@ -51,11 +51,11 @@ struct VoiceRoomView: View {
             }
         }
         .sheet(isPresented: $showInfo) {
-            RoomInfoView(room: room, client: client) { eventId in
+            RoomInfoView(room: room, client: client, onJump: { eventId in
                 showInfo = false
-                notifier.eventToFocus = (room.id, eventId)
+                notifier.eventToFocus = eventId.map { (room.id, $0) }
                 onOpenChat()
-            }
+            })
         }
     }
 
@@ -512,11 +512,11 @@ struct VoiceRoomSheet: View {
         .sheet(isPresented: $showInvite) { UserPickerView(mode: .invite(roomId)) {} }
         .sheet(isPresented: $showInfo) {
             if let room = roomList.room(id: roomId) {
-                RoomInfoView(room: room, client: roomList.client) { eventId in
+                RoomInfoView(room: room, client: roomList.client, onJump: { eventId in
                     showInfo = false
-                    notifier.eventToFocus = (room.id, eventId)
+                    notifier.eventToFocus = eventId.map { (room.id, $0) }
                     openChat()
-                }
+                })
             }
         }
         // Also a join started before the sheet opened (Active now): its call opens once it connects

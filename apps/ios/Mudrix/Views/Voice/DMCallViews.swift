@@ -79,11 +79,11 @@ struct DMCallScreen: View {
                            onShowInfo: { showInfo = true }, infoOpen: showInfo)
                     .sheet(isPresented: $showInfo) {
                         if let client = session.client {
-                            RoomInfoView(room: room, client: client) { eventId in
+                            RoomInfoView(room: room, client: client, onJump: { eventId in
                                 showInfo = false
-                                notifier.eventToFocus = (room.id, eventId)
+                                notifier.eventToFocus = eventId.map { (room.id, $0) }
                                 openChat(room.id)
-                            }
+                            })
                         }
                     }
             } else {
