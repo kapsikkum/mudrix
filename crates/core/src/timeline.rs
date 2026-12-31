@@ -947,6 +947,7 @@ pub struct RoomTimeline {
     thread_root: Option<OwnedEventId>,
     /// Wakes the room's row in the room list after it was marked read here
     row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
+    server_previews: crate::link_previews::ServerPreviews,
     /// What the app shows (`set_display`); until it says, entries go out as they are
     display: tokio::sync::watch::Sender<Option<TimelineDisplay>>,
     /// For a room opened with unread messages: the read marker then, and what followed it
@@ -1225,6 +1226,7 @@ impl MudrixClient {
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root,
             row_changed: self.row_changed.clone(),
+            server_previews: self.server_previews.clone(),
             display: tokio::sync::watch::Sender::new(None),
             unread,
         })
@@ -2911,7 +2913,9 @@ impl RoomTimeline {
             content = content.add_mentions(mentions_of(input));
         }
         if let Some(choice) = link_preview {
-            if let Some(fields) = crate::link_previews::content_for(&room, choice).await {
+            if let Some(fields) =
+                crate::link_previews::content_for(&room, &self.server_previews, choice).await
+            {
                 extra.get_or_insert_with(Default::default).extend(fields);
             }
         }

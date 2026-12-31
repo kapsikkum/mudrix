@@ -71,7 +71,7 @@ fn text(value: &Value, pointer: &str) -> Option<String> {
 impl MudrixClient {
     /// A preview of a link, if the server can make one.
     pub async fn url_preview(&self, url: &str) -> Result<Option<UrlPreview>> {
-        crate::link_previews::fetch(self.sdk(), url).await
+        crate::link_previews::fetch(self.sdk(), &self.server_previews, url).await
     }
 
     /// The room's threads, newest activity first; `mine` only those the user took part in.
