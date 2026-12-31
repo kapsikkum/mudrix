@@ -412,6 +412,8 @@ struct UserProfileSheet: View {
     @State private var error: String?
     @State private var tab: ProfileTab = .details
     @State private var mutual: MutualRooms?
+    /// Nil until the core has answered: the button then says neither "open" nor "start"
+    @State private var hasChat: Bool?
 
     enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
@@ -557,7 +559,7 @@ struct UserProfileSheet: View {
                 .buttonStyle(.plain)
             }
             if !isMe {
-                Button { Task { await message() } } label: { pillLabel(String(localized: "profile.message")) }
+                Button { Task { await message() } } label: { pillLabel(messageLabel) }
                     .buttonStyle(.plain)
                     .disabled(busy)
             }
@@ -570,6 +572,14 @@ struct UserProfileSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, WZ.Space.space6)
         .padding(.top, WZ.Space.space3)
+    }
+
+    private var messageLabel: String {
+        switch hasChat {
+        case true?: String(localized: "room.openChat")
+        case false?: String(localized: "room.dm.startChat")
+        case nil: String(localized: "profile.message")
+        }
     }
 
     /// The profile with cosmetic packs left out when they are switched off
@@ -681,6 +691,7 @@ struct UserProfileSheet: View {
         .presentationDragIndicator(.visible)
         .task { await load() }
         .task(id: userId) { await loadMutual() }
+        .task(id: userId) { await loadHasChat() }
         .task(id: "\(userId)|\(prefs.showHomeserverSoftware)") { await loadSoftware() }
     }
 
@@ -688,6 +699,16 @@ struct UserProfileSheet: View {
         mutual = nil
         guard !isMe, let client = session.client else { return }
         mutual = await MutualRoomsLookup.load(client: client, userId: userId)
+    }
+
+    private func loadHasChat() async {
+        hasChat = nil
+        guard !isMe, let client = session.client else { return }
+        do {
+            hasChat = try await client.existingDm(userId: userId) != nil
+        } catch {
+            // The button keeps its neutral label
+        }
     }
 
     private func loadSoftware() async {
@@ -875,6 +896,8 @@ struct UserPickerView: View {
     @State private var results: [UserResult] = []
     @State private var selected: [UserResult] = []
     @State private var members: Set<String> = []
+    /// The people a tap opens an existing chat with, instead of starting one
+    @State private var withChat: Set<String> = []
     @State private var searching = false
     @State private var busy = false
     @State private var error: String?
@@ -988,6 +1011,7 @@ struct UserPickerView: View {
                 guard case .invite(let roomId) = mode, let client = session.client else { return }
                 members = Set(((try? await client.members(roomId: roomId)) ?? []).map(\.userId))
             }
+            .task(id: shownIds) { await loadChats() }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1027,12 +1051,31 @@ struct UserPickerView: View {
                 if isInvite {
                     Image(selected.contains { $0.userId == user.userId } ? "ph-check-circle-fill" : "ph-circle-regular")
                         .foregroundStyle(theme.accent)
+                } else if withChat.contains(user.userId) {
+                    Text(String(localized: "room.openChat")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(busy)
+    }
+
+    private var shownIds: [String] { (recent + directory).map(\.userId) }
+
+    private func loadChats() async {
+        guard !isInvite, let client = session.client else { return }
+        for userId in shownIds {
+            do {
+                if try await client.existingDm(userId: userId) != nil {
+                    withChat.insert(userId)
+                } else {
+                    withChat.remove(userId)
+                }
+            } catch {
+                // Nobody by that ID, or the list changed meanwhile: leaves the row as it is
+            }
+        }
     }
 
     private func toggle(_ user: UserResult) {
