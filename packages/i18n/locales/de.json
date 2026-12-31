@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "DM verlassen",
       "startFailed": "Fehler beim Starten der DM: {{error}}",
-      "resetAvatarConfirm": "Für diese Direktnachricht wieder das Profilbild von {{name}} verwenden?"
+      "resetAvatarConfirm": "Für diese Direktnachricht wieder das Profilbild von {{name}} verwenden?",
+      "convert": {
+        "toDm": "In Direktnachricht umwandeln",
+        "toDmNote": "Zeigt diesen Raum unter Direktnachrichten mit dem Namen der Person. Nur du siehst die Änderung.",
+        "toRoom": "In Raum umwandeln",
+        "toRoomNote": "Zeigt diesen Chat wieder unter Räume. Nur du siehst die Änderung.",
+        "person": "Person",
+        "failed": "Änderung fehlgeschlagen: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Raum aktualisieren",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Anrufe sind derzeit nicht verfügbar",
       "part": {
         "description": "Aktuellen Raum verlassen. Beispiel: /part"
+      },
+      "converttodm": {
+        "description": "Diesen Raum nur für dich als Direktnachricht anzeigen. Beispiel: /converttodm @user:server.org",
+        "personNeeded": "Nenne eine Person aus diesem Raum. Beispiel: /converttodm @user:server.org",
+        "done": "Dieser Raum ist jetzt eine Direktnachricht"
+      },
+      "converttoroom": {
+        "description": "Diese Direktnachricht nur für dich als Raum anzeigen. Beispiel: /converttoroom",
+        "done": "Diese Direktnachricht ist jetzt ein Raum"
       },
       "kick": {
         "description": "Benutzer kicken. Beispiel: /kick @user:server.org Grund"

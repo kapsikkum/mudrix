@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Quitter le message privé",
       "startFailed": "Échec du démarrage du message privé : {{error}}",
-      "resetAvatarConfirm": "Utiliser à nouveau la photo de profil de {{name}} pour ce MP ?"
+      "resetAvatarConfirm": "Utiliser à nouveau la photo de profil de {{name}} pour ce MP ?",
+      "convert": {
+        "toDm": "Transformer en message privé",
+        "toDmNote": "Affiche ce salon dans les messages privés, au nom de la personne. Vous seul voyez ce changement.",
+        "toRoom": "Transformer en salon",
+        "toRoomNote": "Affiche de nouveau cette discussion dans les salons. Vous seul voyez ce changement.",
+        "person": "Personne",
+        "failed": "Impossible d'effectuer le changement : {{error}}"
+      }
     },
     "upgrade": {
       "title": "Mettre à niveau le salon",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Les appels ne sont pas disponibles pour le moment",
       "part": {
         "description": "Quitter le salon actuel. Exemple : /part"
+      },
+      "converttodm": {
+        "description": "Afficher ce salon comme message privé, pour vous seulement. Exemple : /converttodm @utilisateur:serveur.org",
+        "personNeeded": "Indiquez une personne de ce salon. Exemple : /converttodm @utilisateur:serveur.org",
+        "done": "Ce salon est maintenant un message privé"
+      },
+      "converttoroom": {
+        "description": "Afficher ce message privé comme salon, pour vous seulement. Exemple : /converttoroom",
+        "done": "Ce message privé est maintenant un salon"
       },
       "kick": {
         "description": "Expulser un utilisateur. Exemple : /kick @utilisateur:serveur.org motif"

@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "DM verlaten",
       "startFailed": "DM starten mislukt: {{error}}",
-      "resetAvatarConfirm": "De profielfoto van {{name}} weer gebruiken voor deze DM?"
+      "resetAvatarConfirm": "De profielfoto van {{name}} weer gebruiken voor deze DM?",
+      "convert": {
+        "toDm": "Omzetten in direct bericht",
+        "toDmNote": "Toont deze kamer bij Directe berichten, met de naam van de persoon. Alleen jij ziet de wijziging.",
+        "toRoom": "Omzetten in kamer",
+        "toRoomNote": "Toont deze chat weer bij Kamers. Alleen jij ziet de wijziging.",
+        "person": "Persoon",
+        "failed": "Wijzigen mislukt: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Kamer upgraden",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Oproepen zijn momenteel niet beschikbaar",
       "part": {
         "description": "Verlaat de huidige kamer. Voorbeeld: /part"
+      },
+      "converttodm": {
+        "description": "Toon deze kamer als direct bericht, alleen voor jou. Voorbeeld: /converttodm @gebruiker:server.org",
+        "personNeeded": "Noem één persoon uit deze kamer. Voorbeeld: /converttodm @gebruiker:server.org",
+        "done": "Deze kamer is nu een direct bericht"
+      },
+      "converttoroom": {
+        "description": "Toon dit directe bericht als kamer, alleen voor jou. Voorbeeld: /converttoroom",
+        "done": "Dit directe bericht is nu een kamer"
       },
       "kick": {
         "description": "Verwijder een gebruiker. Voorbeeld: /kick @gebruiker:server.org reden"

@@ -837,7 +837,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "DM'den ayrıl",
       "startFailed": "DM başlatılamadı: {{error}}",
-      "resetAvatarConfirm": "Bu DM için {{name}} kişisinin profil resmi tekrar kullanılsın mı?"
+      "resetAvatarConfirm": "Bu DM için {{name}} kişisinin profil resmi tekrar kullanılsın mı?",
+      "convert": {
+        "toDm": "Doğrudan mesaja dönüştür",
+        "toDmNote": "Bu odayı kişinin adıyla Doğrudan mesajlar altında gösterir. Değişikliği yalnızca sen görürsün.",
+        "toRoom": "Odaya dönüştür",
+        "toRoomNote": "Bu sohbeti yeniden Odalar altında gösterir. Değişikliği yalnızca sen görürsün.",
+        "person": "Kişi",
+        "failed": "Değişiklik yapılamadı: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Odayı yükselt",
@@ -1425,6 +1433,15 @@
       "callUnavailable": "Aramalar şu anda kullanılamıyor",
       "part": {
         "description": "Mevcut odadan ayrılın. Örnek: /part"
+      },
+      "converttodm": {
+        "description": "Bu odayı yalnızca senin için doğrudan mesaj olarak göster. Örnek: /converttodm @kullanici:sunucu.org",
+        "personNeeded": "Bu odadan bir kişi belirt. Örnek: /converttodm @kullanici:sunucu.org",
+        "done": "Bu oda artık bir doğrudan mesaj"
+      },
+      "converttoroom": {
+        "description": "Bu doğrudan mesajı yalnızca senin için oda olarak göster. Örnek: /converttoroom",
+        "done": "Bu doğrudan mesaj artık bir oda"
       },
       "kick": {
         "description": "Bir kullanıcıyı odadan atın. Örnek: /kick @kullanici:sunucu.org neden"

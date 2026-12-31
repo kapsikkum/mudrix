@@ -865,7 +865,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Вийти з особистого чату",
       "startFailed": "Не вдалося почати особистий чат: {{error}}",
-      "resetAvatarConfirm": "Знову використовувати зображення профілю {{name}} для цього особистого чату?"
+      "resetAvatarConfirm": "Знову використовувати зображення профілю {{name}} для цього особистого чату?",
+      "convert": {
+        "toDm": "Зробити особистим чатом",
+        "toDmNote": "Показує цю кімнату в особистих повідомленнях під іменем співрозмовника. Зміну бачите лише ви.",
+        "toRoom": "Зробити кімнатою",
+        "toRoomNote": "Знову показує цей чат серед кімнат. Зміну бачите лише ви.",
+        "person": "Співрозмовник",
+        "failed": "Не вдалося змінити: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Оновити версію кімнати",
@@ -1467,6 +1475,15 @@
       "callUnavailable": "Дзвінки зараз недоступні",
       "part": {
         "description": "Вийти з поточної кімнати. Приклад: /part"
+      },
+      "converttodm": {
+        "description": "Показувати цю кімнату як особистий чат, лише у вас. Приклад: /converttodm @user:server.org",
+        "personNeeded": "Вкажіть одного учасника цієї кімнати. Приклад: /converttodm @user:server.org",
+        "done": "Ця кімната тепер особистий чат"
+      },
+      "converttoroom": {
+        "description": "Показувати цей особистий чат як кімнату, лише у вас. Приклад: /converttoroom",
+        "done": "Цей особистий чат тепер кімната"
       },
       "kick": {
         "description": "Вилучити користувача. Приклад: /kick @user:server.org причина"

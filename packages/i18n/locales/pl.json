@@ -865,7 +865,15 @@
       "suggestionsHint": "Choose someone or type their ID above, then press Start chat.",
       "leaveDm": "Opuść czat bezpośredni",
       "startFailed": "Nie udało się rozpocząć czatu bezpośredniego: {{error}}",
-      "resetAvatarConfirm": "Użyć ponownie zdjęcia profilowego {{name}} w tej rozmowie?"
+      "resetAvatarConfirm": "Użyć ponownie zdjęcia profilowego {{name}} w tej rozmowie?",
+      "convert": {
+        "toDm": "Zmień w czat bezpośredni",
+        "toDmNote": "Pokazuje ten pokój w wiadomościach bezpośrednich pod nazwą tej osoby. Tylko Ty widzisz tę zmianę.",
+        "toRoom": "Zmień w pokój",
+        "toRoomNote": "Pokazuje ten czat znowu wśród pokojów. Tylko Ty widzisz tę zmianę.",
+        "person": "Osoba",
+        "failed": "Nie udało się wprowadzić zmiany: {{error}}"
+      }
     },
     "upgrade": {
       "title": "Ulepsz pokój",
@@ -1467,6 +1475,15 @@
       "callUnavailable": "Połączenia są teraz niedostępne",
       "part": {
         "description": "Opuść bieżący pokój. Przykład: /part"
+      },
+      "converttodm": {
+        "description": "Pokaż ten pokój jako czat bezpośredni, tylko u siebie. Przykład: /converttodm @uzytkownik:serwer.org",
+        "personNeeded": "Podaj jedną osobę z tego pokoju. Przykład: /converttodm @uzytkownik:serwer.org",
+        "done": "Ten pokój jest teraz czatem bezpośrednim"
+      },
+      "converttoroom": {
+        "description": "Pokaż ten czat bezpośredni jako pokój, tylko u siebie. Przykład: /converttoroom",
+        "done": "Ten czat bezpośredni jest teraz pokojem"
       },
       "kick": {
         "description": "Wyrzuć użytkownika. Przykład: /kick @uzytkownik:serwer.org powód"
