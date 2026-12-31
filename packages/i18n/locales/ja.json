@@ -2617,7 +2617,8 @@
       "systemAccentNote": "Windows、macOS、Linuxデスクトップのアクセントカラーを使います。デスクトップアプリのCarbonテーマでのみ有効です。",
       "showLastMessage": "メッセージのプレビューを表示",
       "showLastMessageNote": "各ルーム名の下に最新のメッセージを表示します。",
-      "mergeHomeAndDms": "ダイレクトメッセージをホームに表示"
+      "mergeHomeAndDms": "ダイレクトメッセージをホームに表示",
+      "openLastChat": "起動時に最後のチャットを開く"
     },
     "accessibility": {
       "title": "アクセシビリティ",

@@ -2617,7 +2617,8 @@
       "systemAccentNote": "Vurgu rengini Windows, macOS veya Linux masaüstünden alır. Yalnızca masaüstü uygulamasında ve Carbon temasında.",
       "showLastMessage": "Mesaj önizlemelerini göster",
       "showLastMessageNote": "Her odanın adının altında en son mesajı gösterir.",
-      "mergeHomeAndDms": "Doğrudan mesajları Ana sayfa'da göster"
+      "mergeHomeAndDms": "Doğrudan mesajları Ana sayfa'da göster",
+      "openLastChat": "Başlangıçta son sohbeti aç"
     },
     "accessibility": {
       "title": "Erişilebilirlik",

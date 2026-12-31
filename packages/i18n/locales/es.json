@@ -2617,7 +2617,8 @@
       "systemAccentNote": "Toma el color de acento de Windows, macOS o tu escritorio Linux. Solo en la aplicación de escritorio y el tema Carbon.",
       "showLastMessage": "Mostrar vistas previas de mensajes",
       "showLastMessageNote": "Muestra el último mensaje bajo el nombre de cada sala.",
-      "mergeHomeAndDms": "Mostrar mensajes directos en Inicio"
+      "mergeHomeAndDms": "Mostrar mensajes directos en Inicio",
+      "openLastChat": "Abrir el último chat al iniciar"
     },
     "accessibility": {
       "title": "Accesibilidad",
