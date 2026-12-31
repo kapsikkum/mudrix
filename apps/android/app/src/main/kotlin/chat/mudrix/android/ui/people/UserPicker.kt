@@ -70,6 +70,8 @@ fun UserPickerSheet(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var members by remember { mutableStateOf(setOf<String>()) }
+    /** The people a tap opens an existing chat with, instead of starting one */
+    var withChat by remember { mutableStateOf(setOf<String>()) }
     val isInvite = mode != UserPickerMode.DirectMessage
 
     // Yourself, anyone the caller leaves out and, when inviting, the people already in the room
@@ -98,6 +100,16 @@ fun UserPickerSheet(
         searching = true
         results = session.searchUsers(trimmed)
         searching = false
+    }
+
+    val shownIds = (recent + directory).map { it.userId }
+    LaunchedEffect(shownIds, mode) {
+        if (isInvite) return@LaunchedEffect
+        val client = session.client ?: return@LaunchedEffect
+        for (userId in shownIds) {
+            runCatching { client.existingDm(userId) }
+                .onSuccess { withChat = if (it != null) withChat + userId else withChat - userId }
+        }
     }
 
     LaunchedEffect(roomId, mode) {
@@ -177,6 +189,8 @@ fun UserPickerSheet(
                         size = WZ.SizeIcon.lg,
                         tint = theme.accent,
                     )
+                } else if (user.userId in withChat) {
+                    Text(tr("room.openChat"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
                 }
             }
         }
