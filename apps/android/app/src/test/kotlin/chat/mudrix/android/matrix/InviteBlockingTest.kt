@@ -4,18 +4,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InviteBlockingTest {
-    @Test
-    fun picksTheEventTypeTheServerKnows() {
-        assertEquals(InviteBlocking.STABLE_TYPE, InviteBlocking.eventType(listOf("org.matrix.msc4380.stable", "org.matrix.msc4380")))
-        assertEquals(InviteBlocking.UNSTABLE_TYPE, InviteBlocking.eventType(listOf("org.matrix.msc4380")))
-        assertNull(InviteBlocking.eventType(listOf("org.matrix.msc3881")))
-    }
-
     @Test
     fun readsAndWritesTheBlockAction() {
         assertTrue(InviteBlocking.isBlocked(InviteBlocking.content(true)))

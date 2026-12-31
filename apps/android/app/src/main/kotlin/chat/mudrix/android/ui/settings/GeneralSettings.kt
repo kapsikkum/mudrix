@@ -721,7 +721,7 @@ private fun BlockInvitesRow() {
     var blocked by remember { mutableStateOf(false) }
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
-        val type = runCatching { InviteBlocking.eventType(client.serverFeatures().unstableFeatures) }.getOrNull() ?: return@LaunchedEffect
+        val type = runCatching { client.invitePermissionType() }.getOrNull() ?: return@LaunchedEffect
         blocked = InviteBlocking.isBlocked(runCatching { client.accountData(type) }.getOrNull())
         eventType = type
     }
