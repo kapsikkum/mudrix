@@ -16,6 +16,8 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -96,6 +98,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     private var stored: StoredSession? = null
     private var isRestoring = false
+    /** Leaving and reopening the app quickly would otherwise start the sync while it is still stopping */
+    private val syncSwitch = Mutex()
     private var subscriptions = listOf<Subscription>()
     private var pendingLogin: Triple<PendingLogin, String, StoreConfig>? = null
 
@@ -307,17 +311,18 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     }
 
     /** Leaving the app: stop syncing so coming back starts a fresh connection. Calls keep syncing. */
-    suspend fun pauseSync(keepRunning: Boolean) {
-        val client = client ?: return
-        if (keepRunning || syncState != SyncState.running) return
-        runCatching { client.stopSync() }
+    suspend fun pauseSync(keepRunning: Boolean): Unit = syncSwitch.withLock {
+        // Back on the screen while this waited its turn
+        if (keepRunning || onScreen()) return@withLock
+        runCatching { client?.stopSync() }
     }
 
-    suspend fun resumeSync() {
-        val client = client ?: return
-        if (syncState == SyncState.running) return
-        runCatching { client.startSync() }
+    /** Doesn't go by `syncState`: it still says running while a stop is under way. Starting a running sync does nothing. */
+    suspend fun resumeSync(): Unit = syncSwitch.withLock {
+        runCatching { client?.startSync() }
     }
+
+    private fun onScreen() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     init {
         val manager = MudrixApplication.instance.getSystemService(ConnectivityManager::class.java)
@@ -366,7 +371,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         updateConnection()
         val client = client ?: return
         if (state != SyncState.error && state != SyncState.offline) return
-        if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (!onScreen()) return
         scope.launch {
             delay(3000)
             if (syncState == SyncState.error || syncState == SyncState.offline) runCatching { client.startSync() }

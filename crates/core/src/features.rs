@@ -783,7 +783,7 @@ pub(crate) async fn notification_for(
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_display_name(room).await,
         // The room's own art only; clients layer a DM partner's picture on for direct chats
-        room_avatar_url: crate::rooms::explicit_avatar_url(room),
+        room_avatar_url: crate::rooms::explicit_avatar_url(room).await,
         event_id: event.get("event_id")?.as_str()?.to_owned(),
         sender: sender.to_owned(),
         sender_name,
@@ -803,6 +803,7 @@ pub(crate) async fn notification_for(
                 let body = text("/body")
                     .or_else(|| text("/itemtypes/0/body"))
                     .unwrap_or_default();
+                let body = crate::rooms::without_reply_quote(content, body);
                 crate::persona::strip_body_fallback(body, fallback)
             }
             NotificationKind::Poll => poll_question(content).unwrap_or_default(),

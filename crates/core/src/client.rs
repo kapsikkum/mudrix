@@ -1007,7 +1007,8 @@ impl MudrixClient {
 
     /// Downloads a message's media (decrypting it if needed). `source` is the opaque
     /// `MediaInfo::source` or `thumbnail_source`; a size asks the server for a thumbnail of
-    /// unencrypted media instead of the full file. Media over the 100 MiB ceiling is refused.
+    /// unencrypted media instead of the full file, which it gets if the server can't make one.
+    /// Media over the 100 MiB ceiling is refused.
     pub async fn media(
         &self,
         source: serde_json::Value,
@@ -1027,12 +1028,26 @@ impl MudrixClient {
             ),
             _ => MediaFormat::File,
         };
-        let request = MediaRequestParameters { source, format };
-        let bytes = self
-            .client
-            .media()
-            .get_media_content(&request, true)
-            .await?;
+        self.media_or_thumbnail(MediaRequestParameters { source, format })
+            .await
+    }
+
+    /// Downloads media in the asked format. Servers only make thumbnails of some image types, and
+    /// not of very large pictures: the full file stands in for one the server can't make.
+    async fn media_or_thumbnail(&self, mut request: MediaRequestParameters) -> Result<Vec<u8>> {
+        let media = self.client.media();
+        let bytes = match media.get_media_content(&request, true).await {
+            Err(error)
+                if matches!(request.format, MediaFormat::Thumbnail(_))
+                    && error
+                        .as_client_api_error()
+                        .is_some_and(|e| has_no_thumbnail(e.status_code.as_u16())) =>
+            {
+                request.format = MediaFormat::File;
+                media.get_media_content(&request, true).await?
+            }
+            result => result?,
+        };
         // The SDK only returns a finished buffer, so the ceiling is checked once it is here;
         // returning it would hand the app an unbounded allocation.
         ensure_media_within_limit(bytes.len() as u64)?;
@@ -1040,7 +1055,8 @@ impl MudrixClient {
     }
 
     /// Downloads a thumbnail of an `mxc://` URI (avatars, previews) with the account's
-    /// credentials, as authenticated media requires. Cropped to the size, or scaled to fit.
+    /// credentials, as authenticated media requires. Cropped to the size, or scaled to fit; the
+    /// full file if the server can't make one.
     pub async fn thumbnail(
         &self,
         mxc: &str,
@@ -1053,33 +1069,19 @@ impl MudrixClient {
                 source,
                 format: MediaFormat::File,
             };
-            let bytes = self
-                .client
-                .media()
-                .get_media_content(&request, true)
-                .await?;
-            // The encrypted branch downloads the whole file (there is no server thumbnail),
-            // so it must pass the same ceiling as every other media path.
-            ensure_media_within_limit(bytes.len() as u64)?;
-            return Ok(bytes);
+            return self.media_or_thumbnail(request).await;
         }
         let uri: OwnedMxcUri = mxc.into();
         let method = if crop { Method::Crop } else { Method::Scale };
-        let request = MediaRequestParameters {
+        self.media_or_thumbnail(MediaRequestParameters {
             source: MediaSource::Plain(uri),
             format: MediaFormat::Thumbnail(MediaThumbnailSettings::with_method(
                 method,
                 UInt::from(width),
                 UInt::from(height),
             )),
-        };
-        let bytes = self
-            .client
-            .media()
-            .get_media_content(&request, true)
-            .await?;
-        ensure_media_within_limit(bytes.len() as u64)?;
-        Ok(bytes)
+        })
+        .await
     }
 
     pub async fn avatar_color(&self, mxc: &str) -> Result<Option<String>> {
@@ -1096,9 +1098,15 @@ impl MudrixClient {
     }
 }
 
+/// Whether a failed thumbnail request says that the server can't make one: it doesn't know the
+/// type, never made one, or the picture is too large for it
+fn has_no_thumbnail(status: u16) -> bool {
+    matches!(status, 400 | 404 | 413)
+}
+
 /// Refuses a finished download longer than [`MAX_MEDIA_BYTES`]. Every media path that
-/// returns a buffer from the SDK (plain, thumbnail and the encrypted-persona-avatar
-/// branch) goes through this, so no branch can hand the app an unbounded allocation.
+/// returns a buffer from the SDK goes through this (see
+/// [`MudrixClient::media_or_thumbnail`]), so none can hand the app an unbounded allocation.
 fn ensure_media_within_limit(len: u64) -> Result<()> {
     if len > MAX_MEDIA_BYTES {
         return Err(media_too_large(MAX_MEDIA_BYTES));
@@ -1266,11 +1274,21 @@ mod tests {
         // At (and under) the limit every path may return its buffer.
         assert!(ensure_media_within_limit(0).is_ok());
         assert!(ensure_media_within_limit(MAX_MEDIA_BYTES).is_ok());
-        // One byte over is refused: the encrypted persona avatar branch in
-        // `thumbnail` uses this same check as `media` and plain thumbnails.
+        // One byte over is refused, also when the full file stands in for a thumbnail.
         let error = ensure_media_within_limit(MAX_MEDIA_BYTES + 1).unwrap_err();
         assert!(error.to_string().contains("100 MiB"), "{error}");
         assert!(ensure_media_within_limit(u64::MAX).is_err());
+    }
+
+    #[test]
+    fn the_full_file_stands_in_only_when_the_server_cannot_make_a_thumbnail() {
+        for status in [400, 404, 413] {
+            assert!(has_no_thumbnail(status));
+        }
+        // Signed out, rate limited or a server in trouble: the full file would fail as well
+        for status in [401, 403, 429, 500, 502, 504] {
+            assert!(!has_no_thumbnail(status));
+        }
     }
 
     fn token_pair(access: &str) -> SessionTokens {

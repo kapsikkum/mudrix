@@ -142,13 +142,18 @@ pub(crate) struct CachedHierarchy {
 
 /// What this device knows about a space's children from the space's own state, without asking
 /// the server: names, pictures and member counts of the rooms that are joined (or invited).
-fn known_child(room: &Room, link: &SpaceLink, name: Option<String>, children: u64) -> SpaceChild {
+async fn known_child(
+    room: &Room,
+    link: &SpaceLink,
+    name: Option<String>,
+    children: u64,
+) -> SpaceChild {
     let state = room.state();
     SpaceChild {
         id: room.room_id().to_string(),
         name: name.unwrap_or_default(),
         topic: room.topic(),
-        avatar_url: crate::rooms::explicit_avatar_url(room),
+        avatar_url: crate::rooms::explicit_avatar_url(room).await,
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         member_count: room.joined_members_count(),
         is_space: room.is_space(),
@@ -167,7 +172,7 @@ fn known_child(room: &Room, link: &SpaceLink, name: Option<String>, children: u6
 }
 
 /// A space's own description from local state (the server's copy fills in what's missing)
-fn own_child(room: &Room, children: u64) -> SpaceChild {
+async fn own_child(room: &Room, children: u64) -> SpaceChild {
     known_child(
         room,
         &SpaceLink {
@@ -180,6 +185,7 @@ fn own_child(room: &Room, children: u64) -> SpaceChild {
         None,
         children,
     )
+    .await
 }
 
 fn link_fingerprint(links: &[SpaceLink]) -> String {
@@ -348,7 +354,7 @@ impl MudrixClient {
                 name: room_display_name(&room)
                     .await
                     .unwrap_or_else(|| room.room_id().to_string()),
-                avatar_url: crate::rooms::explicit_avatar_url(&room),
+                avatar_url: crate::rooms::explicit_avatar_url(&room).await,
                 children_count: children.len() as u64,
                 member_count: room.joined_members_count(),
                 topic: room.topic(),
@@ -477,11 +483,11 @@ impl MudrixClient {
                 0
             };
             let name = room_display_name(&child).await;
-            children.push(known_child(&child, link, name, count));
+            children.push(known_child(&child, link, name, count).await);
         }
         let own_children = children.len() as u64;
         let mut hierarchy = SpaceHierarchy {
-            space: Some(own_child(&space, own_children)),
+            space: Some(own_child(&space, own_children).await),
             children,
             complete: true,
         };
