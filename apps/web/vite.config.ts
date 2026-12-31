@@ -253,6 +253,28 @@ function spellcheckDictionariesPlugin(): Plugin {
 
 const corePkg = fileURLToPath(new URL('../../crates/wasm/pkg/', import.meta.url));
 
+// The spell checker calls `require('nanoid')` as a function. That is nanoid 2, which has security
+// advisories; the root package.json overrides it with nanoid 3, where the function is a named export.
+const NANOID_REQUIRE = 'require("nanoid")';
+const NANOID_CALLERS = [
+  'hunspell-asm/dist/cjs/hunspellLoader.js',
+  'emscripten-wasm-loader/dist/cjs/path/mountBuffer.js',
+];
+function spellcheckNanoidPlugin(): Plugin {
+  return {
+    name: 'spellcheck-nanoid',
+    transform(code, id) {
+      const file = id.replace(/\\/g, '/').split('?')[0];
+      if (!NANOID_CALLERS.some((caller) => file.endsWith(caller))) return;
+      if (!code.includes(NANOID_REQUIRE))
+        throw new Error(
+          `The spell checker changed, check spellcheckNanoidPlugin in vite.config.ts (${id})`
+        );
+      return { code: code.replace(NANOID_REQUIRE, `${NANOID_REQUIRE}.nanoid`), map: null };
+    },
+  };
+}
+
 // livekit-client encrypts data packets without stamping their encryption type, so the other
 // LiveKit SDKs (and itself) report them as unencrypted and our encrypted calls drop them
 const LIVEKIT_ENCRYPTED_PACKET = /new EncryptedPacket\(\{(\s*)encryptedValue:/;
@@ -319,9 +341,11 @@ export default defineConfig(({ mode }) => {
         packageJson.homepage ?? 'https://github.com/kapsikkum/mudrix'
       ),
     },
+    // Workers are bundled with their own plugins, and only the spell check worker loads Hunspell
+    worker: { plugins: () => [spellcheckNanoidPlugin()] },
     optimizeDeps: {
       exclude: ['@mudrix/core-wasm'],
-      rolldownOptions: { plugins: [livekitDataEncryptionPlugin()] },
+      rolldownOptions: { plugins: [livekitDataEncryptionPlugin(), spellcheckNanoidPlugin()] },
     },
     // BASE_PATH (e.g. /mudrix/ or /mudrix/next/) serves the web build under a subpath, as GitHub Pages does
     base: desktop ? '/' : (process.env.BASE_PATH ?? '/'),
