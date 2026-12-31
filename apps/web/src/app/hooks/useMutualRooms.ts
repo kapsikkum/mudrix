@@ -21,35 +21,6 @@ interface MutualRoomIds {
   source: MutualSource;
 }
 
-async function fetchServerMutualRooms(
-  client: MatrixClient,
-  userId: string
-): Promise<string[] | null> {
-  const session = client.session();
-  if (!session?.accessToken || !session?.homeserverUrl) return null;
-
-  const base = session.homeserverUrl.replace(/\/+$/, '');
-  for (const path of [
-    `/_matrix/client/unstable/uk.half-shot.msc2666/user/mutual_rooms?user_id=${encodeURIComponent(userId)}`,
-    `/_matrix/client/v3/user/mutual_rooms?user_id=${encodeURIComponent(userId)}`,
-  ]) {
-    try {
-      const res = await fetch(`${base}${path}`, {
-        headers: { Authorization: `Bearer ${session.accessToken}` },
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { joined?: unknown };
-        if (Array.isArray(data.joined)) {
-          return data.joined.filter((id: unknown): id is string => typeof id === 'string');
-        }
-      }
-    } catch {
-      // try next
-    }
-  }
-  return null;
-}
-
 export function useMutualRooms(
   client: MatrixClient | null | undefined,
   userId: string | null | undefined,
@@ -63,9 +34,8 @@ export function useMutualRooms(
     queryKey: ['mutual-rooms', client?.userId(), userId],
     queryFn: async () => {
       if (!client || !userId) return { ids: [], source: 'local' };
-      const server = await fetchServerMutualRooms(client, userId);
-      if (server) return { ids: server, source: 'server' };
-      return { ids: [], source: 'local' };
+      const ids = await client.mutualRooms(userId);
+      return ids ? { ids, source: 'server' } : { ids: [], source: 'local' };
     },
     enabled: enabled && !!client && !!userId,
     staleTime: 5 * 60_000,
