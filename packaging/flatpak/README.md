@@ -197,9 +197,10 @@ stale `<release>` in the repository is harmless.
 ## Permissions
 
 Network, IPC (CEF's processes), Wayland and X11 sockets (both unconditional; the backend is chosen from the setting at launch), GPU (`dri`), PulseAudio, the four
-document folders (attachments and drag and drop), notifications, MPRIS media players (the playing
+document folders (attachments and drag and drop), MPRIS media players (the playing
 track, when activity sharing is on) and the StatusNotifier watcher for the tray. No host filesystem,
-no session or system bus, and deliberately no `org.freedesktop.Flatpak` talk name (that would allow
+no session or system bus, no `org.freedesktop.Notifications` talk name (notifications go through
+`org.freedesktop.portal.Notification`), and deliberately no `org.freedesktop.Flatpak` talk name (that would allow
 host spawn): Zypak's nested sandboxes use the Spawn portal (`org.freedesktop.portal.Flatpak`),
 which Flatpak always grants, like the other portals and the app's own D-Bus name. They are the
 minimum the Tauri shelf needs; the bundled app still asks for files through the portal where

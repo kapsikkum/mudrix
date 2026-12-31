@@ -154,6 +154,12 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    if in_flatpak() {
+        portal::init(app);
+        return;
+    }
+
     let handle = app.clone();
     let _ = app.notification().on_action(move |performed| {
         if performed.action_id() != "tap" {
@@ -169,6 +175,12 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
             None => crate::focus_main(&handle),
         }
     });
+}
+
+/// Whether this process runs inside Flatpak (`FLATPAK_ID` is set by the sandbox).
+#[cfg(target_os = "linux")]
+fn in_flatpak() -> bool {
+    std::env::var_os("FLATPAK_ID").is_some()
 }
 
 /// Avatar files kept for Linux notifications; older ones are deleted past this.
@@ -251,6 +263,190 @@ fn icon_file<R: Runtime>(app: &AppHandle<R>, icon: &str) -> Option<String> {
     Some(path.to_string_lossy().into_owned())
 }
 
+/// The themed notification icon bytes from the web app assets, for the Notification portal.
+#[cfg(target_os = "linux")]
+fn icon_bytes<R: Runtime>(app: &AppHandle<R>, icon: &str) -> Option<Vec<u8>> {
+    let _ = icon
+        .rsplit('/')
+        .next()
+        .filter(|name| name.ends_with(".svg") || name.ends_with(".png"))?;
+    let asset = app.asset_resolver().get(icon.to_owned())?;
+    Some(asset.bytes().to_vec())
+}
+
+#[cfg(target_os = "linux")]
+mod portal {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use ashpd::desktop::{
+        notification::{Notification, NotificationProxy},
+        Icon,
+    };
+    use futures_util::StreamExt;
+    use tauri::{AppHandle, Runtime};
+    use tokio::sync::OnceCell;
+
+    static PROXY: OnceCell<Option<NotificationProxy>> = OnceCell::const_new();
+    static LISTENER: OnceCell<()> = OnceCell::const_new();
+    static NEXT_UNTAGGED: AtomicU64 = AtomicU64::new(1);
+
+    pub(super) fn notification_id(id: i32) -> String {
+        format!("mudrix-{id}")
+    }
+
+    pub(super) fn next_untagged_id() -> String {
+        let n = NEXT_UNTAGGED.fetch_add(1, Ordering::Relaxed);
+        format!("mudrix-untagged-{n}")
+    }
+
+    async fn proxy<R: Runtime>(app: &AppHandle<R>) -> Option<&'static NotificationProxy> {
+        let proxy = PROXY
+            .get_or_init(|| async {
+                NotificationProxy::new()
+                    .await
+                    .inspect_err(|e| eprintln!("no notification portal: {e}"))
+                    .ok()
+            })
+            .await
+            .as_ref()?;
+        LISTENER
+            .get_or_init(|| async {
+                match proxy.receive_action_invoked().await {
+                    Ok(mut actions) => {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            while let Some(action) = actions.next().await {
+                                if action.name() != "tap" {
+                                    continue;
+                                }
+                                let room = action
+                                    .parameter()
+                                    .first()
+                                    .and_then(|param| param.downcast_ref::<ashpd::wire::Str>().ok())
+                                    .map(|url| url.as_str().to_owned())
+                                    .filter(|url| super::is_notification_route(url));
+                                match room {
+                                    Some(room) => super::open_room(&app, room),
+                                    None => crate::focus_main(&app),
+                                }
+                            }
+                        });
+                    }
+                    Err(e) => eprintln!("notification portal actions unavailable: {e}"),
+                }
+            })
+            .await;
+        Some(proxy)
+    }
+
+    pub(super) fn init<R: Runtime>(app: &AppHandle<R>) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = proxy(&app).await;
+        });
+    }
+
+    pub(super) fn show<R: Runtime>(
+        app: &AppHandle<R>,
+        id: String,
+        title: String,
+        body: String,
+        icon_bytes: Option<Vec<u8>>,
+        room_url: Option<String>,
+    ) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let Some(proxy) = proxy(&app).await else {
+                return;
+            };
+            let mut notification = Notification::new(&title)
+                .body(body.as_str())
+                .default_action("tap");
+            if let Some(room_url) = room_url.as_deref() {
+                notification = notification.default_action_target(room_url);
+            }
+            if let Some(icon) = icon_bytes.and_then(|bytes| portal_icon(bytes, proxy.version())) {
+                notification = notification.icon(icon);
+            }
+            if let Err(e) = proxy.add_notification(&id, notification).await {
+                eprintln!("notification portal: {e}");
+            }
+        });
+    }
+
+    pub(super) fn remove(ids: Vec<i32>) {
+        tauri::async_runtime::spawn(async move {
+            let Some(proxy) = PROXY.get().and_then(Option::as_ref) else {
+                return;
+            };
+            for id in ids {
+                let _ = proxy.remove_notification(&notification_id(id)).await;
+            }
+        });
+    }
+
+    /// Portal v2 deprecated `bytes` in favour of a sealed memfd file descriptor.
+    fn portal_icon(bytes: Vec<u8>, version: u32) -> Option<Icon> {
+        if version >= 2 {
+            sealed_memfd(&bytes).map(Icon::FileDescriptor)
+        } else {
+            Some(Icon::Bytes(bytes))
+        }
+    }
+
+    fn sealed_memfd(bytes: &[u8]) -> Option<std::os::fd::OwnedFd> {
+        use std::io::{Seek, SeekFrom, Write};
+        use std::os::fd::FromRawFd;
+        // SAFETY: static NUL-terminated name and valid Linux memfd flags; negative return is
+        // rejected before wrapping the descriptor in `File`.
+        let fd = unsafe {
+            libc::memfd_create(
+                c"mudrix-notification-icon".as_ptr(),
+                libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
+            )
+        };
+        if fd < 0 {
+            return None;
+        }
+        // SAFETY: `fd` is a freshly created, uniquely owned file descriptor.
+        let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
+        file.write_all(bytes).ok()?;
+        file.seek(SeekFrom::Start(0)).ok()?;
+        let seals =
+            libc::F_SEAL_SEAL | libc::F_SEAL_SHRINK | libc::F_SEAL_GROW | libc::F_SEAL_WRITE;
+        // SAFETY: `fd` remains open and owned by `file` during this call.
+        if unsafe { libc::fcntl(fd, libc::F_ADD_SEALS, seals) } < 0 {
+            return None;
+        }
+        Some(file.into())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn portal_ids_are_distinct_and_tagged() {
+            assert_eq!(notification_id(42), "mudrix-42");
+            let first = next_untagged_id();
+            let second = next_untagged_id();
+            assert!(first.starts_with("mudrix-untagged-"));
+            assert_ne!(first, second);
+        }
+
+        #[test]
+        fn sealed_memfd_preserves_bytes_and_rewinds() {
+            use std::io::Read;
+            let data = b"\x89PNG\r\n\x1a\nhello";
+            let fd = sealed_memfd(data).expect("sealed memfd");
+            let mut file = std::fs::File::from(fd);
+            let mut read_back = Vec::new();
+            file.read_to_end(&mut read_back).unwrap();
+            assert_eq!(read_back, data);
+        }
+    }
+}
+
 /// The notifications shown under each tag the web app gives (one per room), by plugin id, so
 /// reading the room can take them down again.
 #[derive(Default)]
@@ -313,6 +509,18 @@ pub fn show_notification(
     }
     #[cfg(not(windows))]
     {
+        #[cfg(target_os = "linux")]
+        if in_flatpak() {
+            let icon_bytes = avatar
+                .filter(|png| png.starts_with(&[0x89, b'P', b'N', b'G']))
+                .or_else(|| icon.as_deref().and_then(|icon| icon_bytes(&app, icon)));
+            let id = match tag.map(|tag| shown.0.lock().unwrap().record(&tag)) {
+                Some(id) => portal::notification_id(id),
+                None => portal::next_untagged_id(),
+            };
+            portal::show(&app, id, title, body, icon_bytes, room_url);
+            return true;
+        }
         let id = tag.map(|tag| shown.0.lock().unwrap().record(&tag));
         show_with_plugin(&app, title, body, icon, avatar.as_deref(), room_url, id)
     }
@@ -327,6 +535,11 @@ pub fn show_notification(
 pub fn close_notifications(app: crate::rt::AppHandle, shown: State<'_, Shown>, tag: String) {
     let ids = shown.0.lock().unwrap().take(&tag);
     if ids.is_empty() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if in_flatpak() {
+        portal::remove(ids);
         return;
     }
     #[cfg(not(windows))]

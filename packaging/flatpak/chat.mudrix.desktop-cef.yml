@@ -50,12 +50,10 @@ finish-args:
   - --filesystem=xdg-pictures
   - --filesystem=xdg-videos
   - --filesystem=xdg-documents
-  # Portals (file dialogs, URI opening, file drops, the Flatpak Spawn
+  # Portals (file dialogs, URI opening, file drops, notifications, the Flatpak Spawn
   # portal Zypak uses, and the app's own D-Bus names) need no entry:
   # Flatpak always grants them. There is deliberately no
   # --talk-name=org.freedesktop.Flatpak (that would allow host spawn).
-  # Notifications.
-  - --talk-name=org.freedesktop.Notifications
   # The playing track, when activity sharing is on: media players on the session bus.
   - --talk-name=org.mpris.MediaPlayer2.*
   # The tray icon registers with the StatusNotifier watcher.

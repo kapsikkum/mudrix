@@ -173,7 +173,6 @@ sockets=x11;pulseaudio;wayland;
 devices=dri;
 filesystems=xdg-download;xdg-documents;xdg-pictures;xdg-videos;
 [Session Bus Policy]
-org.freedesktop.Notifications=talk
 org.kde.StatusNotifierWatcher=talk
 org.mpris.MediaPlayer2.*=talk
 EOF
