@@ -988,6 +988,8 @@ pub struct ShownUpdate {
 const STAY_AT_BOTTOM_UNREAD: usize = 6;
 /// Events loaded around the read marker when a room opens there
 const UNREAD_CONTEXT: u16 = 60;
+/// Events looked at around a read marker on a thread reply to find one outside the thread
+const CONTEXT_OF_REPLY: u32 = 100;
 /// Pages of the live timeline loaded at most to find the read marker before opening around it
 const UNREAD_ROUNDS: usize = 4;
 
@@ -1097,8 +1099,13 @@ impl KeptRoom {
             .clone()
     }
 
-    /// The messages around `marker`, those of the last visit if it opened there too
-    async fn around(&self, room: &matrix_sdk::Room, marker: &EventId) -> Option<Arc<Timeline>> {
+    /// The messages around `marker` with the first unread one, those of the last visit if it
+    /// opened there too
+    async fn around(
+        &self,
+        room: &matrix_sdk::Room,
+        marker: &EventId,
+    ) -> Option<(Arc<Timeline>, UnreadStart)> {
         let kept = self
             .around_marker
             .lock()
@@ -1106,18 +1113,18 @@ impl KeptRoom {
             .clone();
         if let Some((at, timeline)) = kept {
             if at == marker {
-                return Some(timeline);
+                if let Some(start) = unread_start_after(&timeline, marker).await {
+                    return Some((timeline, start));
+                }
             }
         }
-        let timeline = build_focused(room, event_focus(marker.to_owned(), UNREAD_CONTEXT))
-            .await
-            .ok()
-            .map(Arc::new)?;
+        let (timeline, start) = first_unread(room, marker).await.ok().flatten()?;
+        let timeline = Arc::new(timeline);
         *self
             .around_marker
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some((marker.to_owned(), timeline.clone()));
-        Some(timeline)
+        Some((timeline, start))
     }
 }
 
@@ -1329,6 +1336,11 @@ fn event_focus(target: OwnedEventId, num_context_events: u16) -> TimelineFocus {
 }
 
 async fn build_focused(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<Timeline> {
+    // SDK workaround (0.21): if loading around an event fails, every later try for it fails too
+    if let TimelineFocus::Event { target, .. } = &focus {
+        room.event_with_context(target, true, 0u32.into(), None)
+            .await?;
+    }
     // Items of a timeline opened at an event get IDs of their own, so they never clash with the
     // live timeline's when the app switches from one to the other
     let prefix = matches!(focus, TimelineFocus::Event { .. }).then(|| "focused-".to_owned());
@@ -1383,6 +1395,12 @@ async fn at_read_marker(
     }
     if reaches_back(live, &since).await {
         let start = unread_start(live, |id| since.unread.iter().any(|unread| unread == id)).await;
+        let first = start.as_ref().and_then(|start| start.event_id.as_deref());
+        if let Some(first) = first.and_then(|id| parse_event_id(id).ok()) {
+            if let Err(error) = reveal(live, &first).await {
+                tracing::debug!(room = %room.room_id(), %error, "couldn't show the first unread message");
+            }
+        }
         let unread = since.read_up_to.zip(start);
         return (
             None,
@@ -1396,11 +1414,7 @@ async fn at_read_marker(
     let Some(marker) = marker else {
         return (None, None);
     };
-    let focused = kept.around(room, &marker).await;
-    let start = match &focused {
-        Some(focused) => unread_start_after(focused, &marker).await,
-        None => None,
-    };
+    let (focused, start) = kept.around(room, &marker).await.unzip();
     if start.is_none() && since.unread.is_empty() {
         // Neither the newest messages nor the ones after the marker hold an unread one
         return (None, None);
@@ -1437,17 +1451,19 @@ struct ReadMarkers {
     receipts: Vec<(OwnedEventId, u64)>,
 }
 
+async fn fully_read(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
+    use matrix_sdk::ruma::events::fully_read::FullyReadEventContent;
+    Ok(room
+        .account_data_static::<FullyReadEventContent>()
+        .await?
+        .and_then(|raw| raw.deserialize().ok())
+        .map(|event| event.content.event_id))
+}
+
 impl ReadMarkers {
     async fn load(room: &matrix_sdk::Room) -> Result<Self> {
-        use matrix_sdk::ruma::events::{
-            fully_read::FullyReadEventContent,
-            receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
-        };
-        let fully_read = room
-            .account_data_static::<FullyReadEventContent>()
-            .await?
-            .and_then(|raw| raw.deserialize().ok())
-            .map(|event| event.content.event_id);
+        use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType as StoredReceiptType};
+        let fully_read = fully_read(room).await?;
         let mut receipts = Vec::new();
         for receipt_type in [StoredReceiptType::Read, StoredReceiptType::ReadPrivate] {
             for thread in [ReceiptThread::Main, ReceiptThread::Unthreaded] {
@@ -1551,6 +1567,28 @@ async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
         .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
 }
 
+/// Whether the event is loaded. A live timeline shows only the newest of its items at first, so
+/// this makes it show them up to the event.
+async fn reveal(timeline: &Timeline, event_id: &EventId) -> Result<bool> {
+    let items = timeline.items().await;
+    let Some(at) = items
+        .iter()
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
+    else {
+        return Ok(false);
+    };
+    let hidden = items
+        .len()
+        .saturating_sub(timeline.subscribe().await.0.len());
+    if at < hidden {
+        let revealed = hidden - at.saturating_sub(MIN_NEW_ITEMS);
+        timeline
+            .paginate_backwards(revealed.try_into().unwrap_or(u16::MAX))
+            .await?;
+    }
+    Ok(true)
+}
+
 /// Whether `focused` reaches the newest message of `live`
 async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
     let items = live.items().await;
@@ -1583,13 +1621,51 @@ impl ReadUpTo {
     }
 }
 
+/// The messages around the read marker, loaded up to the first unread one, or `None` if there's
+/// none
+async fn first_unread(
+    room: &matrix_sdk::Room,
+    marker: &EventId,
+) -> Result<Option<(Timeline, UnreadStart)>> {
+    let mut focused = build_focused(room, event_focus(marker.to_owned(), UNREAD_CONTEXT)).await?;
+    if focused.is_threaded() {
+        // Around a thread reply there's only its thread, so open at the closest other event
+        let context = room
+            .event_with_context(marker, true, CONTEXT_OF_REPLY.into(), None)
+            .await?;
+        let closest = context
+            .events_before
+            .iter()
+            .chain(&context.events_after)
+            .filter(|event| !off_main(event.raw()))
+            .find_map(|event| event.event_id().map(ToOwned::to_owned));
+        let Some(closest) = closest else {
+            return Ok(None);
+        };
+        focused = build_focused(room, event_focus(closest, UNREAD_CONTEXT)).await?;
+    }
+    for _ in 0..MAIN_ROUNDS {
+        if let Some(start) = unread_start_after(&focused, marker).await {
+            return Ok(Some((focused, start)));
+        }
+        if focused.paginate_forwards(MAX_MAIN_BATCH).await? {
+            break;
+        }
+    }
+    let start = unread_start_after(&focused, marker).await;
+    Ok(start.map(|start| (focused, start)))
+}
+
 /// The unread messages after `marker`, or `None` if nothing follows it or when it was sent is unknown
 async fn unread_start_after(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
     let items = timeline.items().await;
-    let at = items
+    let mut at = items
         .iter()
-        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker))
-        .or_else(|| items.iter().position(|item| is_read_marker(item)));
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker));
+    // The line in the timeline is the fully-read marker's, which can be far behind a receipt
+    if at.is_none() && fully_read(timeline.room()).await.ok().flatten().as_deref() == Some(marker) {
+        at = items.iter().position(|item| is_read_marker(item));
+    }
     let read_up_to = match at {
         Some(at) => ReadUpTo::Row(at),
         // A receipt on a reaction, an edit or a thread reply isn't on a row, so what was sent after
@@ -1607,6 +1683,7 @@ async fn unread_start_after(timeline: &Timeline, marker: &EventId) -> Option<Unr
             .then_some(event)
     });
     start_of(
+        &items,
         after.filter(|event| {
             event.sender() != own && event.original_json().is_some_and(unread_in_main)
         }),
@@ -1620,12 +1697,22 @@ async fn unread_start(
 ) -> Option<UnreadStart> {
     let items = timeline.items().await;
     let events = items.iter().filter_map(|item| item.as_event());
-    start_of(events.filter(|event| event.event_id().is_some_and(&unread)))
+    start_of(
+        &items,
+        events.filter(|event| event.event_id().is_some_and(&unread)),
+    )
 }
 
-fn start_of<'a>(unread: impl Iterator<Item = &'a EventTimelineItem>) -> Option<UnreadStart> {
+fn start_of<'a>(
+    items: &'a Vector<Arc<TimelineItem>>,
+    unread: impl Iterator<Item = &'a EventTimelineItem>,
+) -> Option<UnreadStart> {
     let mut unread = unread.filter_map(|event| Some((event.event_id()?, event)));
     let (event_id, first) = unread.next()?;
+    // A ring is hidden, its call shows on another item
+    let (event_id, first) = crate::call_history::tile_of(items, event_id)
+        .and_then(|tile| Some((tile.event_id()?, tile)))
+        .unwrap_or((event_id, first));
     Some(UnreadStart {
         event_id: Some(event_id.to_string()),
         timestamp: Some(first.timestamp().0.into()),
@@ -2516,21 +2603,27 @@ impl RoomTimeline {
         };
         if let Some(first) = &start.event_id {
             let first = parse_event_id(first)?;
-            if has_event(&self.shown(), &first).await {
+            if reveal(&self.shown(), &first).await? {
                 return Ok(start.event_id.clone());
             }
-            if has_event(&self.timeline(), &first).await {
+            if reveal(&self.timeline(), &first).await? {
                 self.go_live();
                 return Ok(start.event_id.clone());
             }
         }
-        let focus = event_focus(marker.clone(), UNREAD_CONTEXT);
-        let focused = build_focused(&self.room, focus).await?;
-        let first = unread_start_after(&focused, marker).await;
-        if first.is_some() {
-            self.focused.send_replace(Some(Arc::new(focused)));
-        }
-        Ok(first.and_then(|start| start.event_id))
+        let Some((focused, start)) = first_unread(&self.room, marker).await? else {
+            // The SDK keeps what it once loaded around the marker, which misses all that came since
+            let live = self.timeline();
+            let first = unread_start_after(&live, marker).await;
+            let Some(first) = first.and_then(|start| start.event_id) else {
+                return Ok(None);
+            };
+            reveal(&live, &parse_event_id(&first)?).await?;
+            self.go_live();
+            return Ok(Some(first));
+        };
+        self.focused.send_replace(Some(Arc::new(focused)));
+        Ok(start.event_id)
     }
 
     /// Streams `focused` or, without it, the live timeline (built again whenever its updates end)
