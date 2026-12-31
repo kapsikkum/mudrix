@@ -84,6 +84,7 @@ You need Rust (via rustup), wasm-pack and Node 22+.
 | [Releasing](RELEASING.md) and [CI](docs/CI.md) | How releases and the workflows work          |
 | [Unread indicators](docs/UNREAD-INDICATORS.md) | What dots and badges mean, and how they work |
 | [Account data](docs/ACCOUNT-DATA-SYNC.md)      | Which settings sync between devices          |
+| [Matrix support](docs/MATRIX-SUPPORT.md)       | Which Matrix features and proposals work     |
 | [CEF migration](docs/CEF-ACCOUNT-MIGRATION.md) | WebKitGTK → CEF sign-in import (Linux)       |
 
 ## License
