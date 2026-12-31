@@ -1,8 +1,14 @@
-use matrix_sdk::ruma::{
-    events::room::member::MembershipState,
-    presence::PresenceState,
-    profile::{ProfileFieldName, ProfileFieldValue},
-    Int, MilliSecondsSinceUnixEpoch, OwnedMxcUri,
+use std::future::Future;
+
+use matrix_sdk::{
+    ruma::{
+        api::client::membership::get_mutual_rooms,
+        events::room::member::MembershipState,
+        presence::PresenceState,
+        profile::{ProfileFieldName, ProfileFieldValue},
+        Int, MilliSecondsSinceUnixEpoch, OwnedMxcUri, OwnedRoomId,
+    },
+    HttpError,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -196,6 +202,39 @@ fn presence_of(state: &PresenceState) -> Presence {
 /// Up to this many joined members, a room's member list is fetched to answer whether a user is
 /// in it; bigger rooms only check the members already known
 const MUTUAL_ROOM_MEMBER_FETCH_LIMIT: u64 = 1000;
+/// No more pages of mutual rooms than this, so a server that never stops can't keep the call going
+const MUTUAL_ROOM_PAGE_LIMIT: usize = 100;
+
+/// One page of mutual rooms and the token of the next one
+type MutualRoomsPage = (Vec<OwnedRoomId>, Option<String>);
+
+/// Every page of a mutual rooms answer. A page that fails fails the list: a part of it would
+/// look like all of it.
+async fn all_mutual_rooms<F, Fut>(page: F) -> Result<Vec<String>, HttpError>
+where
+    F: Fn(Option<String>) -> Fut,
+    Fut: Future<Output = Result<MutualRoomsPage, HttpError>>,
+{
+    let mut rooms = Vec::new();
+    let mut from = None;
+    for _ in 0..MUTUAL_ROOM_PAGE_LIMIT {
+        let (joined, next) = page(from.clone()).await?;
+        rooms.extend(joined.into_iter().map(String::from));
+        if next.is_none() || next == from {
+            break;
+        }
+        from = next;
+    }
+    Ok(rooms)
+}
+
+/// Whether the server doesn't have the address asked, rather than failing to answer
+fn is_missing_address(error: &HttpError) -> bool {
+    matches!(error, HttpError::IntoHttp(_))
+        || error
+            .as_client_api_error()
+            .is_some_and(|e| matches!(e.status_code.as_u16(), 404 | 405))
+}
 
 impl MudrixClient {
     pub async fn presence(&self, user_id: &str) -> Option<PresenceInfo> {
@@ -345,14 +384,44 @@ impl MudrixClient {
             .is_some_and(|p| p.state == Presence::Online)
     }
 
+    /// The rooms and spaces the user shares with `user_id`, as the server lists them (MSC2666).
+    /// `None` when the server can't list them.
+    pub async fn mutual_rooms(&self, user_id: &str) -> Result<Option<Vec<String>>> {
+        let id = parse_user_id(user_id)?.to_owned();
+        let sdk = self.sdk();
+        let stable = all_mutual_rooms(|from| {
+            let mut request = get_mutual_rooms::v1::Request::new(id.clone());
+            request.from = from;
+            async move { sdk.send(request).await.map(|r| (r.joined, r.next_batch)) }
+        })
+        .await;
+        let listed = match stable {
+            // Servers from before Matrix 1.19 only have the trial address
+            Err(e) if is_missing_address(&e) => {
+                all_mutual_rooms(|from| {
+                    let mut request = get_mutual_rooms::msc2666::Request::new(id.clone());
+                    request.from = from;
+                    async move { sdk.send(request).await.map(|r| (r.joined, r.next_batch)) }
+                })
+                .await
+            }
+            listed => listed,
+        };
+        match listed {
+            Ok(rooms) => Ok(Some(rooms)),
+            Err(e) if is_missing_address(&e) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
     /// Whether the user shares a joined room with `user_id`: the server's answer (MSC2666) when
     /// it has one, else the rooms this device knows. `None` when that can't be told for sure.
     pub async fn shares_room_with(&self, user_id: &str) -> Result<Option<bool>> {
         let id = parse_user_id(user_id)?.to_owned();
-        // Fails without sending anything when the server doesn't support it
-        match self.sdk().get_mutual_rooms(&id, None).await {
-            Ok(response) => return Ok(Some(!response.joined.is_empty())),
-            Err(e) => tracing::info!("Server can't list mutual rooms, checking locally: {e}"),
+        match self.mutual_rooms(user_id).await {
+            Ok(Some(rooms)) => return Ok(Some(!rooms.is_empty())),
+            Ok(None) => tracing::info!("Server can't list mutual rooms, checking locally"),
+            Err(e) => tracing::info!("Listing mutual rooms failed, checking locally: {e}"),
         }
         let mut complete = true;
         for room in self.sdk().joined_rooms() {
@@ -416,7 +485,45 @@ impl MudrixClient {
 
 #[cfg(test)]
 mod tests {
+    use matrix_sdk::ruma::api::error::IntoHttpError;
+
     use super::*;
+
+    fn room_ids(ids: &[&str]) -> Vec<OwnedRoomId> {
+        ids.iter().map(|id| (*id).try_into().unwrap()).collect()
+    }
+
+    #[tokio::test]
+    async fn mutual_rooms_are_read_page_by_page() {
+        let rooms = all_mutual_rooms(|from| async move {
+            Ok(match from.as_deref() {
+                None => (room_ids(&["!a:x", "!b:x"]), Some("two".into())),
+                Some("two") => (room_ids(&["!c:x"]), Some("three".into())),
+                _ => (room_ids(&["!d:x"]), None),
+            })
+        })
+        .await;
+        assert_eq!(rooms.unwrap(), ["!a:x", "!b:x", "!c:x", "!d:x"]);
+    }
+
+    #[tokio::test]
+    async fn mutual_rooms_stop_at_a_repeated_token() {
+        let rooms =
+            all_mutual_rooms(|_| async { Ok((room_ids(&["!a:x"]), Some("same".into()))) }).await;
+        assert_eq!(rooms.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_failed_page_is_not_a_shorter_list() {
+        let rooms = all_mutual_rooms(|from| async move {
+            match from {
+                None => Ok((room_ids(&["!a:x"]), Some("two".into()))),
+                Some(_) => Err(HttpError::IntoHttp(IntoHttpError::NoUnstablePath)),
+            }
+        })
+        .await;
+        assert!(rooms.is_err());
+    }
 
     #[test]
     fn the_mudrix_status_wins_over_older_names() {
