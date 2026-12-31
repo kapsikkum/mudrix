@@ -588,6 +588,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     private suspend fun purgeAccount(userId: String) {
         discardAccountData(userId)
         MudrixApplication.instance.prefs.forgetChatBackground(userId)
+        MudrixApplication.instance.prefs.forgetLastChat(userId)
     }
 
     /**

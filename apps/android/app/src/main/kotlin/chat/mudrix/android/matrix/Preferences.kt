@@ -222,6 +222,8 @@ class AppPreferences(context: Context) {
     var showSpaceAvatars by pref(defaults.getBoolean("showSpaceAvatars", false), boolCodec("showSpaceAvatars")) { putBoolean("showSpaceAvatars", it) }
     /** List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them) */
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), boolCodec("mergeHomeAndDms")) { putBoolean("mergeHomeAndDms", it) }
+    /** Start in the chat that was open last instead of the list; this device only, like the chat itself */
+    var openLastChat by pref(defaults.getBoolean("openLastChat", false)) { putBoolean("openLastChat", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
     /** Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop */
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
@@ -448,6 +450,14 @@ class AppPreferences(context: Context) {
         }
     }
 
+    fun lastChat(userId: String?): String? = userId?.let { defaults.getString(lastChatKey(it), null) }
+
+    fun saveLastChat(userId: String?, roomId: String) {
+        if (userId != null) defaults.edit().putString(lastChatKey(userId), roomId).apply()
+    }
+
+    fun forgetLastChat(userId: String) = defaults.edit().remove(lastChatKey(userId)).apply()
+
     /** Saves the cropped photo for the current account and shows it; call off the main thread */
     fun setChatBackgroundPhoto(image: Bitmap) {
         val file = chatBackgroundFile(chatBackgroundAccount ?: throw IllegalStateException("No account"))
@@ -465,6 +475,8 @@ class AppPreferences(context: Context) {
         chatBackgroundImage = null
         chatBackground = ChatBackgroundStyle.default
     }
+
+    private fun lastChatKey(userId: String) = "io.github.kapsikkum.mudrix.lastChat.$userId"
 
     private fun chatBackgroundKey(name: String, userId: String) = "io.github.kapsikkum.mudrix.chatBackground.$name.$userId"
 
