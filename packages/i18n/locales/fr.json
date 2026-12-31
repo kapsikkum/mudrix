@@ -2634,7 +2634,8 @@
       "systemAccentNote": "Reprend la couleur d’accent de Windows, macOS ou de votre bureau Linux. Uniquement dans l’application de bureau et avec le thème Carbon.",
       "showLastMessage": "Afficher les aperçus des messages",
       "showLastMessageNote": "Affiche le dernier message sous le nom de chaque salon.",
-      "mergeHomeAndDms": "Afficher les messages privés dans l'Accueil"
+      "mergeHomeAndDms": "Afficher les messages privés dans l'Accueil",
+      "openLastChat": "Ouvrir la dernière discussion au démarrage"
     },
     "accessibility": {
       "title": "Accessibilité",

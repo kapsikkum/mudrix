@@ -2634,7 +2634,8 @@
       "systemAccentNote": "Übernimmt die Akzentfarbe von Windows, macOS oder deinem Linux-Desktop. Nur in der Desktop-App und im Carbon-Design.",
       "showLastMessage": "Nachrichtenvorschau anzeigen",
       "showLastMessageNote": "Zeigt die neueste Nachricht unter dem Namen jedes Raums.",
-      "mergeHomeAndDms": "Direktnachrichten in Home anzeigen"
+      "mergeHomeAndDms": "Direktnachrichten in Home anzeigen",
+      "openLastChat": "Letzten Chat beim Start öffnen"
     },
     "accessibility": {
       "title": "Barrierefreiheit",

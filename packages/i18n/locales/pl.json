@@ -2746,7 +2746,8 @@
       "systemAccentNote": "Pobiera kolor akcentu z Windows, macOS lub pulpitu Linux. Tylko w aplikacji desktopowej i z motywem Carbon.",
       "showLastMessage": "Pokazuj podglądy wiadomości",
       "showLastMessageNote": "Pokazuje najnowszą wiadomość pod nazwą każdego pokoju.",
-      "mergeHomeAndDms": "Pokazuj wiadomości bezpośrednie na Stronie głównej"
+      "mergeHomeAndDms": "Pokazuj wiadomości bezpośrednie na Stronie głównej",
+      "openLastChat": "Otwieraj ostatni czat po uruchomieniu"
     },
     "accessibility": {
       "title": "Dostępność",

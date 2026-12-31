@@ -2634,7 +2634,8 @@
       "systemAccentNote": "Usa a cor de destaque do Windows, macOS ou do ambiente de trabalho Linux. Apenas na aplicação de ambiente de trabalho e no tema Carbon.",
       "showLastMessage": "Mostrar prévias de mensagens",
       "showLastMessageNote": "Mostra a mensagem mais recente abaixo do nome de cada sala.",
-      "mergeHomeAndDms": "Mostrar mensagens diretas no Início"
+      "mergeHomeAndDms": "Mostrar mensagens diretas no Início",
+      "openLastChat": "Abrir a última conversa ao iniciar"
     },
     "accessibility": {
       "title": "Acessibilidade",
