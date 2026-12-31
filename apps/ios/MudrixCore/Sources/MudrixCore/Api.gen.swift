@@ -1811,8 +1811,10 @@ public struct Notification: Codable, Hashable, Sendable {
     public var kind: NotificationKind
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     public var threadId: String?
+    /// The user may post messages in the room, so a reply can be offered; true when unknown
+    public var canPost: Bool
 
-    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, senderAvatarUrl: String? = nil, personaId: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
+    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, senderAvatarUrl: String? = nil, personaId: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil, canPost: Bool) {
         self.roomId = roomId
         self.roomName = roomName
         self.roomAvatarUrl = roomAvatarUrl
@@ -1830,6 +1832,7 @@ public struct Notification: Codable, Hashable, Sendable {
         self.ts = ts
         self.kind = kind
         self.threadId = threadId
+        self.canPost = canPost
     }
 }
 
@@ -2781,8 +2784,10 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var lastMessage: LastMessage?
     /// Everyone else left; `name` is what the room was called before
     public var isEmpty: Bool
+    /// The user may post messages; true while the room's power levels are unknown
+    public var canPost: Bool
 
-    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool) {
+    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool, canPost: Bool) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
@@ -2816,6 +2821,7 @@ public struct RoomSummary: Codable, Hashable, Sendable {
         self.dmUserAvatar = dmUserAvatar
         self.lastMessage = lastMessage
         self.isEmpty = isEmpty
+        self.canPost = canPost
     }
 }
 

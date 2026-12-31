@@ -19,7 +19,7 @@ final class InboxThreadListTests: XCTestCase {
                     isVoice: false, isLowPriority: false, isArchived: false, isTombstoned: false,
                     isEncrypted: false, memberCount: 1, callParticipants: [], inCall: false,
                     inCallElsewhere: false, lastActivity: lastActivity, isSpace: isSpace,
-                    isKnocked: false, isEmpty: false)
+                    isKnocked: false, isEmpty: false, canPost: true)
     }
 
     private var loaded: InboxThreadList.Loaded {

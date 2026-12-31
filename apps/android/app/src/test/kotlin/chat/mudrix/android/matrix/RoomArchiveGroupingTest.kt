@@ -29,6 +29,7 @@ class RoomArchiveGroupingTest {
         isSpace = false,
         isKnocked = false,
         isEmpty = false,
+        canPost = true,
     )
 
     @Test

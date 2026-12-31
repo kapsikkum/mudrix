@@ -1,6 +1,6 @@
 //! End-to-end check of the room list, spaces and inbox data with two accounts: unread counts and
 //! mentions, DM and space invites, knocking, top-level spaces, the space hierarchy, power levels
-//! of new rooms, room account data and removing a user's recent messages.
+//! of new rooms, rooms the user can't post in, room account data and removing a user's recent messages.
 //!
 //!     WZ_SERVER=http://localhost:8008 cargo run -p mudrix-core --example rooms
 
@@ -9,7 +9,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use futures_channel::oneshot;
@@ -571,6 +571,55 @@ async fn main() -> Result<(), BoxError> {
         me.can_set_profile_field("io.github.kapsikkum.mudrix.status")
             .await?
     );
+
+    for encrypted in [false, true] {
+        let room = me
+            .create_room_with(CreateRoomOptions {
+                name: "Announcements".into(),
+                encrypted: Some(encrypted),
+                invite: vec![other_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+        eventually("the invite", async || other.accept_invite(&room).await.ok()).await?;
+        let mut levels = me
+            .state_event(&room, "m.room.power_levels", "")
+            .await?
+            .unwrap();
+        let sent_as = if encrypted {
+            "m.room.encrypted"
+        } else {
+            "m.room.message"
+        };
+        for (level, may_post) in [(50, false), (0, true)] {
+            levels["events"][sent_as] = json!(level);
+            // Changed only once the open list has shown the old level, so the row has to follow
+            let saw_old = Cell::new(false);
+            let followed = room_list_until(&other, "the new level", None, |rooms| {
+                let Some(row) = find(rooms, &room).filter(|r| r.is_encrypted == encrypted) else {
+                    return false;
+                };
+                if row.can_post != may_post {
+                    saw_old.set(true);
+                }
+                saw_old.get() && row.can_post == may_post
+            });
+            let change = async {
+                while !saw_old.get() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                me.set_power_levels(&room, levels.clone()).await
+            };
+            let (followed, changed) = tokio::join!(followed, change);
+            changed?;
+            followed?;
+        }
+        room_list_until(&me, "the admin's row", None, |rooms| {
+            find(rooms, &room).is_some_and(|r| r.can_post)
+        })
+        .await?;
+    }
+    println!("rooms the user can't post in say so, and follow the power levels");
 
     println!("All room checks passed in {:.1?}", started.elapsed());
     Ok(())

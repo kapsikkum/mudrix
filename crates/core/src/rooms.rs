@@ -118,6 +118,8 @@ pub struct RoomSummary {
     pub last_message: Option<LastMessage>,
     /// Everyone else left; `name` is what the room was called before
     pub is_empty: bool,
+    /// The user may post messages; true while the room's power levels are unknown
+    pub can_post: bool,
 }
 
 /// What the latest message of a room is, so the app can show a localized label when [`body`] is
@@ -273,6 +275,7 @@ pub(crate) struct RoomExtras {
     /// When the room was archived (the `u.archived` tag's order), milliseconds since the epoch;
     /// `None` when it is not archived or the tag carries no order
     archived_at: Option<u64>,
+    can_post: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -359,6 +362,7 @@ impl RoomSummary {
                 room.cached_display_name(),
                 Some(RoomDisplayName::EmptyWas(_))
             ),
+            can_post: extras.is_none_or(|e| e.can_post),
         }
     }
 }
@@ -3189,6 +3193,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
     let mut extras = RoomExtras {
         name: room_display_name(room).await,
         avatar_url: explicit_avatar_url(room).await,
+        can_post: crate::room_details::can_post(room).await,
         ..Default::default()
     };
     let partner = if room.state() == RoomState::Invited {

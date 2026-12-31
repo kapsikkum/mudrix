@@ -1227,6 +1227,8 @@ data class Notification(
     val kind: NotificationKind,
     /** The thread's root event when the message is a thread reply, so a tap opens the thread */
     val threadId: String? = null,
+    /** The user may post messages in the room, so a reply can be offered; true when unknown */
+    val canPost: Boolean,
 )
 
 /** What a notification is about, so the apps can word it ("sent a photo") when there is no text */
@@ -1867,6 +1869,8 @@ data class RoomSummary(
     val lastMessage: LastMessage? = null,
     /** Everyone else left; `name` is what the room was called before */
     val isEmpty: Boolean,
+    /** The user may post messages; true while the room's power levels are unknown */
+    val canPost: Boolean,
 )
 
 /** A room tag with its sort order (favourites, low priority, custom `u.*` tags) */
