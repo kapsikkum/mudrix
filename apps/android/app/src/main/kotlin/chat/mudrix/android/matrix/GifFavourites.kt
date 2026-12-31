@@ -85,6 +85,11 @@ class GifFavourites private constructor() {
         }
     }
 
+    /** [toggle] in the background, so it goes on when the message it was tapped on scrolls away */
+    fun launchToggle(client: MudrixClient, url: String) {
+        scope.launch { toggle(client, url) }
+    }
+
     /** True when the old list needs no more work (moved, nothing to move, or already there) */
     private suspend fun migrateLegacy(client: MudrixClient, raw: String): Boolean {
         val legacy = legacyUrls(raw)
@@ -132,6 +137,19 @@ class GifFavourites private constructor() {
                 if (out.size == CAP) break
             }
             return out
+        }
+
+        /** Whether starring [url] is refused because the list is full (unstarring is always allowed) */
+        fun isFull(urls: List<String>, adding: String): Boolean = adding !in urls && urls.size >= CAP
+
+        /**
+         * The URL a received picture can be starred under: a GIF stored on the homeserver unencrypted, as on iOS
+         * (`image/gif` and a plain `mxc://` URL)
+         */
+        fun receivedGifUrl(mimetype: String?, source: JsonElement): String? {
+            if (mimetype != "image/gif") return null
+            val url = (source as? JsonObject)?.get("url") as? JsonPrimitive ?: return null
+            return url.contentOrNull?.takeIf { url.isString && it.startsWith("mxc://") }
         }
 
         /** The list after starring or unstarring [url] */

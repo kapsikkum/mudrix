@@ -669,7 +669,15 @@ fun ComposerView(
     }
 
     suspend fun sendGif(gif: GiphyGif, replyToId: String? = currentReplyTo?.eventId) {
-        val data = download(gif.url)
+        // A favourite saved from a message is on the homeserver already, and goes out as it is
+        val stored = gif.url.takeIf { it.startsWith("mxc://") }
+        val data = if (stored != null) {
+            // The web also stars encrypted ones, which can't be read from their address alone
+            runCatching { timeline.client.media(buildJsonObject { put("url", stored) }) }.getOrNull()
+                ?.takeIf(chat.mudrix.android.media.GifApi::isGif)
+        } else {
+            download(gif.url)
+        }
         // A KLIPY download is only trusted when it is on klipy.com, small enough and really a GIF
         val trusted = gif.provider != chat.mudrix.android.media.GifItem.KLIPY ||
             (chat.mudrix.android.media.GifApi.isAllowedKlipyUrl(gif.url) &&
@@ -680,15 +688,17 @@ fun ComposerView(
             timeline.sendError = L10n.format("composer.gifSendFailed")
             return
         }
-        val mxc = runCatching { timeline.client.uploadMedia(data, "image/gif") }.getOrNull()
+        val mxc = stored ?: runCatching { timeline.client.uploadMedia(data, "image/gif") }.getOrNull()
         if (mxc == null) {
             timeline.sendError = L10n.format("composer.gifSendFailed")
             return
         }
+        // A favourite is only its URL, so its size comes from the file
+        val (width, height) = chat.mudrix.android.media.GifApi.gifSize(data) ?: (gif.width to gif.height)
         val info = buildJsonObject {
             put("mimetype", "image/gif")
-            put("w", gif.width)
-            put("h", gif.height)
+            put("w", width)
+            put("h", height)
             put("size", data.size)
         }
         timeline.sendSticker(mxc, gif.title.ifEmpty { "GIF" }, info, replyToId)
