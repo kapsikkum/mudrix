@@ -20,6 +20,7 @@ mod client;
 mod content;
 mod custom_state;
 mod delayed_events;
+mod deleted_replies;
 mod diff;
 mod directory;
 mod encryption;

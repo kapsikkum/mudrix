@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     content::{EntryContent, MediaInfo},
+    deleted_replies::DeletedInThread,
     timeline::{Reaction, ReadReceiptView, SendState},
     ListDiff, TimelineEntry,
 };
@@ -904,7 +905,9 @@ pub(crate) struct Shaper {
     groupable: bool,
     display: Option<TimelineDisplay>,
     /// Every entry of the timeline
-    flat: Vec<TimelineEntry>,
+    pub(crate) flat: Vec<TimelineEntry>,
+    /// The deleted replies the timeline of a thread lacks, shown while `display` is set
+    pub(crate) deleted: DeletedInThread,
     /// The rows last sent, while `display` is set
     sent: Vec<RowKey>,
 }
@@ -915,19 +918,20 @@ impl Shaper {
             groupable,
             display,
             flat: vec![],
+            deleted: DeletedInThread::default(),
             sent: vec![],
         }
     }
 
-    fn rows(&self, display: &TimelineDisplay) -> Vec<Row> {
+    fn rows(&self, entries: &[TimelineEntry], display: &TimelineDisplay) -> Vec<Row> {
         let rows = if self.groupable && display.group_images {
-            layout(&self.flat, display)
+            layout(entries, display)
         } else {
-            plain_layout(&self.flat)
+            plain_layout(entries)
         };
-        let rows = finish(&self.flat, rows, display);
+        let rows = finish(entries, rows, display);
         if self.groupable && display.group_images {
-            group_members(&self.flat, rows)
+            group_members(entries, rows)
         } else {
             rows
         }
@@ -941,11 +945,11 @@ impl Shaper {
                 values: self.flat.clone(),
             }];
         };
-        let rows = self.rows(&display);
-        self.sent = rows.iter().map(|row| key_of(&self.flat, row)).collect();
-        vec![ListDiff::Reset {
-            values: rows.iter().map(|row| row_entry(&self.flat, row)).collect(),
-        }]
+        let entries = self.deleted.merged(&self.flat);
+        let rows = self.rows(&entries, &display);
+        let values = rows.iter().map(|row| row_entry(&entries, row)).collect();
+        self.sent = rows.iter().map(|row| key_of(&entries, row)).collect();
+        vec![ListDiff::Reset { values }]
     }
 
     /// Starts over with `values` as the whole timeline
@@ -983,9 +987,11 @@ impl Shaper {
         if reset {
             return self.everything();
         }
-        let rows = self.rows(&display);
-        let update = row_diffs(&self.sent, &self.flat, &rows, &touched);
-        self.sent = rows.iter().map(|row| key_of(&self.flat, row)).collect();
+        touched.extend(self.deleted.take_added());
+        let entries = self.deleted.merged(&self.flat);
+        let rows = self.rows(&entries, &display);
+        let update = row_diffs(&self.sent, &entries, &rows, &touched);
+        self.sent = rows.iter().map(|row| key_of(&entries, row)).collect();
         update
     }
 
@@ -1004,7 +1010,7 @@ impl Shaper {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::persona::PersonaView;
     use crate::{
@@ -1040,7 +1046,7 @@ mod tests {
         }
     }
 
-    fn event(id: &str, sender: &str, ts: u64, content: EntryContent) -> TimelineEntry {
+    pub(crate) fn event(id: &str, sender: &str, ts: u64, content: EntryContent) -> TimelineEntry {
         TimelineEntry::Event {
             id: id.into(),
             item_key: format!("$${id}"),

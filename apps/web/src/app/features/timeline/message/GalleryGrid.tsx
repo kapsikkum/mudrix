@@ -362,6 +362,13 @@ export function MessageGallery({
     }
   }, [events, hiddenEventIds, saveMedia, toast, t]);
 
+  // Not what the slide plays: a video the desktop shell streams has no file behind its address
+  const handleDownload = useCallback(() => {
+    if (lightboxIndex === null) return;
+    const media = entryMedia(events[lightboxIndex]);
+    if (media) void saveMedia(media, galleryFileName(media, lightboxIndex));
+  }, [events, lightboxIndex, saveMedia]);
+
   const gridStyle: CSSProperties = {
     gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
     // Three pictures: one tall tile on the left, two equal tiles stacked on the right. The
@@ -429,6 +436,7 @@ export function MessageGallery({
           onRevealItem={handleRevealTile}
           onShowInChat={mediaViewer?.showInChat(events[lightboxIndex])}
           onShowAll={mediaViewer?.openAllMedia}
+          onDownload={isTileCovered(lightboxIndex) ? undefined : handleDownload}
           loadingFull={loadingFullIndex === lightboxIndex}
           onClose={closeLightbox}
           onSaveAll={() => void handleSaveAll()}

@@ -162,7 +162,7 @@ impl MudrixClient {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::{
         io::{Read, Write},
         net::{TcpListener, TcpStream},
@@ -223,13 +223,19 @@ mod tests {
     }
 
     fn serve(syncs: Arc<AtomicUsize>) -> String {
+        serve_with(move |request| answer(request, &syncs))
+    }
+
+    /// A homeserver on this machine that gives every request the answer of `answer`
+    pub(crate) fn serve_with(answer: impl Fn(&str) -> Value + Send + Sync + 'static) -> String {
+        let answer = Arc::new(answer);
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             for mut stream in listener.incoming().flatten() {
-                let syncs = syncs.clone();
+                let answer = answer.clone();
                 std::thread::spawn(move || {
-                    let body = answer(&read_request(&mut stream), &syncs).to_string();
+                    let body = answer(&read_request(&mut stream)).to_string();
                     let _ = write!(
                         stream,
                         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
@@ -242,7 +248,7 @@ mod tests {
         url
     }
 
-    async fn client(name: &str, url: String) -> (Arc<MudrixClient>, std::path::PathBuf) {
+    pub(crate) async fn client(name: &str, url: String) -> (Arc<MudrixClient>, std::path::PathBuf) {
         let dir =
             std::env::temp_dir().join(format!("mudrix-catch-up-{name}-{}", std::process::id()));
         let session = Session {

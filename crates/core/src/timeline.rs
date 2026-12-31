@@ -32,6 +32,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
+    deleted_replies::DeletedReplies,
     image_groups::{self, ImageGroup, MemberSummary, Shaper, TimelineDisplay},
     persona::{persona_in, PersonaView},
     Error, ListDiff, MudrixClient, Result,
@@ -1227,6 +1228,13 @@ impl MudrixClient {
             display: tokio::sync::watch::Sender::new(None),
             unread,
         })
+    }
+
+    /// Drops every kept timeline, so the next one is built from the store
+    #[cfg(test)]
+    pub(crate) fn forget_timelines(&self) {
+        self.thread_timelines.recent.lock().unwrap().clear();
+        self.room_timelines.0.lock().unwrap().clear();
     }
 
     /// Loads a thread's newest replies ahead of opening it, e.g. while its summary is hovered.
@@ -2540,6 +2548,7 @@ impl RoomTimeline {
         );
         let mut display_changes = self.display.subscribe();
         let mut shaper = Shaper::new(groupable, display_changes.borrow_and_update().clone());
+        let mut deleted_replies = DeletedReplies::default();
         let mut ends_without_updates = 0;
         let mut rebuild_failures = 0;
         loop {
@@ -2566,25 +2575,28 @@ impl RoomTimeline {
             let personas = persona_lookup(&items, &outside);
             let mut echoes = Echoes::default();
             echoes.pair(&shown, own, &personas);
+            if groupable {
+                deleted_replies.update(&self.room, &shown).await;
+            }
             let mut threads = ThreadCounts::default();
             let mut thread_counts = FuturesUnordered::new();
             let outdated = threads.outdated(&shown);
             if !outdated.is_empty() {
                 thread_counts.push(load_thread_counts(self.room.clone(), outdated));
             }
-            on_update(
-                shaper.reset(
-                    items
-                        .iter()
-                        .map(|item| {
-                            echoes
-                                .entry(item, own, &personas)
-                                .with_call(calls.get(item_id(item)))
-                        })
-                        .collect(),
-                ),
-            );
+            let entries: Vec<TimelineEntry> = items
+                .iter()
+                .map(|item| {
+                    deleted_replies
+                        .hide(echoes.entry(item, own, &personas))
+                        .with_call(calls.get(item_id(item)))
+                })
+                .collect();
             drop(personas);
+            if let Some(root) = &self.thread_root {
+                shaper.deleted.update(&self.room, root, &entries).await;
+            }
+            on_update(shaper.reset(entries));
             if rest > 0 {
                 // The diffs this produces reach the app through `stream` below
                 if let Err(error) = self.paginate_back(rest).await {
@@ -2651,33 +2663,54 @@ impl RoomTimeline {
                 }
                 load_outside_personas(&self.room, &shown, &mut outside).await;
                 let personas = persona_lookup(&shown, &outside);
-                let paired = echoes.pair(&shown, own, &personas);
+                let mut changed = echoes.pair(&shown, own, &personas);
+                if groupable {
+                    let found = deleted_replies.update(&self.room, &shown).await;
+                    changed.extend(shown.iter().enumerate().filter_map(|(index, item)| {
+                        let id = item.as_event()?.event_id()?;
+                        found.iter().any(|found| found == id).then_some(index)
+                    }));
+                }
                 let outdated = threads.outdated(&shown);
                 if !outdated.is_empty() {
                     thread_counts.push(load_thread_counts(self.room.clone(), outdated));
                 }
+                // New messages at the end and changed ones leave the deleted replies where they are
+                let moved = diffs.iter().any(|diff| {
+                    !matches!(
+                        diff,
+                        VectorDiff::Set { .. }
+                            | VectorDiff::PushBack { .. }
+                            | VectorDiff::Append { .. }
+                    )
+                });
                 let mut mapped: Vec<ListDiff<TimelineEntry>> = diffs
                     .into_iter()
                     .map(|diff| {
                         ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                            echoes
-                                .entry(item, own, &personas)
+                            deleted_replies
+                                .hide(echoes.entry(item, own, &personas))
                                 .with_replies(threads.replies(item))
                         })
                     })
                     .collect();
                 // Indices are of `shown` after the diffs, so these go last
-                for index in paired {
+                for index in changed {
                     let item = &shown[index];
                     let id = item_id(item);
                     touched.insert(id.to_owned());
                     mapped.push(ListDiff::Set {
                         index,
-                        value: echoes
-                            .entry(item, own, &personas)
+                        value: deleted_replies
+                            .hide(echoes.entry(item, own, &personas))
                             .with_call(calls.get(id))
                             .with_replies(threads.replies(item)),
                     });
+                }
+                if let Some(root) = self.thread_root.as_ref().filter(|_| moved) {
+                    let flat = std::mem::take(&mut shaper.flat);
+                    shaper.deleted.update(&self.room, root, &flat).await;
+                    shaper.flat = flat;
                 }
                 // The diffs go out first; the call tiles are worked out after and sent as their
                 // own update, so computing them never holds this batch (or the next poll) up.
@@ -2849,10 +2882,7 @@ impl RoomTimeline {
         mentions: Option<MentionsInput>,
         link_preview: Option<crate::LinkPreviewChoice>,
     ) -> Result<()> {
-        use matrix_sdk::{
-            room::reply::{EnforceThread, Reply},
-            ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
-        };
+        use matrix_sdk::ruma::events::room::message::MessageType;
         self.go_live();
         let room = self.timeline().room().clone();
         // A trigger picks a persona and comes off the text; otherwise the defaults apply
@@ -2885,28 +2915,60 @@ impl RoomTimeline {
                 extra.get_or_insert_with(Default::default).extend(fields);
             }
         }
-        let content: RoomMessageEventContent = match reply_to {
-            // Built here rather than with `send_reply`, which can't carry extra fields
-            Some(event_id) => {
-                let reply = Reply {
-                    event_id: parse_event_id(event_id)?,
-                    enforce_thread: if self.thread_root.is_some() {
-                        EnforceThread::Threaded(ReplyWithinThread::Yes)
-                    } else {
-                        EnforceThread::MaybeThreaded
-                    },
-                    add_mentions: AddMentions::Yes,
-                };
-                room.make_reply_event(content, reply)
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?
-            }
-            None => content.with_relation(None),
-        };
+        let content = self.related(content, reply_to).await?;
         self.timeline()
             .send_with_extra_content(content.into(), extra)
             .await?;
         Ok(())
+    }
+
+    /// Adds the relation to the message replied to and the thread. Without any the SDK adds the
+    /// open thread itself.
+    async fn related(
+        &self,
+        content: RoomMessageEventContentWithoutRelation,
+        reply_to: Option<&str>,
+    ) -> Result<RoomMessageEventContent> {
+        use matrix_sdk::{
+            room::reply::{EnforceThread, Reply},
+            ruma::events::room::message::{AddMentions, ReplyWithinThread},
+        };
+        let Some(event_id) = self.reply_target(reply_to).await? else {
+            return Ok(content.with_relation(None));
+        };
+        // Built here rather than with `send_reply`, which can't carry extra fields
+        let reply = Reply {
+            event_id,
+            enforce_thread: if self.thread_root.is_some() {
+                EnforceThread::Threaded(ReplyWithinThread::Yes)
+            } else {
+                EnforceThread::MaybeThreaded
+            },
+            add_mentions: AddMentions::Yes,
+        };
+        self.room
+            .make_reply_event(content, reply)
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))
+    }
+
+    /// The message to reply to. In a thread, none once it is deleted: it no longer names its
+    /// thread, so the SDK would start a new one under it.
+    async fn reply_target(&self, reply_to: Option<&str>) -> Result<Option<OwnedEventId>> {
+        let Some(id) = reply_to.map(parse_event_id).transpose()? else {
+            return Ok(None);
+        };
+        if self.thread_root.is_none() || self.thread_root.as_ref() == Some(&id) {
+            return Ok(Some(id));
+        }
+        let Ok(event) = self.room.load_or_fetch_event(&id, None).await else {
+            return Ok(Some(id));
+        };
+        let deleted = event
+            .raw()
+            .deserialize()
+            .is_ok_and(|event| event.is_redacted());
+        Ok((!deleted).then_some(id))
     }
 
     /// Sends any message-like event content (stickers, edits, custom types) with a local echo.
@@ -3491,7 +3553,7 @@ impl RoomTimeline {
                 .get_or_insert_with(Default::default)
                 .extend(outgoing.extra());
         }
-        config.in_reply_to = reply_to.map(parse_event_id).transpose()?;
+        config.in_reply_to = self.reply_target(reply_to).await?;
         let source = AttachmentSource::Data {
             bytes: attachment.bytes,
             filename: attachment.filename,
@@ -3590,10 +3652,6 @@ impl RoomTimeline {
         reply_to: Option<&str>,
     ) -> Result<()> {
         self.go_live();
-        use matrix_sdk::{
-            room::reply::{EnforceThread, Reply},
-            ruma::events::room::message::{AddMentions, ReplyWithinThread},
-        };
         // Types the SDK doesn't know keep every key they were given, so mentions left in there
         // would be written twice
         let mentions = json
@@ -3609,25 +3667,7 @@ impl RoomTimeline {
             serde_json::Value::Object(map) => Some(map),
             _ => None,
         };
-        let content = match reply_to {
-            Some(event_id) => {
-                let reply = Reply {
-                    event_id: parse_event_id(event_id)?,
-                    enforce_thread: if self.thread_root.is_some() {
-                        EnforceThread::Threaded(ReplyWithinThread::Yes)
-                    } else {
-                        EnforceThread::MaybeThreaded
-                    },
-                    add_mentions: AddMentions::Yes,
-                };
-                self.timeline()
-                    .room()
-                    .make_reply_event(typed, reply)
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?
-            }
-            None => typed.with_relation(None),
-        };
+        let content = self.related(typed, reply_to).await?;
         let extra = extra.and_then(|map| unshadowed(&content, map));
         self.timeline()
             .send_with_extra_content(content.into(), extra)
