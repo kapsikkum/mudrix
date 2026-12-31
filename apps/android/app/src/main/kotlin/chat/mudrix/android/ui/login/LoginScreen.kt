@@ -232,7 +232,7 @@ fun LoginScreen() {
         }
     }
 
-    if (showQr) QrSignInSheet(server) { showQr = false }
+    if (showQr) QrSignInSheet(server, canShow = info?.qrLogin == true) { showQr = false }
 
     Box(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         Column(
@@ -289,7 +289,7 @@ fun LoginScreen() {
                     discovered != null && mode == Mode.Login -> {
                         if (discovered.oauth) {
                             PrimaryButton(tr(if (busy) "auth.redirecting" else "auth.oidcLogin"), { signInWithBrowser() }, enabled = !busy)
-                            SecondaryButton(tr("auth.qr.signInTitle"), { showQr = true }, enabled = !busy)
+                            if (discovered.qrLoginByScanning) SecondaryButton(tr("auth.qr.signInTitle"), { showQr = true }, enabled = !busy)
                         }
                         if (discovered.password) {
                             WizardTextField(username, { username = it }, tr("auth.username"), keyboardType = KeyboardType.Email)
