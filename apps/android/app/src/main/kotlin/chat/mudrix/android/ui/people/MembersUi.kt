@@ -347,7 +347,13 @@ fun UserProfileSheet(
     var tab by remember { mutableStateOf(ProfileTab.Details) }
     var modMenu by remember { mutableStateOf(false) }
     val mutual = rememberMutualRooms(userId, enabled = !isMe)
+    // Null until the core has answered: the button then says neither "open" nor "start"
+    var hasChat by remember(userId) { mutableStateOf<Boolean?>(null) }
     val dmRoom = session.roomList?.joinedRooms?.firstOrNull { it.isDirect && it.dmUserId == userId }
+
+    LaunchedEffect(userId) {
+        if (!isMe) hasChat = session.client?.let { c -> runCatching { c.existingDm(userId) != null }.getOrNull() }
+    }
 
     LaunchedEffect(userId, roomId, reloads) {
         val client = session.client
@@ -620,7 +626,12 @@ fun UserProfileSheet(
                         }
                         if (!isMe) {
                             Row(Modifier.fillMaxWidth().padding(top = WZ.Space.space1), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                                ProfileActionButton(tr("profile.message"), ::message, Modifier.weight(1f), enabled = !busy)
+                                val messageLabel = when (hasChat) {
+                                    true -> "room.openChat"
+                                    false -> "room.dm.startChat"
+                                    null -> "profile.message"
+                                }
+                                ProfileActionButton(tr(messageLabel), ::message, Modifier.weight(1f), enabled = !busy)
                                 if (dmRoom != null) ProfileActionButton(tr("timeline.voiceCall"), ::call, Modifier.weight(1f), enabled = !busy)
                             }
                         }
