@@ -4506,6 +4506,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.userProfile", [.value(userId)])
     }
 
+    /// The rooms and spaces the user shares with `user_id`, as the server lists them; `null`
+    /// when the server can't.
+    public func mutualRooms(userId: String) async throws -> [String]? {
+        try await call("MudrixClient.mutualRooms", [.value(userId)])
+    }
+
     /// Whether the user shares a joined room with `user_id`; `null` when that can't be told.
     public func sharesRoomWith(userId: String) async throws -> Bool? {
         try await call("MudrixClient.sharesRoomWith", [.value(userId)])

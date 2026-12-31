@@ -14,6 +14,12 @@ rpc_methods! {
             this.user_profile(&user_id).await
         }
 
+        /// The rooms and spaces the user shares with `user_id`, as the server lists them; `null`
+        /// when the server can't.
+        call fn mutualRooms(user_id: String) -> Option<Vec<String>> {
+            this.mutual_rooms(&user_id).await
+        }
+
         /// Whether the user shares a joined room with `user_id`; `null` when that can't be told.
         call fn sharesRoomWith(user_id: String) -> Option<bool> {
             this.shares_room_with(&user_id).await

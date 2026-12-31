@@ -3150,6 +3150,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun userProfile(userId: String): UserProfile =
         Runtime.call("MudrixClient.userProfile", handle, listOf(Arg.value<String>(userId)))
 
+    /**
+     * The rooms and spaces the user shares with `user_id`, as the server lists them; `null`
+     * when the server can't.
+     */
+    suspend fun mutualRooms(userId: String): List<String>? =
+        Runtime.call("MudrixClient.mutualRooms", handle, listOf(Arg.value<String>(userId)))
+
     /** Whether the user shares a joined room with `user_id`; `null` when that can't be told. */
     suspend fun sharesRoomWith(userId: String): Boolean? =
         Runtime.call("MudrixClient.sharesRoomWith", handle, listOf(Arg.value<String>(userId)))

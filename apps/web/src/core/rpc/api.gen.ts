@@ -2831,6 +2831,16 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.userProfile', this, [userId]) as Promise<UserProfile>;
   }
 
+  /**
+   * The rooms and spaces the user shares with `user_id`, as the server lists them; `null`
+   * when the server can't.
+   */
+  mutualRooms(userId: string): Promise<Array<string> | null> {
+    return runtime.call('MudrixClient.mutualRooms', this, [
+      userId,
+    ]) as Promise<Array<string> | null>;
+  }
+
   /** Whether the user shares a joined room with `user_id`; `null` when that can't be told. */
   sharesRoomWith(userId: string): Promise<boolean | null> {
     return runtime.call('MudrixClient.sharesRoomWith', this, [userId]) as Promise<boolean | null>;
