@@ -3,7 +3,9 @@ package chat.mudrix.android.ui.composer
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.matrix.readableError
+import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
+import chat.mudrix.core.WizardError
 
 /** A `/command` the composer understands */
 data class SlashCommand(val name: String, val description: String) {
@@ -18,6 +20,8 @@ data class SlashCommand(val name: String, val description: String) {
                 SlashCommand("spoiler", L10n.format("timeline.commands.spoiler.description")),
                 SlashCommand("join", L10n.format("timeline.commands.join.description")),
                 SlashCommand("part", L10n.format("timeline.commands.part.description")),
+                SlashCommand("converttodm", L10n.format("timeline.commands.converttodm.description")),
+                SlashCommand("converttoroom", L10n.format("timeline.commands.converttoroom.description")),
                 SlashCommand("invite", L10n.format("timeline.commands.invite.description")),
                 SlashCommand("kick", L10n.format("timeline.commands.kick.description")),
                 SlashCommand("ban", L10n.format("timeline.commands.ban.description")),
@@ -65,6 +69,14 @@ data class SlashCommand(val name: String, val description: String) {
                     }
                     "join" -> joinTarget(args).let { (target, via) -> client.join(target, via) }
                     "part" -> return Result.confirmLeave
+                    "converttodm" -> {
+                        client.convertToDm(roomId, firstWord().first.ifEmpty { null })
+                        CopyToast.show(L10n.format("timeline.commands.converttodm.done"))
+                    }
+                    "converttoroom" -> {
+                        client.convertToRoom(roomId)
+                        CopyToast.show(L10n.format("timeline.commands.converttoroom.done"))
+                    }
                     "invite" -> client.invite(roomId, firstWord().first)
                     "kick" -> firstWord().let { (user, reason) -> client.kick(roomId, user, reason) }
                     "ban" -> firstWord().let { (user, reason) -> client.ban(roomId, user, reason) }
@@ -78,7 +90,11 @@ data class SlashCommand(val name: String, val description: String) {
                     else -> return Result.unknown
                 }
             } catch (e: Exception) {
-                timeline.sendError = readableError(e)
+                timeline.sendError = if ((e as? WizardError)?.code == "dmPersonNeeded") {
+                    L10n.format("timeline.commands.converttodm.personNeeded")
+                } else {
+                    readableError(e)
+                }
             }
             return Result.handled
         }
