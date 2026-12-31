@@ -174,15 +174,16 @@ internal class QrFlow(private val scope: CoroutineScope) {
     }
 }
 
-/** Signing in on this new device through one that is signed in: scan its QR code or show ours */
+/** Signing in on this new device through one that is signed in: scan its QR code or, if it `canShow` one, show ours */
 @Composable
-fun QrSignInSheet(server: String, onDismiss: () -> Unit) {
+fun QrSignInSheet(server: String, canShow: Boolean, onDismiss: () -> Unit) {
     val session = LocalSession.current
     QrSheet(
         title = tr("auth.qr.signInTitle"),
         showSteps = listOf("auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.signInStep3"),
         introSteps = listOf("auth.qr.signInStep1", "auth.qr.scanStep2", "auth.qr.scanStep3", "auth.qr.scanStep4"),
         doneKey = null,
+        canShow = canShow,
         onDismiss = onDismiss,
     ) { scanned, control, listener -> session.loginWithQr(server, scanned, control, listener) }
 }
@@ -196,6 +197,7 @@ fun LinkDeviceSheet(onDismiss: () -> Unit) {
         showSteps = listOf("auth.qr.linkStep1", "auth.qr.linkStep2", "auth.qr.linkStep3"),
         introSteps = null,
         doneKey = "auth.qr.linkDone",
+        canShow = true,
         onDismiss = onDismiss,
     ) { scanned, control, listener -> session.linkDevice(scanned, control, listener) }
 }
@@ -206,6 +208,7 @@ private fun QrSheet(
     showSteps: List<String>,
     introSteps: List<String>?,
     doneKey: String?,
+    canShow: Boolean,
     onDismiss: () -> Unit,
     work: suspend (ByteArray?, QrLoginControl, (QrLoginStatus) -> Unit) -> Unit,
 ) {
@@ -233,7 +236,7 @@ private fun QrSheet(
                     mode = current,
                     showSteps = showSteps,
                     doneKey = doneKey,
-                    switchMode = { mode = if (current == QrMode.Scan) QrMode.Show else QrMode.Scan },
+                    switchMode = { mode = if (current == QrMode.Scan) QrMode.Show else QrMode.Scan }.takeIf { canShow },
                     retry = { attempt++ },
                     onClose = onDismiss,
                     work = work,
@@ -286,7 +289,7 @@ private fun QrAttempt(
     mode: QrMode,
     showSteps: List<String>,
     doneKey: String?,
-    switchMode: () -> Unit,
+    switchMode: (() -> Unit)?,
     retry: () -> Unit,
     onClose: () -> Unit,
     work: suspend (ByteArray?, QrLoginControl, (QrLoginStatus) -> Unit) -> Unit,
@@ -317,7 +320,7 @@ private fun QrAttempt(
                 }, Modifier.matchParentSize())
                 ScanFrame(Modifier.matchParentSize().padding(WZ.Space.space7))
             }
-            SecondaryButton(tr("auth.qr.showQrInstead"), switchMode)
+            if (switchMode != null) SecondaryButton(tr("auth.qr.showQrInstead"), switchMode)
         }
         return
     }
@@ -335,7 +338,7 @@ private fun QrAttempt(
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                     showSteps.forEachIndexed { index, text -> Text("${index + 1}. ${tr(text)}", style = body, color = theme.textPrimary) }
                 }
-                SecondaryButton(tr("auth.qr.scanQrInstead"), switchMode)
+                if (switchMode != null) SecondaryButton(tr("auth.qr.scanQrInstead"), switchMode)
             }
             QrFlow.Step.EnterCode -> {
                 Text(tr("auth.qr.enterCode"), style = body, color = theme.textPrimary, textAlign = TextAlign.Center)
@@ -388,7 +391,9 @@ private fun QrAttempt(
                 Text(tr(step.messageKey), style = body, color = theme.textPrimary, textAlign = TextAlign.Center)
                 // Retrying a scan goes back to the camera; retrying a shown code asks for a new one
                 PrimaryButton(tr("common.retry"), retry)
-                SecondaryButton(tr(if (mode == QrMode.Scan) "auth.qr.showQrInstead" else "auth.qr.scanQrInstead"), switchMode)
+                if (switchMode != null) {
+                    SecondaryButton(tr(if (mode == QrMode.Scan) "auth.qr.showQrInstead" else "auth.qr.scanQrInstead"), switchMode)
+                }
                 SecondaryButton(tr("common.close"), onClose)
             }
         }
