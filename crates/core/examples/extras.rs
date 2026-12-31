@@ -196,6 +196,38 @@ async fn main() -> Result<(), BoxError> {
             .then_some(page)
     })
     .await?;
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let watching = me.watch_reactions(|r| seen.lock().unwrap().push(r.event_id));
+    let react = async {
+        me.set_message_reaction(&room, &root, "👍", true).await?;
+        other.set_message_reaction(&room, &root, "👍", true).await?;
+        other.set_message_reaction(&room, &root, "👍", true).await?;
+        other.set_message_reaction(&room, &root, "🎉", true).await?;
+        let reactions = me.message_reactions(&room, &root).await?;
+        if reactions.len() != 2
+            || reactions[0].count != 2
+            || !reactions[0].mine
+            || reactions[1].mine
+        {
+            return Err(format!("wrong reactions on the thread: {reactions:?}").into());
+        }
+        me.set_message_reaction(&room, &root, "👍", false).await?;
+        let reactions = me.message_reactions(&room, &root).await?;
+        if reactions.len() != 2 || reactions.iter().any(|r| r.count != 1 || r.mine) {
+            return Err(format!("the reaction wasn't removed: {reactions:?}").into());
+        }
+        eventually("the reactions in the sync", async || {
+            let seen = seen.lock().unwrap();
+            (seen.len() >= 3 && seen.iter().all(|id| *id == root)).then_some(())
+        })
+        .await?;
+        Ok::<_, BoxError>(())
+    };
+    tokio::select! {
+        _ = watching => return Err("the reaction watch ended".into()),
+        result = react => result?,
+    }
+    println!("reactions on a thread's first message, added, removed and seen in the sync");
     let mine_only = me.threads(&room, true, None).await?;
     println!(
         "thread list ({} thread, {} I took part in)",

@@ -6,7 +6,7 @@ import MudrixCore
 final class InboxThreadListTests: XCTestCase {
     private func thread(_ root: String, participated: Bool, latest: Int?, rootTs: Int) -> ThreadInfo {
         ThreadInfo(rootEventId: root, sender: "@a:example.org", body: root, title: root, preview: "", timestamp: rootTs,
-                   replies: 1, latestTimestamp: latest, participated: participated)
+                   replies: 1, latestTimestamp: latest, participated: participated, redacted: false)
     }
 
     private func item(_ thread: ThreadInfo) -> InboxThread {

@@ -17,6 +17,7 @@ use matrix_sdk::{
                 start::OriginalSyncPollStartEvent,
                 unstable_start::OriginalSyncUnstablePollStartEvent,
             },
+            reaction::OriginalSyncReactionEvent,
             relation::RelationType,
             room::{
                 encrypted::OriginalSyncRoomEncryptedEvent, message::OriginalSyncRoomMessageEvent,
@@ -111,6 +112,15 @@ pub enum NotificationKind {
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct RedactedEvent {
+    pub room_id: String,
+    pub event_id: String,
+}
+
+/// A message someone reacted to
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ReactedEvent {
     pub room_id: String,
     pub event_id: String,
 }
@@ -439,6 +449,26 @@ impl MudrixClient {
         let _guard = self.sdk().event_handler_drop_guard(handle);
         while let Some(redaction) = receiver.next().await {
             on_redaction(redaction);
+        }
+    }
+
+    /// Hands the message of every reaction the sync sees to `on_reaction`.
+    pub async fn watch_reactions(&self, mut on_reaction: impl FnMut(ReactedEvent)) {
+        let (sender, mut receiver) = futures_channel::mpsc::unbounded::<ReactedEvent>();
+        let handle =
+            self.sdk()
+                .add_event_handler(move |event: OriginalSyncReactionEvent, room: Room| {
+                    let sender = sender.clone();
+                    async move {
+                        let _ = sender.unbounded_send(ReactedEvent {
+                            room_id: room.room_id().to_string(),
+                            event_id: event.content.relates_to.event_id.to_string(),
+                        });
+                    }
+                });
+        let _guard = self.sdk().event_handler_drop_guard(handle);
+        while let Some(reaction) = receiver.next().await {
+            on_reaction(reaction);
         }
     }
 

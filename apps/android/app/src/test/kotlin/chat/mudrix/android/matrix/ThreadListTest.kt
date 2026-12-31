@@ -17,6 +17,7 @@ class ThreadListTest {
         replies = 1,
         latestTimestamp = latest,
         participated = participated,
+        redacted = false,
     )
 
     private val all = listOf(

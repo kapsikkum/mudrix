@@ -1173,6 +1173,11 @@ export type QrLoginStatus =
   | { type: 'syncingSecrets' }
   | { type: 'done' };
 
+/**
+ * A message someone reacted to
+ */
+export type ReactedEvent = { roomId: string; eventId: string };
+
 export type Reaction = {
   key: string;
   count: number;
@@ -2048,6 +2053,10 @@ export type ThreadInfo = {
    * The user wrote in it or started it
    */
   participated: boolean;
+  /**
+   * The first message was deleted
+   */
+  redacted: boolean;
 };
 
 export type ThreadPage = {
@@ -3959,6 +3968,11 @@ export class MudrixClient extends Remote {
     return runtime.watch('MudrixClient.watchRedactions', this, [listener], Subscription);
   }
 
+  /** The message of every reaction the sync sees, for reactions shown outside a timeline. */
+  watchReactions(listener: (value: ReactedEvent) => void): Subscription {
+    return runtime.watch('MudrixClient.watchReactions', this, [listener], Subscription);
+  }
+
   setPusher(config: PusherConfig): Promise<void> {
     return runtime.call('MudrixClient.setPusher', this, [config]) as Promise<void>;
   }
@@ -4448,6 +4462,23 @@ export class MudrixClient extends Remote {
   /** The room's threads; `mine` only those the user took part in. */
   threads(roomId: string, mine: boolean, from?: string | null): Promise<ThreadPage> {
     return runtime.call('MudrixClient.threads', this, [roomId, mine, from]) as Promise<ThreadPage>;
+  }
+
+  /** A message's reactions from the server, most used first, for messages outside a timeline. */
+  messageReactions(roomId: string, eventId: string): Promise<Array<Reaction>> {
+    return runtime.call('MudrixClient.messageReactions', this, [roomId, eventId]) as Promise<
+      Array<Reaction>
+    >;
+  }
+
+  /** Adds or removes the user's reaction with `key`. Does nothing if it's already that way. */
+  setMessageReaction(roomId: string, eventId: string, key: string, on: boolean): Promise<void> {
+    return runtime.call('MudrixClient.setMessageReaction', this, [
+      roomId,
+      eventId,
+      key,
+      on,
+    ]) as Promise<void>;
   }
 
   addToSpace(spaceId: string, childId: string, suggested: boolean): Promise<void> {
