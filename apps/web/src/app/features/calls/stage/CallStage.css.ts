@@ -58,11 +58,15 @@ export const stageMain = style({
   flexShrink: 0,
 });
 
+// --focus-ratio is the focused video's width divided by its height
+const FOCUS_RATIO = `var(--focus-ratio, ${16 / 9})`;
+
 export const stageFocus = style({
   position: 'relative',
-  aspectRatio: '16 / 9',
-  width: 'min(100cqw, calc(100cqh * 16 / 9))',
+  aspectRatio: FOCUS_RATIO,
+  width: `min(100cqw, calc(100cqh * ${FOCUS_RATIO}))`,
   flexShrink: 0,
+  containerType: 'inline-size',
 });
 
 export const stageMainFill = style({
@@ -80,7 +84,7 @@ export const stageFocusFill = style({
 
 export const stageFocusWithStrip = style([
   stageFocus,
-  { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * 16 / 9))` },
+  { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * ${FOCUS_RATIO}))` },
 ]);
 
 // Puts the strip of other people away and brings it back; shown while hovering the focused tile
@@ -107,6 +111,8 @@ export const stripToggle = style({
   ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
   ':focus-visible': { opacity: 1, outline: `2px solid ${vars.color.accent}` },
   '@media': { '(hover: none)': { opacity: 1 } },
+  // A portrait tile has no room for it between the name and the buttons
+  '@container': { '(max-width: 340px)': { bottom: '48px' } },
 });
 
 globalStyle(`${stageFocus}:hover ${stripToggle}`, { opacity: 1 });
@@ -248,7 +254,7 @@ export const video = style({
   backgroundColor: '#000',
 });
 
-export const videoContain = style({ objectFit: 'contain' });
+export const videoContain = style({ objectFit: 'contain', backgroundColor: 'transparent' });
 
 export const mirrored = style({ transform: 'scaleX(-1)' });
 
