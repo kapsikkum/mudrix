@@ -165,6 +165,8 @@ final class CallManager: NSObject, ObservableObject {
     private static let senderKey = "sender"
     /// Screen shares you chose to watch, by their owner's identity
     private var watchedScreens: Set<String> = []
+    /// Who shared a screen at the last look, to notice when one ends
+    private var screenSharers: [String: RemoteParticipant] = [:]
     /// Who told you they watch your screen share
     private var streamWatchers: Set<String> = []
     /// What each track was last asked for, so it isn't asked again on every refresh
@@ -454,6 +456,7 @@ final class CallManager: NSObject, ObservableObject {
         reactions = [:]
         raisedHands = []
         watchedScreens = []
+        screenSharers = [:]
         streamWatchers = []
         requestedSubscriptions = [:]
         handRaised = false
@@ -875,6 +878,20 @@ final class CallManager: NSObject, ObservableObject {
         refresh()
     }
 
+    /// Watching ends with the stream (or its owner's stay in the call), so a new one asks again
+    private func forgetEndedScreens(_ remotes: [String: RemoteParticipant]) {
+        let sharing = remotes.filter { _, participant in
+            participant.videoTracks.contains { $0.source == .screenShareVideo }
+        }
+        let inCall = Set(members.map(\.identity))
+        watchedScreens = watchedScreens.filter { identity in
+            // After a lost connection it's a new participant, and their stream goes on
+            let ended = sharing[identity] == nil && screenSharers[identity].map { $0 === remotes[identity] } == true
+            return inCall.contains(identity) && !ended
+        }
+        screenSharers = screenSharers.merging(sharing) { _, new in new }.filter { inCall.contains($0.key) }
+    }
+
     /// Everyone's voice and camera, but only the screen shares you chose to watch
     private func applySubscriptions(_ remotes: [String: RemoteParticipant]) {
         var seen = Set<ObjectIdentifier>()
@@ -913,6 +930,7 @@ final class CallManager: NSObject, ObservableObject {
         let local = publisher?.localParticipant
         if let local, screenSharing, !local.isScreenShareEnabled() { screenSharing = false }
         if screenSharing { streamWatchers.formIntersection(remotes.keys) } else { streamWatchers = [] }
+        forgetEndedScreens(remotes)
         applySubscriptions(remotes)
         var list: [CallParticipantInfo] = []
         var seen = Set<String>()
