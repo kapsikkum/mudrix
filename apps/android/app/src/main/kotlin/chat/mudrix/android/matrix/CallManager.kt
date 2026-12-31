@@ -307,6 +307,8 @@ class CallManager {
     private val raisedHands = mutableSetOf<String>()
     /** Screen shares on your screen, announced so their owners know who watches */
     private var watchedScreens = setOf<String>()
+    /** Who shared a screen at the last look, to notice when one ends */
+    private val screenSharers = mutableMapOf<String, RemoteParticipant>()
     /** Who told you they watch your screen share */
     private val streamWatchers = mutableSetOf<String>()
     /** People whose media cannot be decrypted yet (the web's `keyIssues`) */
@@ -593,6 +595,7 @@ class CallManager {
         reactions.clear()
         raisedHands.clear()
         watchedScreens = emptySet()
+        screenSharers.clear()
         streamWatchers.clear()
         keyIssues.clear()
         requestedSubscriptions.clear()
@@ -1026,6 +1029,20 @@ class CallManager {
         refresh()
     }
 
+    /** Watching ends with the stream (or its owner's stay in the call), so a new one asks again */
+    private fun forgetEndedScreens(remotes: Map<String, Pair<RemoteParticipant, LiveKitRoom>>) {
+        val sharing = remotes.mapValues { it.value.first }
+            .filterValues { participant -> participant.trackPublications.values.any { it.source == Track.Source.SCREEN_SHARE } }
+        val inCall = members.mapTo(mutableSetOf()) { it.identity }
+        watchedScreens = watchedScreens.filterTo(mutableSetOf()) { identity ->
+            // After a lost connection it's a new participant, and their stream goes on
+            val ended = identity !in sharing && screenSharers[identity].let { it != null && it === remotes[identity]?.first }
+            identity in inCall && !ended
+        }
+        screenSharers.putAll(sharing)
+        screenSharers.keys.retainAll(inCall)
+    }
+
     /** Screen shares are only subscribed while you watch them, like on web */
     private fun applySubscriptions(remotes: Map<String, Pair<RemoteParticipant, LiveKitRoom>>) {
         val seen = mutableSetOf<RemoteTrackPublication>()
@@ -1074,6 +1091,7 @@ class CallManager {
         val local = publisher?.localParticipant
         if (local != null && screenSharing && !local.isScreenShareEnabled) screenSharing = false
         if (screenSharing) streamWatchers.retainAll(remotes.keys) else streamWatchers.clear()
+        forgetEndedScreens(remotes)
         applySubscriptions(remotes)
         val list = mutableListOf<CallParticipantInfo>()
         val seen = mutableSetOf<String>()

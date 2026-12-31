@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -358,6 +359,8 @@ class TimelineModel(
     /** The first unread entry to open at, from the first update of a timeline opened at unread */
     var openAt by mutableStateOf<String?>(null)
         private set
+    /** Full-screen pages opened from its messages (pictures, videos, files) that are over the chat now */
+    var pagesOver by mutableIntStateOf(0)
     var uploads by mutableStateOf<List<PendingUpload>>(emptyList())
         private set
     /** Where each composer attachment's background upload is, for its chip in the tray */

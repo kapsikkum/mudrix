@@ -366,6 +366,8 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var isLive = true
     /// The first unread entry to open at, from the first update of a timeline opened at unread
     @Published private(set) var openAt: String?
+    /// Full-screen pages opened from its messages (pictures, files) that are over the chat now
+    @Published var pagesOver = 0
     @Published private(set) var uploads: [PendingUpload] = []
 
     let client: MudrixClient

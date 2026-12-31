@@ -32,6 +32,8 @@ icon.
 - A mention in any thread also counts on the room's red badge, so it can't be missed.
 - Opening a room sends a main-timeline receipt and leaves its threads unread; reading a thread sends
   only that thread's receipt.
+- A room or thread counts as read only while its newest message is on screen: scrolled to the end, with
+  the app in front and no call, picture or other page over it.
 - "Mark as read" (room menu, swipe, space menu, inbox) sends an unthreaded receipt, which reads the
   room and all its threads. It is offered whenever the room, or a thread you take part in, is
   unread.

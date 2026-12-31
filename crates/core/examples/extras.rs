@@ -366,9 +366,13 @@ async fn main() -> Result<(), BoxError> {
         .as_array()
         .unwrap()
         .contains(&json!({ "set_tweak": "highlight" })));
+    assert!(keyword["actions"]
+        .as_array()
+        .unwrap()
+        .contains(&json!({ "set_tweak": "sound", "value": "default" })));
     me.remove_notification_keyword("wizardword").await?;
     assert!(rule_of(&me.push_rules().await?, "content", "wizardword").is_none());
-    println!("keyword rule highlights, visible without waiting for sync, removed");
+    println!("keyword rule highlights with a sound, visible without waiting for sync, removed");
 
     me.set_room_notification_mode(&room, Some(NotificationMode::Mentions))
         .await?;

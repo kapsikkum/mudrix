@@ -140,6 +140,8 @@ struct RoomView: View {
     @State private var unreadRead = false
     /// Opened and scrolled into place
     @State private var settled = false
+    /// False while another page is pushed over the chat, which keeps it alive underneath
+    @State private var isTopPage = false
     @State private var lineOnScreen = false
     @State private var callBarHeight: CGFloat = 0
     @State private var jumping = false
@@ -592,12 +594,14 @@ struct RoomView: View {
             .task { await reactionPacks.load(session: session, roomId: room.id) }
         }
         .onAppear {
+            isTopPage = true
             notifier.clear(roomId: room.id)
             if threadRoot == nil { notifier.activeRoomId = room.id }
             // Opening a thread, from the inbox or anywhere, marks it seen
             if let threadRoot { ThreadLastSeen.shared.markSeen(threadRoot) }
         }
         .onDisappear {
+            isTopPage = false
             if threadRoot == nil, notifier.activeRoomId == room.id { notifier.activeRoomId = nil }
             timeline.setTyping(false)
             // Nothing keeps paging or timing out in the background for a room that was left
@@ -893,11 +897,16 @@ struct RoomView: View {
         settled && !jumping && !unreadSeen && !lineOnScreen && timeline.unreadStart != nil
     }
 
-    /// The newest message while it's on screen, which is when the room counts as read. Not while the app
-    /// syncs in the background with the room open.
+    /// The newest message while it's on screen, which is when the room counts as read
     private var readUpTo: String? {
-        guard settled, !jumping, isAtBottom, timeline.isLive, scenePhase == .active else { return nil }
+        guard settled, !jumping, isShown, isAtBottom, timeline.isLive else { return nil }
         return timeline.entries.last?.id
+    }
+
+    /// Nothing is over the chat, and the app isn't just syncing in the background with the room open
+    private var isShown: Bool {
+        guard scenePhase == .active, isTopPage, openThread == nil, timeline.pagesOver == 0 else { return false }
+        return !(calls.showCallScreen || showInfo || showMedia || showSearch || showThreads || showMembers || showJumpToDate)
     }
 
     /// The entries that are rows: those folded into a member summary nobody opened are left out

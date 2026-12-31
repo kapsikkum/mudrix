@@ -1246,6 +1246,7 @@ private struct EmbedGallery: View {
         .fullScreenCover(item: $viewing) { index in
             if index.id < visual.count {
                 EmbedImageViewer(url: visual[index.id].url, title: visual[index.id].description ?? service.name)
+                    .pageOverChat()
             }
         }
     }

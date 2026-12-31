@@ -216,9 +216,17 @@ internal fun Modifier.messageTap(
     onClick = onClick,
 )
 
-/** A full-screen page over everything; [dark] is what is behind the status bar, black for media */
+/**
+ * A full-screen page over everything; [dark] is what is behind the status bar, black for media.
+ * Opened from a message, it tells the chat that it's hidden, so nothing arriving there counts as read.
+ */
 @Composable
 internal fun FullScreenDialog(onDismiss: () -> Unit, dark: Boolean = theme.isDark, content: @Composable () -> Unit) {
+    val timeline = LocalMediaTimeline.current
+    DisposableEffect(timeline) {
+        timeline?.let { it.pagesOver++ }
+        onDispose { timeline?.let { it.pagesOver-- } }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),

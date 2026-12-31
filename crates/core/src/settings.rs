@@ -81,6 +81,62 @@ pub enum MentionRule {
     Room,
 }
 
+/// The account's own rules for mentions of the user
+const USER_MENTION_RULES: [(&str, &str); 3] = [
+    ("override", ".m.rule.is_user_mention"),
+    ("override", ".m.rule.contains_display_name"),
+    ("content", ".m.rule.contains_user_name"),
+];
+/// The account's own rules for mentions of the whole room (@room)
+const ROOM_MENTION_RULES: [(&str, &str); 2] = [
+    ("override", ".m.rule.is_room_mention"),
+    ("override", ".m.rule.roomnotif"),
+];
+
+fn makes_sound(actions: &[Action]) -> bool {
+    actions
+        .iter()
+        .any(|a| matches!(a, Action::SetTweak(Tweak::Sound(_))))
+}
+
+/// What our own keyword and mention rules do: notify and highlight, with or without a sound
+fn mention_actions(sound: bool) -> Vec<Action> {
+    let mut actions = vec![Action::Notify];
+    if sound {
+        actions.push(Action::SetTweak(Tweak::Sound("default".into())));
+    }
+    actions.push(Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)));
+    actions
+}
+
+/// Whether one of our `<room>.mentions.<suffix>` rules should make a sound; `None` for other rules.
+/// It is silent only where the account's own mentions notify silently: with those switched off, the
+/// room asks for its mentions all the same, so they are loud.
+fn room_mention_sound(ruleset: &Ruleset, rule_id: &str) -> Option<bool> {
+    let (room, suffix) = rule_id.rsplit_once(".mentions.")?;
+    if !room.starts_with('!') {
+        return None;
+    }
+    let rules: &[(&str, &str)] = match suffix {
+        "displayname" | "user_ids" => &USER_MENTION_RULES,
+        "at_room" => &ROOM_MENTION_RULES,
+        _ => return None,
+    };
+    let mut notifying = rules
+        .iter()
+        .filter_map(|(kind, id)| ruleset.get(RuleKind::from(*kind), id))
+        .filter(|rule| rule.enabled() && rule.actions().iter().any(Action::should_notify))
+        .peekable();
+    Some(notifying.peek().is_none() || notifying.any(|rule| makes_sound(rule.actions())))
+}
+
+fn is_account_mention_rule(rule_id: &str) -> bool {
+    USER_MENTION_RULES
+        .iter()
+        .chain(&ROOM_MENTION_RULES)
+        .any(|(_, id)| *id == rule_id)
+}
+
 fn notification_error(error: impl std::fmt::Display) -> Error {
     Error::Sdk(error.to_string())
 }
@@ -186,6 +242,7 @@ impl MudrixClient {
             .set_push_rule_enabled(RuleKind::Override, id.as_str(), enabled)
             .await
             .map_err(notification_error)?;
+        self.update_room_mention_sounds().await;
         self.refresh_push_rules().await
     }
 
@@ -205,10 +262,7 @@ impl MudrixClient {
             let rule = NewPatternedPushRule::new(
                 keyword.to_owned(),
                 keyword.to_owned(),
-                vec![
-                    Action::Notify,
-                    Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)),
-                ],
+                mention_actions(true),
             );
             self.sdk()
                 .send(set_pushrule::v3::Request::new(NewPushRule::Content(rule)))
@@ -308,6 +362,7 @@ impl MudrixClient {
         .map_err(notification_error)?;
         if mode == Some(NotificationMode::Mentions) {
             let own_user = self.sdk().user_id().ok_or(Error::NotSignedIn)?.to_string();
+            let ruleset = settings.ruleset().await;
             let in_room = || {
                 PushCondition::EventMatch(EventMatchConditionData::new(
                     "room_id".into(),
@@ -333,13 +388,12 @@ impl MudrixClient {
                 ),
             ];
             for (suffix, condition) in rules {
+                let rule_id = format!("{room_id}.mentions.{suffix}");
+                let sound = room_mention_sound(&ruleset, &rule_id).unwrap_or(true);
                 let rule = NewConditionalPushRule::new(
-                    format!("{room_id}.mentions.{suffix}"),
+                    rule_id,
                     vec![in_room(), condition],
-                    vec![
-                        Action::Notify,
-                        Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)),
-                    ],
+                    mention_actions(sound),
                 );
                 self.sdk()
                     .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
@@ -347,6 +401,41 @@ impl MudrixClient {
             }
         }
         self.refresh_push_rules().await
+    }
+
+    /// Makes the mention rules of rooms set to "Mentions" as loud as the account's own. The ones
+    /// made before they had a sound get it this way too.
+    pub(crate) async fn update_room_mention_sounds(&self) {
+        if let Err(error) = self.match_room_mention_sounds().await {
+            tracing::warn!("couldn't update the sounds of room mentions: {error}");
+        }
+    }
+
+    async fn match_room_mention_sounds(&self) -> Result<()> {
+        let ruleset = self
+            .sdk()
+            .send(get_pushrules_all::v3::Request::new())
+            .await?
+            .global;
+        for rule in &ruleset.override_ {
+            let Some(sound) = room_mention_sound(&ruleset, &rule.rule_id) else {
+                continue;
+            };
+            // One that someone switched off stays off
+            if makes_sound(&rule.actions) == sound
+                || !rule.actions.iter().any(Action::should_notify)
+            {
+                continue;
+            }
+            self.sdk()
+                .send(set_pushrule_actions::v3::Request::new(
+                    RuleKind::Override,
+                    rule.rule_id.clone(),
+                    mention_actions(sound),
+                ))
+                .await?;
+        }
+        Ok(())
     }
 
     /// Reads one of the account's settings documents (synced across devices).
@@ -440,6 +529,9 @@ impl MudrixClient {
                 actions,
             ))
             .await?;
+        if is_account_mention_rule(rule_id) {
+            self.update_room_mention_sounds().await;
+        }
         self.refresh_push_rules().await
     }
 }
@@ -505,5 +597,76 @@ impl MudrixClient {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use matrix_sdk::ruma::{
+        push::{Action, HighlightTweakValue, RuleKind, Ruleset, Tweak},
+        user_id,
+    };
+
+    use super::{
+        makes_sound, mention_actions, room_mention_sound, ROOM_MENTION_RULES, USER_MENTION_RULES,
+    };
+
+    const USER: &str = "!room:example.org.mentions.user_ids";
+    const NAME: &str = "!room:example.org.mentions.displayname";
+    const AT_ROOM: &str = "!room:example.org.mentions.at_room";
+
+    fn server_default() -> Ruleset {
+        Ruleset::server_default(user_id!("@someone:example.org"))
+    }
+
+    #[test]
+    fn keywords_and_mentions_notify_highlight_and_sound() {
+        let loud = mention_actions(true);
+        assert!(makes_sound(&loud));
+        assert!(!makes_sound(&mention_actions(false)));
+        for actions in [loud, mention_actions(false)] {
+            assert!(actions.iter().any(Action::should_notify));
+            assert!(actions.iter().any(|a| matches!(
+                a,
+                Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes))
+            )));
+        }
+    }
+
+    #[test]
+    fn room_mentions_are_as_loud_as_the_accounts_own() {
+        let mut ruleset = server_default();
+        assert_eq!(room_mention_sound(&ruleset, USER), Some(true));
+        assert_eq!(room_mention_sound(&ruleset, NAME), Some(true));
+        // The default for @room is a highlight without a sound
+        assert_eq!(room_mention_sound(&ruleset, AT_ROOM), Some(false));
+
+        for (kind, id) in USER_MENTION_RULES {
+            let _ = ruleset.set_actions(RuleKind::from(kind), id, mention_actions(false));
+        }
+        assert_eq!(room_mention_sound(&ruleset, USER), Some(false));
+    }
+
+    #[test]
+    fn room_mentions_are_loud_with_the_accounts_own_switched_off() {
+        let mut ruleset = server_default();
+        for (kind, id) in USER_MENTION_RULES.into_iter().chain(ROOM_MENTION_RULES) {
+            let _ = ruleset.set_enabled(RuleKind::from(kind), id, false);
+        }
+        assert_eq!(room_mention_sound(&ruleset, USER), Some(true));
+        assert_eq!(room_mention_sound(&ruleset, AT_ROOM), Some(true));
+    }
+
+    #[test]
+    fn other_rules_are_left_alone() {
+        let ruleset = server_default();
+        for id in [
+            "!room:example.org",
+            "other.mentions.user_ids",
+            "!room:example.org.mentions.something",
+            ".m.rule.is_user_mention",
+        ] {
+            assert_eq!(room_mention_sound(&ruleset, id), None);
+        }
     }
 }

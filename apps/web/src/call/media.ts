@@ -1081,6 +1081,9 @@ export class CallMedia {
         for (const [identity, raisedOn] of this.hands) {
           if (membership.get(identity) !== raisedOn) this.hands.delete(identity);
         }
+        for (const identity of this.watchedScreens) {
+          if (!membership.has(identity)) this.watchedScreens.delete(identity);
+        }
         const me = this.client.userId();
         if (this.snapshot.ring === 'ringing' && event.members.some((m) => m.userId !== me))
           this.patch({ ring: null });
@@ -1256,7 +1259,16 @@ export class CallMedia {
         this.applySubscription(publication, participant);
         update();
       })
-      .on(RoomEvent.TrackUnpublished, update)
+      .on(RoomEvent.TrackUnpublished, (publication, participant) => {
+        // The next stream asks again. Also fires for a lost connection, but then the participant is
+        // already gone and their stream goes on
+        if (
+          publication.source === Track.Source.ScreenShare &&
+          room.remoteParticipants.has(participant.identity)
+        )
+          this.watchedScreens.delete(participant.identity);
+        update();
+      })
       .on(RoomEvent.TrackMuted, update)
       .on(RoomEvent.TrackUnmuted, update)
       .on(RoomEvent.LocalTrackPublished, update)

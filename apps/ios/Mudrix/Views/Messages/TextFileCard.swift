@@ -75,6 +75,7 @@ struct TextFileCard: View {
             head = data.map { TextFile.decodeHead($0) }
         }
         .quickLookPreview($previewURL)
+        .pageOverChat(isOpen: previewURL != nil)
     }
 
     /// Opens the whole file with Quick Look

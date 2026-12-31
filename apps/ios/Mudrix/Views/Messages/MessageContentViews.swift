@@ -437,6 +437,7 @@ private struct FileRow: View {
         .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
         .onTapGesture { Task { await open() } }
         .quickLookPreview($previewURL)
+        .pageOverChat(isOpen: previewURL != nil)
     }
 
     private func open() async {

@@ -67,6 +67,7 @@ impl MudrixClient {
         if let Err(error) = self.add_ring_push_rule().await {
             tracing::warn!("couldn't add the push rule for calls: {error}");
         }
+        self.update_room_mention_sounds().await;
         Ok(())
     }
 
