@@ -14,6 +14,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { threadUnreadsKey } from '@/app/hooks/useHasUnreadThreads';
 import { getErrorMessage } from '@/util/error';
 import { useMembers, useRoomDetails, useTimeline } from '@/app/data';
@@ -71,6 +72,9 @@ const MAX_EMPTY_REFILLS = 5;
 const OLDER_SKELETON_LINES = [45, 65];
 /** How close to the bottom counts as reading the newest reply; matches the room timeline. */
 const AT_BOTTOM_PX = 4;
+const FLASH_MS = 1600;
+/** How long a message the core found may take to show up in the list */
+const JUMP_TIMEOUT_MS = 5000;
 
 type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 
@@ -81,6 +85,8 @@ interface ThreadPanelProps {
   roomId: string;
   rootEventId: string;
   className?: string;
+  /** A quoted message that isn't part of the thread */
+  onJumpToRoomEvent: (eventId: string) => void;
   onClose: () => void;
   onBack?: () => void;
 }
@@ -90,6 +96,7 @@ export function ThreadPanel({
   roomId,
   rootEventId,
   className,
+  onJumpToRoomEvent,
   onClose,
   onBack,
 }: ThreadPanelProps) {
@@ -391,22 +398,29 @@ export function ThreadPanel({
   const stickToBottomRef = useRef(true);
   const keepFromBottomRef = useRef<number | null>(null);
   const emptyRefillsRef = useRef({ length: 0, count: 0 });
+  const [jump, setJump] = useState<{ eventId: string; smooth: boolean } | null>(null);
+  const [flashEventId, setFlashEventId] = useState<string | null>(null);
+  // Older replies load right below the root, so they wait while it is being read
+  const heldAtRootRef = useRef(false);
 
   const showOlder = useCallback(() => {
     const el = replyListRef.current;
-    if (!el) return;
+    if (!el || jump || flashEventId) return;
     if (hiddenOlder === 0 && (atStart || loading)) return;
     if (hiddenOlder > 0) {
       keepFromBottomRef.current = el.scrollHeight - el.scrollTop;
       setFirstShown(itemKeyOf(allItems[Math.max(start - WINDOW, minStart)]));
     }
     if (hiddenOlder < WINDOW && !atStart && !loading) void loadOlder();
-  }, [hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
+  }, [jump, flashEventId, hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
 
   useEffect(() => {
     stickToBottomRef.current = true;
     keepFromBottomRef.current = null;
     emptyRefillsRef.current = { length: 0, count: 0 };
+    heldAtRootRef.current = false;
+    setJump(null);
+    setFlashEventId(null);
   }, [roomId, rootEventId]);
 
   // Stays at the newest reply, and keeps what is being read in place as older replies show
@@ -421,10 +435,65 @@ export function ThreadPanel({
     }
   }, [items, loaded, outgoing.length]);
 
+  const timelineRef = useRef(timeline);
+  // Empty once the thread is closed, so a jump still loading then goes nowhere
+  useEffect(() => {
+    timelineRef.current = timeline;
+    return () => {
+      timelineRef.current = null;
+    };
+  }, [timeline]);
+  const handleJumpToEvent = useCallback(
+    async (eventId: string) => {
+      if (allItems.some((item) => item.event.eventId === eventId)) {
+        setJump({ eventId, smooth: true });
+        return;
+      }
+      if (!timeline) return;
+      const inThread = await timeline.showInThread(eventId).catch(() => null);
+      if (timelineRef.current !== timeline) return;
+      if (inThread === null) toast.error(t('timeline.messageNotFound'));
+      else if (inThread) setJump({ eventId, smooth: false });
+      else onJumpToRoomEvent(eventId);
+    },
+    [allItems, timeline, onJumpToRoomEvent, toast, t]
+  );
+
+  useLayoutEffect(() => {
+    if (!jump) return undefined;
+    const index = allItems.findIndex((item) => item.event.eventId === jump.eventId);
+    if (index < 0) {
+      const timer = setTimeout(() => {
+        setJump(null);
+        toast.error(t('timeline.messageNotFound'));
+      }, JUMP_TIMEOUT_MS);
+      return () => clearTimeout(timer);
+    }
+    if (index >= minStart && index < start) {
+      setFirstShown(itemKeyOf(allItems[Math.max(index - WINDOW / 2, minStart)]));
+      setJump({ ...jump, smooth: false });
+      return undefined;
+    }
+    stickToBottomRef.current = false;
+    heldAtRootRef.current = jump.eventId === rootId;
+    replyListRef.current
+      ?.querySelector(`[data-event-id="${CSS.escape(jump.eventId)}"]`)
+      ?.scrollIntoView({ behavior: jump.smooth ? scrollBehavior() : 'instant', block: 'center' });
+    setFlashEventId(jump.eventId);
+    setJump(null);
+    return undefined;
+  }, [jump, allItems, minStart, start, rootId, toast, t]);
+
+  useEffect(() => {
+    if (!flashEventId) return undefined;
+    const timer = setTimeout(() => setFlashEventId(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashEventId]);
+
   // A short thread view can't scroll, so older replies keep loading until it fills
   useEffect(() => {
     const el = replyListRef.current;
-    if (!el || !loaded || loading || !olderMissing) return;
+    if (!el || !loaded || loading || !olderMissing || heldAtRootRef.current) return;
     const refills = emptyRefillsRef.current;
     refills.count = allItems.length > refills.length ? 0 : refills.count + 1;
     refills.length = allItems.length;
@@ -436,11 +505,13 @@ export function ThreadPanel({
     const el = replyListRef.current;
     if (!el) return;
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (flashEventId) return;
+    heldAtRootRef.current = false;
     if (el.scrollTop < LOAD_OLDER_MARGIN) {
       emptyRefillsRef.current.count = 0;
       showOlder();
     }
-  }, [showOlder]);
+  }, [flashEventId, showOlder]);
 
   return (
     <aside
@@ -554,7 +625,7 @@ export function ThreadPanel({
             {items.map((item) => {
               const eventId = item.event.eventId ?? item.event.itemKey;
               return (
-                <div key={eventId}>
+                <div key={eventId} data-event-id={eventId}>
                   {item.showDateSep && <div className={css.dateSeparator}>{item.dateSepLabel}</div>}
                   {olderMissing && rootFirst && item === items[1] && (
                     <MessageSkeleton lines={OLDER_SKELETON_LINES} />
@@ -594,6 +665,8 @@ export function ThreadPanel({
                     onResend={handleResend}
                     onCancel={handleCancel}
                     hideThreadBadge
+                    isFlashing={flashEventId === eventId}
+                    onJumpToEvent={handleJumpToEvent}
                     hover={hover}
                   />
                 </div>
