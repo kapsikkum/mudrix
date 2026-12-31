@@ -5,14 +5,6 @@ import { useAccountData } from '@/app/data';
 import { matrixErrcode } from '@/app/features/auth/matrixError';
 
 const STABLE_TYPE = 'm.invite_permission_config';
-const UNSTABLE_TYPE = 'org.matrix.msc4380.invite_permission_config';
-
-async function resolveEventType(client: MatrixClient): Promise<string | null> {
-  const { unstableFeatures } = await client.serverFeatures();
-  if (unstableFeatures.includes('org.matrix.msc4380.stable')) return STABLE_TYPE;
-  if (unstableFeatures.includes('org.matrix.msc4380')) return UNSTABLE_TYPE;
-  return null;
-}
 
 export function useInviteBlocking(client: MatrixClient | null) {
   // Scoped by account: the capability is the homeserver's, and the user id carries its
@@ -20,7 +12,7 @@ export function useInviteBlocking(client: MatrixClient | null) {
   const userId = client?.userId() ?? null;
   const { data: eventType } = useQuery({
     queryKey: ['invite-blocking-support', userId],
-    queryFn: () => resolveEventType(client!),
+    queryFn: () => client!.invitePermissionType(),
     enabled: !!client,
     staleTime: Infinity,
   });
