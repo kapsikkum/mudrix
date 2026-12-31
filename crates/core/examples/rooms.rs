@@ -319,6 +319,67 @@ async fn main() -> Result<(), BoxError> {
     .await?;
     println!("unread: encrypted messages count though the server can't read them");
 
+    let chat = me
+        .create_room_with(CreateRoomOptions {
+            name: "Converted".into(),
+            invite: vec![other_id.clone()],
+            encrypted: Some(false),
+            ..Default::default()
+        })
+        .await?;
+    eventually("the invite to convert", async || {
+        other.accept_invite(&chat).await.ok()
+    })
+    .await?;
+    let listed_as = async |dm_user: Option<&str>| {
+        room_list_until(&me, "the converted room", Some(&chat), |rooms| {
+            find(rooms, &chat).is_some_and(|r| {
+                r.is_direct == dm_user.is_some() && r.dm_user_id.as_deref() == dm_user
+            })
+        })
+        .await
+    };
+    listed_as(None).await?;
+    let kept = json!({ "@someone:example.org": ["!kept:example.org"] });
+    me.set_account_data("m.direct", kept.clone()).await?;
+    me.convert_to_dm(&chat, None).await?;
+    // At once, before the changed list has synced
+    assert_eq!(me.start_dm(&other_id).await?, chat);
+    me.convert_to_dm(&chat, None).await?;
+    listed_as(Some(&other_id)).await?;
+    assert_eq!(me.start_dm(&other_id).await?, chat);
+    let third_id = other_id.replacen(':', "-third:", 1);
+    me.invite(&chat, &third_id).await?;
+    for person in [None, Some(me_id.as_str()), Some("@nobody:example.org")] {
+        let result = me.convert_to_dm(&chat, person).await;
+        assert!(
+            matches!(result, Err(mudrix_core::Error::DmPersonNeeded)),
+            "{person:?}: {result:?}"
+        );
+    }
+    me.convert_to_dm(&chat, Some(&third_id)).await?;
+    listed_as(Some(&third_id)).await?;
+    // Two changes at once: neither is lost
+    let plain_room = me
+        .create_room_with(CreateRoomOptions {
+            name: "Also converted".into(),
+            invite: vec![third_id.clone()],
+            ..Default::default()
+        })
+        .await?;
+    tokio::try_join!(
+        me.convert_to_dm(&chat, Some(&other_id)),
+        me.convert_to_dm(&plain_room, None),
+    )?;
+    let list = me.account_data("m.direct").await?.unwrap();
+    assert_eq!(list[&other_id], json!([chat]));
+    assert_eq!(list[&third_id], json!([plain_room]));
+    me.convert_to_room(&chat).await?;
+    me.convert_to_room(&plain_room).await?;
+    assert_eq!(me.account_data("m.direct").await?.unwrap(), kept);
+    listed_as(None).await?;
+    println!("a room became a DM and a room again, and the rest of the list stayed");
+
     let recent = me.recent_user_messages(&room, &other_id).await?;
     assert!(recent.len() >= 3, "{recent:?}");
     me.redact_events(&room, &recent, None).await?;

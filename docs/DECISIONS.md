@@ -210,6 +210,8 @@ Things that stay undone on purpose, with the reason a user would be given:
 - **An unnamed two-person room stays a room, not a DM.** Core rule: only a room in `m.direct` is a DM
   (`crates/core/src/rooms.rs`). The old app guessed from the member count; that guess is deliberately not ported, and
   such a room is listed under Rooms. R8 in the parity matrix records this as **won't-do** everywhere.
+  The user can move a room to Direct messages and back (issue #592). That changes only their own `m.direct`, never the
+  room, and a friendship room can't be moved.
 - **Thread support is on app-wide.** The core enables SDK thread support, so thread replies never count toward a
   room's badge and threads are available in every room that has them.
 - **The room list loads 20 events per room** (owner-approved), which is enough for the last-message preview and the

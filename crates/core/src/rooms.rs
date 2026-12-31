@@ -30,7 +30,7 @@ use matrix_sdk::{
         serde::Raw,
         OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
     },
-    Room, RoomDisplayName, RoomState,
+    Room, RoomDisplayName, RoomMemberships, RoomState,
 };
 use matrix_sdk_ui::room_list_service::{
     filters::{
@@ -44,7 +44,10 @@ use matrix_sdk_ui::room_list_service::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{joining::ChangedElsewhere, Error, ListDiff, MudrixClient, Result};
+use crate::{
+    joining::{list_direct, unlist_direct, ChangedElsewhere},
+    Error, ListDiff, MudrixClient, Result,
+};
 use matrix_sdk::notification_settings::RoomNotificationMode;
 use matrix_sdk_base::RoomInfoNotableUpdateReasons;
 
@@ -515,7 +518,7 @@ impl Default for DmOpenState {
 }
 
 impl DmOpenState {
-    async fn lock<'a>(&'a self) -> tokio::sync::MutexGuard<'a, ()> {
+    pub(crate) async fn lock<'a>(&'a self) -> tokio::sync::MutexGuard<'a, ()> {
         self.gate.lock().await
     }
 
@@ -528,6 +531,11 @@ impl DmOpenState {
 
     fn created_for(&self, user_id: &UserId) -> Option<OwnedRoomId> {
         self.created.lock().unwrap().get(user_id).cloned()
+    }
+
+    /// Drops a room for whoever it was created for: it is no longer meant as a DM
+    fn forget_room(&self, room_id: &RoomId) {
+        self.created.lock().unwrap().retain(|_, id| id != room_id);
     }
 
     /// Drops `user_id`'s entry only if it still names `room_id`: a stale check must
@@ -1675,6 +1683,54 @@ impl MudrixClient {
             }
             result => Ok(result?),
         }
+    }
+
+    /// Lists a room as the direct chat with `user_id`, or with its only other member. Only a
+    /// room in `m.direct` counts as a DM, so this is how a room another app made becomes one.
+    /// It changes nothing but this user's own list.
+    pub async fn convert_to_dm(&self, room_id: &str, user_id: Option<&str>) -> Result<()> {
+        let room = self.convertible_room(room_id)?;
+        let mut people = room
+            .members(RoomMemberships::ACTIVE)
+            .await?
+            .into_iter()
+            .map(|member| member.user_id().to_owned())
+            .filter(|id| id != room.own_user_id() && user_id.is_none_or(|wanted| id == wanted));
+        let (Some(person), None) = (people.next(), people.next()) else {
+            return Err(Error::DmPersonNeeded);
+        };
+        self.dm_opens.forget_room(room.room_id());
+        self.update_direct(|content| {
+            unlist_direct(content, room.room_id(), Some(&person));
+            list_direct(content, &person, room.room_id());
+        })
+        .await?;
+        // Like a DM made here: until the list has synced, `start_dm` would make a second room
+        self.dm_opens.remember(&person, room.room_id());
+        Ok(())
+    }
+
+    /// Takes a room off this user's list of direct chats, so it is a normal room again
+    pub async fn convert_to_room(&self, room_id: &str) -> Result<()> {
+        let room = self.convertible_room(room_id)?;
+        self.dm_opens.forget_room(room.room_id());
+        self.update_direct(|content| unlist_direct(content, room.room_id(), None))
+            .await
+    }
+
+    /// A joined room that may move between Rooms and Direct messages
+    fn convertible_room(&self, room_id: &str) -> Result<Room> {
+        let room = self.room(room_id)?;
+        let friendship = room
+            .room_type()
+            .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE)
+            || self.friendship_validated_cached(room.room_id());
+        if room.state() != RoomState::Joined || room.is_space() || friendship {
+            return Err(Error::Unsupported(
+                "this room can't be turned into a direct message or back".into(),
+            ));
+        }
+        Ok(room)
     }
 
     pub async fn set_favourite(&self, room_id: &str, favourite: bool) -> Result<()> {
@@ -4360,7 +4416,12 @@ mod tests {
         // A newer creation for the same person replaces the remembered room
         state.remember(user, &first);
         state.remember(user, &second);
-        assert_eq!(state.created_for(user), Some(second));
+        assert_eq!(state.created_for(user), Some(second.clone()));
+        // A room turned back into a normal one is dropped whoever it was made for
+        state.forget_room(&first);
+        assert_eq!(state.created_for(user), Some(second.clone()));
+        state.forget_room(&second);
+        assert_eq!(state.created_for(user), None);
     }
 
     #[test]

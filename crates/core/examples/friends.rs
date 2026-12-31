@@ -118,6 +118,16 @@ async fn main() -> Result<(), BoxError> {
     assert_eq!(row(&alice_friends, &bob_id).unwrap().room_id, room_id);
     assert_eq!(row(&bob_friends, &alice_id).unwrap().room_id, room_id);
     println!("accepted: one mutual friendship room on both sides");
+    // The hidden friendship room can't be turned into the chat, by command or otherwise
+    for result in [
+        alice.convert_to_dm(&room_id, None).await,
+        alice.convert_to_room(&room_id).await,
+    ] {
+        assert!(
+            matches!(result, Err(mudrix_core::Error::Unsupported(_))),
+            "{result:?}"
+        );
+    }
 
     // The first message opens a DM and links it back to the friendship room; a
     // second open returns the same room, never the friendship room itself.

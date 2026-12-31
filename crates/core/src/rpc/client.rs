@@ -188,6 +188,17 @@ rpc_methods! {
             this.set_archived(&room_id, archived).await
         }
 
+        /// Lists a room as the direct chat with `user_id`, or with its only other member. Fails
+        /// with `dmPersonNeeded` when that doesn't name exactly one person.
+        call fn convertToDm(room_id: String, user_id: Option<String>) -> () {
+            this.convert_to_dm(&room_id, user_id.as_deref()).await
+        }
+
+        /// Makes a direct chat a normal room again, for this user only.
+        call fn convertToRoom(room_id: String) -> () {
+            this.convert_to_room(&room_id).await
+        }
+
         call fn setMarkedUnread(room_id: String, unread: bool) -> () {
             this.set_marked_unread(&room_id, unread).await
         }
