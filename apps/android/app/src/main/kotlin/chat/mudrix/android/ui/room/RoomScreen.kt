@@ -104,6 +104,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -2764,9 +2765,9 @@ private fun UploadingRow(upload: PendingUpload, onCancel: () -> Unit) {
                         .padding(WZ.Space.space2)
                         .clip(CircleShape)
                         .background(theme.overlay)
-                        .clickable(onClick = onCancel),
+                        .clickable(role = Role.Button, onClick = onCancel),
                 ) {
-                    PhIcon("x-circle", size = WZ.SizeIcon.md, tint = theme.textOnAccent, contentDescription = tr("common.cancel"))
+                    PhIcon("x-circle", size = WZ.SizeIcon.lg, tint = theme.textOnAccent, contentDescription = tr("composer.cancelUpload"))
                 }
             }
         }

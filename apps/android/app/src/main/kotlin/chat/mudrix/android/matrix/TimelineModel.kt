@@ -84,8 +84,10 @@ data class PendingUpload(
     val progress: Float? = null,
     /** The video is being shrunk, so [progress] is of that and not of the upload */
     val compressing: Boolean = false,
-    /** Whether [TimelineModel.cancelUpload] can stop it */
-    val cancellable: Boolean = false,
+    /** Whether [TimelineModel.cancelUpload] can still stop it: until its message is being sent */
+    val cancellable: Boolean = true,
+    /** The composer attachment whose background upload this file goes out with */
+    val uploadId: Long? = null,
     val id: Long = nextId++,
 ) {
     private companion object {
@@ -668,14 +670,15 @@ class TimelineModel(
         val maxUploadBytes: Long?,
     )
 
-    /** Stops the shrinking of a video (the cancel button of its upload row); that file is not sent */
+    /** Stops a file on its way, also one still waiting for its turn (the cancel button of its upload row); it is not sent */
     fun cancelUpload(id: Long) {
-        cancelHooks[id]?.invoke()
+        val upload = uploads.firstOrNull { it.id == id && it.cancellable } ?: return
+        uploads = uploads - upload
+        uploadCancels.cancel(id)
+        upload.uploadId?.let(::cancelPreupload)
     }
 
-    private val cancelHooks = HashMap<Long, () -> Unit>()
-
-    private class UploadCancelled : Exception()
+    private val uploadCancels = UploadCancels(scope)
 
     private val uploadTracker = ComposerUploads()
     private val uploadJobs = HashMap<Long, Job>()
@@ -734,6 +737,10 @@ class TimelineModel(
                 scope.launch {
                     uploadTracker.progress(id, token, fraction)
                     publishUploads()
+                    // Already sent from the composer: its row in the chat goes on from here
+                    if (uploadTracker.isCurrent(id, token)) {
+                        uploads = uploads.map { if (it.uploadId == id) it.copy(progress = uploadTracker.sentSoFar(id)) else it }
+                    }
                 }
             }
             if (!uploadTracker.isCurrent(id, token)) return
@@ -775,6 +782,8 @@ class TimelineModel(
                 preview = file.preview ?: if (mimetype.startsWith("image/")) decodePreview(file.uri) else null,
                 isVideo = mimetype.startsWith("video/"),
                 filename = filenameOf(file.uri),
+                progress = uploadTracker.sentSoFar(file.uploadId),
+                uploadId = file.uploadId,
             )
         }
         uploads = uploads + pending
@@ -783,11 +792,14 @@ class TimelineModel(
             uploads = uploads.filter { upload -> pending.none { it.id == upload.id } }
             return@sending
         }
-        galleries.forEachIndexed { number, batch ->
+        // The caption and reply go with the first message that is sent, so stopping one file doesn't lose them
+        var first = true
+        for (batch in galleries) {
             val ready = mutableListOf<UploadedFile>()
             for (index in batch) upload(files[index], pending[index].id, prep) { ready += it.copy(spoiler = spoiler) }
-            val text = if (number == 0) caption else null
-            val reply = if (number == 0) replyTo else null
+            val text = if (first) caption else null
+            val reply = if (first) replyTo else null
+            if (ready.isNotEmpty()) first = false
             // A file that failed or was cancelled is left out; what remains is still sent together
             report {
                 when (ready.size) {
@@ -801,13 +813,14 @@ class TimelineModel(
         }
         val rest = files.indices - galleries.flatten().toSet()
         for (index in rest) {
-            val first = index == 0 && galleries.isEmpty()
             upload(files[index], pending[index].id, prep) { file ->
+                val leads = first
+                first = false
                 timeline.sendUploaded(
                     file.copy(
-                        caption = if (first) caption else null,
+                        caption = if (leads) caption else null,
                         spoiler = spoiler,
-                        replyTo = if (first) replyTo else null,
+                        replyTo = if (leads) replyTo else null,
                         extraContent = tags[index]?.takeIf { galleries.isEmpty() }?.let { GalleryTags.content(it) },
                     ),
                 )
@@ -827,30 +840,19 @@ class TimelineModel(
         val (width, height) = video.size ?: return null
         val duration = video.duration?.takeIf { it > 0 } ?: return null
         val meta = VideoMeta(duration, width, height, input.length() * 8.0 / duration)
-        var cancelled = false
-        val work = scope.async {
-            VideoCompressor.compress(MudrixApplication.instance, input, meta, target, filename.substringBeforeLast('.', filename) + ".mp4") { fraction ->
+        updateUpload(id) { it.copy(compressing = true, progress = 0f) }
+        try {
+            return VideoCompressor.compress(MudrixApplication.instance, input, meta, target, filename.substringBeforeLast('.', filename) + ".mp4") { fraction ->
                 updateUpload(id) { it.copy(progress = fraction) }
             }
-        }
-        cancelHooks[id] = {
-            cancelled = true
-            work.cancel()
-        }
-        updateUpload(id) { it.copy(compressing = true, progress = 0f, cancellable = true) }
-        try {
-            return work.await()
         } catch (e: CancellationException) {
-            if (cancelled) throw UploadCancelled()
             throw e
         } catch (e: Exception) {
             // Better to send the video as it was picked than not at all
             CopyToast.show(L10n.format("composer.compressFailed"), CopyToast.Kind.error)
             return null
         } finally {
-            if (work.isActive) work.cancel()
-            cancelHooks.remove(id)
-            updateUpload(id) { it.copy(compressing = false, progress = null, cancellable = false) }
+            updateUpload(id) { it.copy(compressing = false, progress = null) }
         }
     }
 
@@ -861,76 +863,84 @@ class TimelineModel(
         send: suspend (UploadedFile) -> Unit,
     ) {
         val timeline = timeline ?: return
-        val temporary = mutableListOf<File>()
         report {
             try {
-                val uri = file.uri
-                var source = uri
-                var mimetype = mimeTypeOf(uri)
-                var filename = filenameOf(uri)
-                var data: ByteArray? = null
-
-                val target = prep?.videoTargets?.get(uri)?.takeIf { mimetype.startsWith("video/") }
-                val image = prep?.image?.takeIf { imageWillProcess(mimetype, it) }
-                val uploadId = file.uploadId
-                val ready = if (uploadId != null && target == null && image == null) awaitUpload(uploadId) else null
-                if (uploadId != null) cancelPreupload(uploadId)
-                if (ready != null) {
-                    send(ready)
-                    return@report
-                }
-
-                if (target != null) {
-                    shrinkVideo(uri, id, target, filename)?.let { shrunk ->
-                        temporary += shrunk
-                        source = Uri.fromFile(shrunk)
-                        mimetype = "video/mp4"
-                        filename = shrunk.name
-                    }
-                }
-                if (image != null) {
-                    val original = readBytes(source)
-                    val prepared = try {
-                        withContext(Dispatchers.Default) { ImagePrep.prepare(original, image) }
-                    } catch (e: Exception) {
-                        // Sending the photo as it is would defeat removing what is in it; a resize can be skipped
-                        if (image.stripMetadata) throw IllegalStateException(L10n.format("composer.photoPrepareFailed"), e)
-                        original
-                    }
-                    if (prepared !== original) {
-                        val copy = MediaMetadata.temporaryCopy(prepared, filename)
-                        temporary += copy
-                        source = Uri.fromFile(copy)
-                    }
-                    data = prepared
-                }
-                var bytes = data ?: readBytes(source)
-                var size: Pair<Int, Int>? = null
-                // HEIC and other pictures not every client can show go as JPEG, whatever the photo settings
-                MediaMetadata.shareableImage(bytes, mimetype, filename)?.let { converted ->
-                    bytes = converted.data
-                    mimetype = converted.mimetype
-                    filename = converted.filename
-                    size = converted.size
-                }
-                val limit = prep?.maxUploadBytes
-                if (limit != null && bytes.size > limit) {
-                    throw IllegalStateException(L10n.format("attachment.fileTooLarge", FileSize.format(limit)))
-                }
-
-                val details = metadata(source, bytes, mimetype, filename, size)
-                val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
-                    if (progress.total <= 0) return@uploadFile
-                    val fraction = progress.current.toFloat() / progress.total
-                    scope.launch { updateUpload(id) { it.copy(progress = fraction) } }
-                }
-                send(details.copy(source = uploaded, thumbnail = uploadPoster(timeline, source, mimetype)))
+                val ready = uploadCancels.run(id) { uploaded(timeline, file, id, prep) }
+                updateUpload(id) { it.copy(cancellable = false) }
+                send(ready)
             } catch (_: UploadCancelled) {
-                // The user stopped it: nothing to send, nothing to report
+                // Nothing to send, nothing to report
             } finally {
-                withContext(NonCancellable) {
-                    temporary.forEach { it.parentFile?.deleteRecursively() }
+                uploadCancels.forget(id)
+            }
+        }
+    }
+
+    /** Prepares and uploads one file, or takes what its background upload already did */
+    private suspend fun uploaded(timeline: RoomTimeline, file: OutgoingFile, id: Long, prep: SendPrep?): UploadedFile {
+        val temporary = mutableListOf<File>()
+        try {
+            val uri = file.uri
+            var source = uri
+            var mimetype = mimeTypeOf(uri)
+            var filename = filenameOf(uri)
+            var data: ByteArray? = null
+
+            val target = prep?.videoTargets?.get(uri)?.takeIf { mimetype.startsWith("video/") }
+            val image = prep?.image?.takeIf { imageWillProcess(mimetype, it) }
+            val uploadId = file.uploadId
+            val ready = if (uploadId != null && target == null && image == null) awaitUpload(uploadId) else null
+            if (uploadId != null) cancelPreupload(uploadId)
+            if (ready != null) return ready
+
+            if (target != null) {
+                shrinkVideo(uri, id, target, filename)?.let { shrunk ->
+                    temporary += shrunk
+                    source = Uri.fromFile(shrunk)
+                    mimetype = "video/mp4"
+                    filename = shrunk.name
                 }
+            }
+            if (image != null) {
+                val original = readBytes(source)
+                val prepared = try {
+                    withContext(Dispatchers.Default) { ImagePrep.prepare(original, image) }
+                } catch (e: Exception) {
+                    // Sending the photo as it is would defeat removing what is in it; a resize can be skipped
+                    if (image.stripMetadata) throw IllegalStateException(L10n.format("composer.photoPrepareFailed"), e)
+                    original
+                }
+                if (prepared !== original) {
+                    val copy = MediaMetadata.temporaryCopy(prepared, filename)
+                    temporary += copy
+                    source = Uri.fromFile(copy)
+                }
+                data = prepared
+            }
+            var bytes = data ?: readBytes(source)
+            var size: Pair<Int, Int>? = null
+            // HEIC and other pictures not every client can show go as JPEG, whatever the photo settings
+            MediaMetadata.shareableImage(bytes, mimetype, filename)?.let { converted ->
+                bytes = converted.data
+                mimetype = converted.mimetype
+                filename = converted.filename
+                size = converted.size
+            }
+            val limit = prep?.maxUploadBytes
+            if (limit != null && bytes.size > limit) {
+                throw IllegalStateException(L10n.format("attachment.fileTooLarge", FileSize.format(limit)))
+            }
+
+            val details = metadata(source, bytes, mimetype, filename, size)
+            val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
+                if (progress.total <= 0) return@uploadFile
+                val fraction = progress.current.toFloat() / progress.total
+                scope.launch { updateUpload(id) { it.copy(progress = fraction) } }
+            }
+            return details.copy(source = uploaded, thumbnail = uploadPoster(timeline, source, mimetype))
+        } finally {
+            withContext(NonCancellable) {
+                temporary.forEach { it.parentFile?.deleteRecursively() }
             }
         }
     }

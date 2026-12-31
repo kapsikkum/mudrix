@@ -1,5 +1,12 @@
 package chat.mudrix.android.matrix
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -132,5 +139,66 @@ class ComposerUploadsTest {
         assertFalse(canPreupload(150, limit, null, imageWillProcess = false))
         // Exactly at the limit is fine, like the web's `size > maxUploadBytes`
         assertTrue(canPreupload(limit, limit, null, imageWillProcess = false))
+    }
+
+    @Test
+    fun theRowInTheChatGoesOnFromTheBackgroundUpload() {
+        assertNull(uploads.sentSoFar(null))
+        assertNull(uploads.sentSoFar(1))
+        val token = uploads.start(1)
+        uploads.progress(1, token, 0.4f)
+        assertEquals(0.4f, uploads.sentSoFar(1))
+        // Sending starts a failed one from the beginning
+        uploads.fail(1, token)
+        assertNull(uploads.sentSoFar(1))
+    }
+
+    private fun withCancels(block: suspend CoroutineScope.(UploadCancels) -> Unit) = runBlocking {
+        val job = SupervisorJob()
+        block(UploadCancels(CoroutineScope(coroutineContext + job)))
+        job.cancel()
+    }
+
+    @Test
+    fun aFileThatIsNotStoppedGoesThrough() = withCancels { cancels ->
+        assertEquals("file", cancels.run(1) { "file" })
+    }
+
+    @Test
+    fun stoppingAFileEndsItsUpload() = withCancels { cancels ->
+        val started = CompletableDeferred<Unit>()
+        var ended = false
+        val sending = async(start = CoroutineStart.UNDISPATCHED) {
+            runCatching {
+                cancels.run(1) {
+                    try {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        ended = true
+                    }
+                }
+            }
+        }
+        started.await()
+        cancels.cancel(1)
+        assertTrue(sending.await().exceptionOrNull() is UploadCancelled)
+        assertTrue(ended)
+    }
+
+    @Test
+    fun aFileStoppedBeforeItsTurnNeverStarts() = withCancels { cancels ->
+        cancels.cancel(2)
+        var started = false
+        assertEquals("file", cancels.run(1) { "file" })
+        assertTrue(runCatching { cancels.run(2) { started = true } }.exceptionOrNull() is UploadCancelled)
+        assertFalse(started)
+    }
+
+    @Test
+    fun aFailedUploadIsNotTakenForAStoppedOne() = withCancels { cancels ->
+        val failure = runCatching { cancels.run<Unit>(1) { error("offline") } }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertEquals("again", cancels.run(1) { "again" })
     }
 }

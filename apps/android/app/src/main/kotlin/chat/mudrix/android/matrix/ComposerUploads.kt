@@ -2,6 +2,10 @@ package chat.mudrix.android.matrix
 
 import chat.mudrix.android.media.CompressTarget
 import chat.mudrix.android.media.ImagePrep
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 
 /** Where the background upload of a composer attachment is */
 enum class UploadStatus { Uploading, Done, Failed }
@@ -56,6 +60,9 @@ class ComposerUploads {
     /** The upload's state, or null when it has none */
     fun state(id: Long): UploadState? = states[id]
 
+    /** How far a file being sent already got in the background; null when it still has to start, or start again */
+    fun sentSoFar(id: Long?): Float? = states[id]?.takeIf { it.status != UploadStatus.Failed }?.progress
+
     /** Whether [token] is the attempt this attachment is still waiting for */
     fun isCurrent(id: Long, token: Long): Boolean = tokens[id] == token
 
@@ -68,6 +75,42 @@ class ComposerUploads {
 
     /** Every tracked upload, for drawing the tray */
     fun snapshot(): Map<Long, UploadState> = states.toMap()
+}
+
+/** The person stopped a file on its way: there is nothing to send and nothing to report */
+class UploadCancelled : Exception()
+
+/** Which files of a send were stopped, also while they waited for their turn, and the work to stop for the current one */
+class UploadCancels(private val scope: CoroutineScope) {
+    private val cancelled = HashSet<Long>()
+    private val running = HashMap<Long, Job>()
+
+    fun cancel(id: Long) {
+        cancelled += id
+        running[id]?.cancel()
+    }
+
+    /** Runs what comes before the file's message is sent; throws [UploadCancelled] once the file was stopped */
+    suspend fun <T> run(id: Long, work: suspend () -> T): T {
+        if (id in cancelled) throw UploadCancelled()
+        val job = scope.async { work() }
+        running[id] = job
+        try {
+            val result = job.await()
+            // Stopped just as it finished
+            if (id in cancelled) throw UploadCancelled()
+            return result
+        } catch (e: CancellationException) {
+            throw if (id in cancelled) UploadCancelled() else e
+        } finally {
+            job.cancel()
+            running.remove(id)
+        }
+    }
+
+    fun forget(id: Long) {
+        cancelled.remove(id)
+    }
 }
 
 /** Whether an attachment's bytes are final when it is added, so it can upload before it is sent (the web's rule) */
