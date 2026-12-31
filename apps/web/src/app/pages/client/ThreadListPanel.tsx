@@ -20,7 +20,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { Button } from '@/app/components/Button';
 import { MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { formatUserId } from '@/util/matrix';
-import { useMembers, useRoom } from '@/app/data';
+import { useMembers, useRoom, useRoomDetails } from '@/app/data';
 import {
   threadFilterAtom,
   threadSortAtom,
@@ -48,6 +48,13 @@ import {
   wantsMorePages,
   type ThreadListView,
 } from './threadListView';
+import {
+  AddThreadReaction,
+  ThreadReactions,
+  useThreadReact,
+  useThreadReactionUpdates,
+} from './ThreadReactions';
+import { computeRoomPermissions } from '@/app/features/timeline/message/permissions';
 import * as css from './ThreadListPanel.css';
 import * as panelCss from './SidePanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
@@ -95,6 +102,9 @@ export function ThreadListPanel({
   const queryClient = useQueryClient();
   const { openContextMenuAt } = useContextMenu();
   const threadUnreads = useThreadUnreads(roomId);
+  const { canReact } = computeRoomPermissions(useRoomDetails(roomId));
+  const react = useThreadReact(client, roomId);
+  useThreadReactionUpdates(client, roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
   // Phones and touch tablets: a bottom sheet that a drag down closes.
@@ -394,6 +404,16 @@ export function ThreadListPanel({
                     )}
                   </div>
                   {thread.preview && <div className={css.threadItemPreview}>{thread.preview}</div>}
+                  {!thread.redacted && (
+                    <ThreadReactions
+                      client={client}
+                      roomId={roomId}
+                      rootEventId={rootId}
+                      canReact={canReact}
+                      memberById={memberById}
+                      onToggle={(key) => void react(rootId, key)}
+                    />
+                  )}
                   <div className={css.threadItemFooter}>
                     <span
                       className={css.threadItemSender}
@@ -414,6 +434,13 @@ export function ThreadListPanel({
                       <span className={css.threadItemLatest}>
                         <bdi>{latestName}</bdi>: <bdi>{thread.latestTitle}</bdi>
                       </span>
+                    )}
+                    {canReact && !thread.redacted && (
+                      <AddThreadReaction
+                        client={client}
+                        roomId={roomId}
+                        onPick={(key) => void react(rootId, key)}
+                      />
                     )}
                     {unread && (
                       <Tooltip placement="left" content={t('common.markRead')}>
