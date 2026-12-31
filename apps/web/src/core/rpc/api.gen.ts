@@ -2618,6 +2618,19 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.setArchived', this, [roomId, archived]) as Promise<void>;
   }
 
+  /**
+   * Lists a room as the direct chat with `user_id`, or with its only other member. Fails
+   * with `dmPersonNeeded` when that doesn't name exactly one person.
+   */
+  convertToDm(roomId: string, userId?: string | null): Promise<void> {
+    return runtime.call('MudrixClient.convertToDm', this, [roomId, userId]) as Promise<void>;
+  }
+
+  /** Makes a direct chat a normal room again, for this user only. */
+  convertToRoom(roomId: string): Promise<void> {
+    return runtime.call('MudrixClient.convertToRoom', this, [roomId]) as Promise<void>;
+  }
+
   setMarkedUnread(roomId: string, unread: boolean): Promise<void> {
     return runtime.call('MudrixClient.setMarkedUnread', this, [roomId, unread]) as Promise<void>;
   }

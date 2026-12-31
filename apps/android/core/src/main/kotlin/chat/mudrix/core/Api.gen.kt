@@ -3031,6 +3031,19 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.setArchived", handle, listOf(Arg.value<String>(roomId), Arg.value<Boolean>(archived)))
     }
 
+    /**
+     * Lists a room as the direct chat with `user_id`, or with its only other member. Fails
+     * with `dmPersonNeeded` when that doesn't name exactly one person.
+     */
+    suspend fun convertToDm(roomId: String, userId: String? = null) {
+        Runtime.callUnit("MudrixClient.convertToDm", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(userId)))
+    }
+
+    /** Makes a direct chat a normal room again, for this user only. */
+    suspend fun convertToRoom(roomId: String) {
+        Runtime.callUnit("MudrixClient.convertToRoom", handle, listOf(Arg.value<String>(roomId)))
+    }
+
     suspend fun setMarkedUnread(roomId: String, unread: Boolean) {
         Runtime.callUnit("MudrixClient.setMarkedUnread", handle, listOf(Arg.value<String>(roomId), Arg.value<Boolean>(unread)))
     }

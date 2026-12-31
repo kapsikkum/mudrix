@@ -16,7 +16,7 @@ use matrix_sdk::{
         },
         events::{AnySyncStateEvent, StateEventType},
         serde::Raw,
-        uint, OwnedRoomId, RoomId,
+        uint, OwnedRoomId, RoomId, UserId,
     },
     sleep::sleep,
     Client, Room, RoomState,
@@ -24,6 +24,7 @@ use matrix_sdk::{
 use matrix_sdk_base::{RawStateEventWithKeys, RoomInfoNotableUpdateReasons};
 use matrix_sdk_ui::room_list_service::{self, RoomList, RoomListLoadingState, RoomListService};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
@@ -36,6 +37,12 @@ const STORE_KEY: &[u8] = b"io.github.kapsikkum.mudrix.joined_here";
 
 /// Most invites asked for at once when checking which are still open
 const MAX_INVITES: u32 = 1000;
+
+/// The account data with the user's DMs, as room IDs by person
+const DIRECT_EVENT: &str = "m.direct";
+
+/// How often a change to the DM list is made again after another device overwrote it
+const DIRECT_WRITE_ATTEMPTS: usize = 3;
 
 /// What the invite showed of a room this device joined, for as long as the room has no state
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -960,22 +967,35 @@ impl MudrixClient {
 
     /// Adds a room to the user's DMs with `user_id`, without loading its members first
     pub(crate) async fn mark_direct(&self, room_id: &RoomId, user_id: &str) -> Result<()> {
-        use matrix_sdk::ruma::events::direct::DirectEventContent;
         let user = parse_user_id(user_id)?;
-        let account = self.sdk().account();
-        let mut content = account
-            .account_data::<DirectEventContent>()
-            .await?
-            .map(|raw| raw.deserialize())
-            .transpose()
-            .map_err(|e| Error::Sdk(e.to_string()))?
-            .unwrap_or_default();
-        let rooms = content.entry(user.to_owned().into()).or_default();
-        if rooms.iter().any(|id| id == room_id) {
-            return Ok(());
+        self.update_direct(|content| list_direct(content, user, room_id))
+            .await
+    }
+
+    /// Changes the user's DM list (`m.direct`). Matrix can only replace the whole list, so the
+    /// change is made to the server's current copy, not to the synced one, which may be behind.
+    /// Another device can still save its own copy at the same moment: the list is read again
+    /// afterwards, and the change repeated if it got lost.
+    pub(crate) async fn update_direct(
+        &self,
+        change: impl Fn(&mut Map<String, Value>),
+    ) -> Result<()> {
+        // `start_dm` writes the list too, inside the SDK
+        let _writing = self.dm_opens.lock().await;
+        for _ in 0..DIRECT_WRITE_ATTEMPTS {
+            let before = match self.account_data(DIRECT_EVENT).await? {
+                None => Map::new(),
+                Some(Value::Object(content)) => content,
+                Some(_) => return Err(Error::Sdk("the list of direct chats is damaged".into())),
+            };
+            let mut content = before.clone();
+            change(&mut content);
+            if content == before {
+                break;
+            }
+            self.set_account_data(DIRECT_EVENT, Value::Object(content))
+                .await?;
         }
-        rooms.push(room_id.to_owned());
-        account.set_account_data(content).await?;
         Ok(())
     }
 
@@ -1018,9 +1038,73 @@ impl MudrixClient {
     }
 }
 
+/// Lists `room_id` as a direct chat with `user` in the content of `m.direct`. Everything else
+/// stays as it is, also what this client doesn't understand.
+pub(crate) fn list_direct(content: &mut Map<String, Value>, user: &UserId, room_id: &RoomId) {
+    let rooms = content.entry(user.as_str()).or_insert_with(|| json!([]));
+    if !rooms.is_array() {
+        *rooms = json!([]);
+    }
+    let rooms = rooms.as_array_mut().expect("just made a list");
+    if !rooms.iter().any(|id| id == room_id.as_str()) {
+        rooms.push(json!(room_id));
+    }
+}
+
+/// Takes `room_id` off the direct chats with everyone but `keep`
+pub(crate) fn unlist_direct(
+    content: &mut Map<String, Value>,
+    room_id: &RoomId,
+    keep: Option<&UserId>,
+) {
+    content.retain(|user, rooms| {
+        let Some(rooms) = rooms.as_array_mut() else {
+            return true;
+        };
+        if keep.is_some_and(|keep| keep.as_str() == user) {
+            return true;
+        }
+        let listed = rooms.len();
+        rooms.retain(|id| id != room_id.as_str());
+        rooms.len() == listed || !rooms.is_empty()
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dm_moves_between_people_and_the_rest_of_the_list_stays() {
+        let room: &RoomId = "!chat:hs1".try_into().unwrap();
+        let bob: &UserId = "@bob:hs1".try_into().unwrap();
+        let carol: &UserId = "@carol:hs1".try_into().unwrap();
+        let original = json!({
+            "@bob:hs1": ["!other:hs1"],
+            "@dave:hs1": [],
+            "not a user": ["!x:hs1", 7],
+            "odd": { "kept": true },
+        });
+        let mut content = original.as_object().unwrap().clone();
+
+        list_direct(&mut content, bob, room);
+        list_direct(&mut content, bob, room);
+        assert_eq!(content["@bob:hs1"], json!(["!other:hs1", "!chat:hs1"]));
+
+        unlist_direct(&mut content, room, Some(carol));
+        list_direct(&mut content, carol, room);
+        assert_eq!(content["@bob:hs1"], json!(["!other:hs1"]));
+        assert_eq!(content["@carol:hs1"], json!(["!chat:hs1"]));
+
+        // Converting to the same person again changes nothing, so nothing is written
+        let before = content.clone();
+        unlist_direct(&mut content, room, Some(carol));
+        list_direct(&mut content, carol, room);
+        assert_eq!(content, before);
+
+        unlist_direct(&mut content, room, None);
+        assert_eq!(Value::Object(content), original);
+    }
 
     #[test]
     fn stored_rooms_round_trip() {

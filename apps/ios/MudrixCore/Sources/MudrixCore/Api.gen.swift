@@ -4352,6 +4352,17 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.setArchived", [.value(roomId), .value(archived)]) as Empty
     }
 
+    /// Lists a room as the direct chat with `user_id`, or with its only other member. Fails
+    /// with `dmPersonNeeded` when that doesn't name exactly one person.
+    public func convertToDm(roomId: String, userId: String? = nil) async throws {
+        _ = try await call("MudrixClient.convertToDm", [.value(roomId), .value(userId)]) as Empty
+    }
+
+    /// Makes a direct chat a normal room again, for this user only.
+    public func convertToRoom(roomId: String) async throws {
+        _ = try await call("MudrixClient.convertToRoom", [.value(roomId)]) as Empty
+    }
+
     public func setMarkedUnread(roomId: String, unread: Bool) async throws {
         _ = try await call("MudrixClient.setMarkedUnread", [.value(roomId), .value(unread)]) as Empty
     }

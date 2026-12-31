@@ -139,6 +139,7 @@ impl From<Error> for RpcError {
             Error::StoreMissing => "storeMissing",
             Error::NoKeyBackup => "noKeyBackup",
             Error::InvalidWidgetLink => "invalidWidgetLink",
+            Error::DmPersonNeeded => "dmPersonNeeded",
             Error::WrongRecoveryKey => "wrongRecoveryKey",
             Error::Cancelled => "cancelled",
             Error::UnsupportedByServer(_) => "unsupportedByServer",
