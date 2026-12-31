@@ -316,6 +316,7 @@ impl MudrixClient {
         };
         let content: Option<Value> = raw.get_field("content").ok().flatten();
         let room_avatar_url = crate::rooms::explicit_avatar_url(&room).await;
+        let can_post = crate::room_details::can_post(&room).await;
         Ok(notification.map(|n| {
             let mut notification = Notification {
                 room_name: Some(item.room_computed_display_name.clone()),
@@ -323,6 +324,7 @@ impl MudrixClient {
                 is_direct: item.is_direct_message_room,
                 sender_name: item.sender_display_name.clone().or(n.sender_name),
                 sender_avatar_url: item.sender_avatar_url.clone().or(n.sender_avatar_url),
+                can_post,
                 ..n
             };
             crate::persona::apply_to_notification(&mut notification, content.as_ref());
@@ -383,6 +385,7 @@ fn invite_notification(
             NotificationKind::Invite
         },
         thread_id: None,
+        can_post: true,
     })
 }
 
@@ -418,6 +421,7 @@ fn undecrypted_notification(
         is_direct: false,
         kind: NotificationKind::Message,
         thread_id: None,
+        can_post: true,
         ts: raw
             .get_field("origin_server_ts")
             .ok()

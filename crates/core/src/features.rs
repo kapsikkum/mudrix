@@ -144,6 +144,8 @@ pub struct Notification {
     pub kind: NotificationKind,
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     pub thread_id: Option<String>,
+    /// The user may post messages in the room, so a reply can be offered; true when unknown
+    pub can_post: bool,
 }
 
 /// A notification the server keeps for the user, read or not
@@ -817,6 +819,7 @@ pub(crate) async fn notification_for(
         ts: sent_at(&event),
         kind,
         thread_id: thread_id.map(String::from),
+        can_post: crate::room_details::can_post(room).await,
     };
     crate::persona::apply_to_notification(&mut notification, Some(content));
     Some(notification)

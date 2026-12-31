@@ -8,7 +8,7 @@ use matrix_sdk::{
         },
         MessageLikeEventType, StateEventType,
     },
-    ruma::OwnedUserId,
+    ruma::{OwnedUserId, UserId},
     EncryptionState, Room, RoomMemberships, RoomState,
 };
 use serde::Serialize;
@@ -123,6 +123,26 @@ fn role_holders(power_levels: &RoomPowerLevels) -> Vec<(OwnedUserId, Option<i64>
     holders
 }
 
+/// In an encrypted room every message is sent as `m.room.encrypted`, so both levels count
+fn may_post(power_levels: &RoomPowerLevels, user_id: &UserId, is_encrypted: bool) -> bool {
+    power_levels.user_can_send_message(user_id, MessageLikeEventType::RoomMessage)
+        && (!is_encrypted
+            || power_levels.user_can_send_message(user_id, MessageLikeEventType::RoomEncrypted))
+}
+
+/// Whether the user may post messages, from the stored state only: it runs for every room in the
+/// list. True while the power levels are unknown.
+pub(crate) async fn can_post(room: &Room) -> bool {
+    match room.power_levels().await {
+        Ok(power_levels) => may_post(
+            &power_levels,
+            room.own_user_id(),
+            room.encryption_state().is_encrypted(),
+        ),
+        Err(_) => true,
+    }
+}
+
 async fn details_of(room: &Room) -> RoomDetails {
     let own_id = room.own_user_id().to_owned();
     let power_levels = room.power_levels().await.ok();
@@ -133,9 +153,7 @@ async fn details_of(room: &Room) -> RoomDetails {
     let permissions = power_levels
         .as_ref()
         .map(|pl| RoomPermissions {
-            send_messages: pl.user_can_send_message(&own_id, MessageLikeEventType::RoomMessage)
-                && (!is_encrypted
-                    || pl.user_can_send_message(&own_id, MessageLikeEventType::RoomEncrypted)),
+            send_messages: may_post(pl, &own_id, is_encrypted),
             react: pl.user_can_send_message(&own_id, MessageLikeEventType::Reaction),
             redact_own: pl.user_can_redact_own_event(&own_id),
             invite: pl.user_can_invite(&own_id),
@@ -402,6 +420,27 @@ mod tests {
                 ("@admin:example.org".to_owned(), Some(100)),
             ]
         );
+    }
+
+    #[test]
+    fn posting_in_an_encrypted_room_needs_both_levels() {
+        let may = |events: serde_json::Value, is_encrypted: bool| {
+            let content: RoomPowerLevelsEventContent = serde_json::from_value(serde_json::json!({
+                "events": events,
+                "users": { "@admin:example.org": 100 },
+            }))
+            .unwrap();
+            let levels = RoomPowerLevels::new(content.into(), &AuthorizationRules::V11, []);
+            ["@admin:example.org", "@member:example.org"]
+                .map(|id| may_post(&levels, <&UserId>::try_from(id).unwrap(), is_encrypted))
+        };
+        let encrypted_only = serde_json::json!({ "m.room.encrypted": 50 });
+        assert_eq!(may(encrypted_only.clone(), false), [true, true]);
+        assert_eq!(may(encrypted_only, true), [true, false]);
+        let messages_only = serde_json::json!({ "m.room.message": 50 });
+        assert_eq!(may(messages_only.clone(), false), [true, false]);
+        assert_eq!(may(messages_only, true), [true, false]);
+        assert_eq!(may(serde_json::json!({}), true), [true, true]);
     }
 
     #[test]

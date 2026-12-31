@@ -7,7 +7,7 @@ final class NotificationTextTests: XCTestCase {
         MudrixCore.Notification(
             roomId: "!friend:x", eventId: "$e", sender: "@alice:x", senderName: senderName,
             body: "the core body", spoiler: false, encrypted: false, highlight: false,
-            sound: false, isDirect: false, ts: 1_700_000_000_000, kind: kind)
+            sound: false, isDirect: false, ts: 1_700_000_000_000, kind: kind, canPost: true)
     }
 
     func testFriendRequestNamesTheSenderNotTheBody() {

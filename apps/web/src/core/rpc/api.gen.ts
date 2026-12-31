@@ -1005,6 +1005,10 @@ export type Notification = {
    * The thread's root event when the message is a thread reply, so a tap opens the thread
    */
   threadId: string | null;
+  /**
+   * The user may post messages in the room, so a reply can be offered; true when unknown
+   */
+  canPost: boolean;
 };
 
 /**
@@ -1571,6 +1575,10 @@ export type RoomSummary = {
    * Everyone else left; `name` is what the room was called before
    */
   isEmpty: boolean;
+  /**
+   * The user may post messages; true while the room's power levels are unknown
+   */
+  canPost: boolean;
 };
 
 /**
