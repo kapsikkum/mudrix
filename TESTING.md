@@ -159,8 +159,10 @@ artifact root resolves `libcef.so` from `../lib/mudrix` and will not start there
 Updates differ by format. Signed native releases use Tauri's updater. In a Flatpak, use
 **Settings → About → Update now** to ask the portal to install from the installed remote and branch.
 Wait for completion, quit Mudrix, then reopen it externally. If the portal refuses, use the software
-centre or `flatpak update chat.mudrix.desktop`. Arch, Fedora and Nix installs update through their
-system package manager.
+centre or target an explicit branch ref with `flatpak update chat.mudrix.desktop//stable` or
+`flatpak update chat.mudrix.desktop//next`. Disposable QA builds use a separate app ID
+(`chat.mudrix.qa.CefZypak`; see [packaging/flatpak/README.md](packaging/flatpak/README.md)). Arch,
+Fedora and Nix installs update through their system package manager.
 
 The stock CEF distribution lacks H.264/AAC support. Use the generated fixtures in
 `docs/CEF_CODECS.md` to check a codec-enabled build.
