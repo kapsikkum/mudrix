@@ -686,8 +686,9 @@ fun RoomListScreen(
     infoRoom?.let { room ->
         RoomInfoSheet(room, roomList.client, onDismiss = { infoRoom = null }) { eventId ->
             infoRoom = null
-            MessageNotifier.shared.eventToFocus = room.id to eventId
-            navigator.push(Route.Room(room.id))
+            MessageNotifier.shared.eventToFocus = eventId?.let { room.id to it }
+            // A voice room's messages are in its chat
+            navigator.push(if (room.isVoice) Route.Chat(room.id) else Route.Room(room.id))
         }
     }
     invitingRoom?.let { room ->

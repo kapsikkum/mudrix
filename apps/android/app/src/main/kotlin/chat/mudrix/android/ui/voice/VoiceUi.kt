@@ -129,7 +129,7 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
     if (showInfo && client != null) {
         RoomInfoSheet(live, client, onDismiss = { showInfo = false }) { eventId ->
             showInfo = false
-            MessageNotifier.shared.eventToFocus = room.id to eventId
+            MessageNotifier.shared.eventToFocus = eventId?.let { room.id to it }
             onOpenChat()
         }
     }
@@ -660,7 +660,7 @@ private fun DMCallContent(onDismiss: () -> Unit, onOpenChat: (String) -> Unit) {
     if (showInfo && client != null) {
         RoomInfoSheet(room, client, onDismiss = { showInfo = false }) { eventId ->
             showInfo = false
-            MessageNotifier.shared.eventToFocus = room.id to eventId
+            MessageNotifier.shared.eventToFocus = eventId?.let { room.id to it }
             onDismiss()
             onOpenChat(room.id)
         }

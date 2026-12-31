@@ -136,6 +136,8 @@ data class ChatEntry(
     val mediaSpoiler: String? = null,
     val galleryItems: List<ChatEntry> = emptyList(),
     val thread: ThreadSummaryView? = null,
+    /** The first message of the thread this one is a reply in */
+    val threadRoot: String? = null,
     /** The encryption warning the core found on this message; null when it is fine or the room isn't encrypted */
     val shield: ShieldView? = null,
     /** Previews the sender attached (MSC4095); empty when they removed them, null when there are none */
@@ -1329,6 +1331,7 @@ class TimelineModel(
                 mediaSpoiler = mediaSpoiler,
                 isEditable = event.isEditable,
                 thread = event.thread,
+                threadRoot = event.threadRoot,
                 shield = event.shield,
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
@@ -1367,6 +1370,7 @@ class TimelineModel(
                 isEdited = image.edited,
                 itemKey = image.itemKey,
                 eventId = image.eventId,
+                threadRoot = host.threadRoot,
                 contentType = ChatEntry.ContentType.image,
                 sendFailed = image.sendState == SendState.failed,
                 mediaSpoiler = if (image.media.spoiler) image.media.spoilerReason ?: "" else null,

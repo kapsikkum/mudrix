@@ -51,12 +51,14 @@ import chat.mudrix.android.ui.CloseButton
 
 /** The room's pinned messages, newest first */
 @Composable
-fun PinnedMessagesScreen(room: RoomSummary, client: MudrixClient, canPin: Boolean, onBack: () -> Unit) {
+fun PinnedMessagesScreen(room: RoomSummary, client: MudrixClient, canPin: Boolean, onJump: (ChatEntry) -> Unit, onBack: () -> Unit) {
     val timeline = remember(room.id) { TimelineModel(client, room.id, pinnedOnly = true) }
     DisposableEffect(timeline) { onDispose { timeline.close() } }
     LaunchedEffect(timeline) { timeline.start() }
     val audioPlaybacks = rememberAudioPlaybacks(timeline)
     val scope = rememberCoroutineScope()
+    val unpin: (ChatEntry) -> Unit = { scope.launch { timeline.togglePin(it) } }
+    val actions = PinnedActions(jump = onJump, unpin = unpin.takeIf { canPin })
     val messages = timeline.entries
         .filter { it.kind !is ChatEntry.Kind.DateDivider && it.kind !is ChatEntry.Kind.System && it.kind !is ChatEntry.Kind.Call }
         .map { it.copy(isGrouped = false) }
@@ -71,7 +73,7 @@ fun PinnedMessagesScreen(room: RoomSummary, client: MudrixClient, canPin: Boolea
                         if (canPin) {
                             val state = rememberSwipeToDismissBoxState(
                                 confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart) scope.launch { timeline.togglePin(entry) }
+                                    if (value == SwipeToDismissBoxValue.EndToStart) unpin(entry)
                                     false
                                 },
                             )
@@ -89,11 +91,11 @@ fun PinnedMessagesScreen(room: RoomSummary, client: MudrixClient, canPin: Boolea
                                 },
                             ) {
                                 Box(Modifier.background(theme.bgSecondary).padding(vertical = WZ.Space.space2)) {
-                                    MessageRow(entry, isPrivateRoom = room.isDirect)
+                                    MessageRow(entry, isPrivateRoom = room.isDirect, pinned = actions)
                                 }
                             }
                         } else {
-                            Box(Modifier.padding(vertical = WZ.Space.space2)) { MessageRow(entry, isPrivateRoom = room.isDirect) }
+                            Box(Modifier.padding(vertical = WZ.Space.space2)) { MessageRow(entry, isPrivateRoom = room.isDirect, pinned = actions) }
                         }
                     }
                 }
