@@ -241,6 +241,16 @@ object MessageText {
     }
 }
 
+/** Styles every @room, @everyone and @all, but not in a link nor in the [except] ranges */
+internal fun AnnotatedString.Builder.pillRoomMentions(pill: SpanStyle, except: List<IntRange>) {
+    val shown = toAnnotatedString()
+    for (range in RoomMention.ranges(shown.text)) {
+        if (shown.hasLinkAnnotations(range.first, range.last + 1)) continue
+        if (except.any { it.first <= range.last && range.first <= it.last }) continue
+        addStyle(pill, range.first, range.last + 1)
+    }
+}
+
 /** Long-pressing anything inside a message opens its menu; media taps use it so they don't swallow it */
 internal val LocalMessageLongPress = compositionLocalOf<(() -> Unit)?> { null }
 
