@@ -4,15 +4,17 @@ import SwiftUI
 struct PinnedMessagesView: View {
     let room: RoomSummary
     let canPin: Bool
+    let onJump: ((ChatEntry) -> Void)?
 
     @StateObject private var timeline: TimelineModel
     @State private var audioPlaybacks = AudioPlaybacks()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
-    init(room: RoomSummary, client: MudrixClient, canPin: Bool) {
+    init(room: RoomSummary, client: MudrixClient, canPin: Bool, onJump: ((ChatEntry) -> Void)?) {
         self.room = room
         self.canPin = canPin
+        self.onJump = onJump
         _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, pinnedOnly: true))
     }
 
@@ -31,6 +33,10 @@ struct PinnedMessagesView: View {
             List {
                 ForEach(messages) { entry in
                     MessageRow(entry: entry, isPrivateRoom: room.isDirect)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onJump?(entry) }
+                        .accessibilityAction(named: String(localized: "room.header.jumpToMessage")) { onJump?(entry) }
+                        .contextMenu { menu(for: entry) }
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         .listRowBackground(theme.bgSecondary)
                         .swipeActions {
@@ -58,6 +64,25 @@ struct PinnedMessagesView: View {
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .tint(theme.control)
             .task { await timeline.start() }
+    }
+
+    @ViewBuilder
+    private func menu(for entry: ChatEntry) -> some View {
+        if let onJump {
+            Button { onJump(entry) } label: {
+                Label(menu: String(localized: "room.header.jumpToMessage"), icon: "ph-chat-circle-regular")
+            }
+        }
+        if let text = entry.copyableText {
+            Button { copyToClipboard(text) } label: {
+                Label(menu: String(localized: "timeline.copyText"), icon: "ph-copy-regular")
+            }
+        }
+        if canPin {
+            Button { Task { await timeline.togglePin(entry) } } label: {
+                Label(menu: String(localized: "timeline.unpin"), icon: "ph-push-pin-slash-regular")
+            }
+        }
     }
 }
 

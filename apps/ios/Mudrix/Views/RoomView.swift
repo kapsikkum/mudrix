@@ -488,7 +488,7 @@ struct RoomView: View {
                 openRoom(newRoom, notifier: notifier)
             }, onJump: { eventId in
                 showInfo = false
-                notifier.eventToFocus = (room.id, eventId)
+                notifier.eventToFocus = eventId.map { (room.id, $0) }
             }, onMediaReply: canPost ? mediaReply : nil)
         }
         .sheet(isPresented: $showMedia) {
@@ -1758,6 +1758,7 @@ struct MessageRow: View {
                             .frame(width: bubbleAvatarColumn)
                             .padding(.top, WZ.Space.space1)
                             .onTapGesture { actions?.openProfile(entry.sender) }
+                            .allowsHitTesting(actions != nil)
                             .modifier(ProfileButtonAccessibility(name: entry.senderName))
                     }
                 }
@@ -1767,6 +1768,7 @@ struct MessageRow: View {
                 CosmeticAvatar(userId: entry.sender, name: entry.senderName, url: entry.senderAvatarUrl, size: WZ.SizeAvatar.md)
                     .padding(.top, WZ.Space.space1)
                     .onTapGesture { actions?.openProfile(entry.sender) }
+                    .allowsHitTesting(actions != nil)
                     .modifier(ProfileButtonAccessibility(name: entry.senderName))
             }
             VStack(alignment: isOwnBubble ? .trailing : .leading, spacing: WZ.Space.space0) {
@@ -1781,6 +1783,7 @@ struct MessageRow: View {
                                 .foregroundStyle(senderColor)
                                 .lineLimit(1)
                                 .onTapGesture { actions?.openProfile(entry.sender) }
+                                .allowsHitTesting(actions != nil)
                             personaVia
                         }
                     }
@@ -1791,6 +1794,7 @@ struct MessageRow: View {
                             .foregroundStyle(roomRoles.color(of: entry.sender) ?? senderColor)
                             .lineLimit(1)
                             .onTapGesture { actions?.openProfile(entry.sender) }
+                            .allowsHitTesting(actions != nil)
                         personaVia
                         // Bubble layout: every bubble carries its time at the bottom (a media-only
                         // bubble in the pill over the media), so the header has the name alone.
@@ -1816,6 +1820,7 @@ struct MessageRow: View {
                             guard let actions, !quote.eventId.isEmpty else { return }
                             actions.jump(quote.eventId)
                         }
+                        .allowsHitTesting(actions != nil)
                 }
                 HStack(alignment: isClassic ? .bottom : .lastTextBaseline, spacing: WZ.Space.space3) {
                     forwardedFrame
@@ -2133,6 +2138,7 @@ struct MessageRow: View {
                 .foregroundStyle(theme.textMuted)
                 .lineLimit(1)
                 .onTapGesture { actions?.openProfile(entry.sender) }
+                .allowsHitTesting(actions != nil)
                 .accessibilityLabel(L10n.plain("timeline.personaViaLabel", entry.sender))
                 .accessibilityAddTraits(.isButton)
         }

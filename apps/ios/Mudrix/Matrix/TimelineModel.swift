@@ -276,6 +276,8 @@ struct ChatEntry: Identifiable, Equatable {
     var mediaSpoiler: String?
     var galleryItems: [ChatEntry] = []
     var thread: ThreadSummaryView?
+    /// The first message of the thread this one is a reply in
+    var threadRoot: String?
     /// Previews the sender attached (MSC4095); empty when they removed them, nil when there are none
     var linkPreviews: [UrlPreview]?
     /// The encryption warning the core found on this message; nil when it is fine or the room is not encrypted
@@ -1462,6 +1464,7 @@ final class TimelineModel: ObservableObject {
         entry.mediaSpoiler = mediaSpoiler
         entry.isEditable = event.isEditable
         entry.thread = event.thread
+        entry.threadRoot = event.threadRoot
         entry.shield = event.shield
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
@@ -1522,6 +1525,7 @@ final class TimelineModel: ObservableObject {
         applyPersona(host, to: &entry)
         entry.itemKey = image.itemKey
         entry.eventId = image.eventId
+        entry.threadRoot = host.threadRoot
         entry.contentType = .image
         entry.sendFailed = image.sendState == .failed
         entry.mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
