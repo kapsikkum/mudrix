@@ -177,6 +177,8 @@ final class AppPreferences: ObservableObject {
     @Published var showSpaceAvatars: Bool { didSet { save("showSpaceAvatars", showSpaceAvatars); syncIfNeeded() } }
     /// List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them)
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
+    /// Start in the chat that was open last instead of the list; this device only, like the chat itself
+    @Published var openLastChat: Bool { didSet { save("openLastChat", openLastChat) } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     /// Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
@@ -350,6 +352,7 @@ final class AppPreferences: ObservableObject {
         avatarPlaceholder = PlaceholderAvatar.style(from: d.string(forKey: PlaceholderAvatar.defaultsKey)) ?? .logo
         showSpaceAvatars = d.bool(forKey: "showSpaceAvatars")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
+        openLastChat = d.bool(forKey: "openLastChat")
         reducedMotion = Self.stored(d, "reducedMotion", .system)
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
@@ -842,6 +845,18 @@ final class AppPreferences: ObservableObject {
         if let url = chatBackgroundURL(userId) { try? FileManager.default.removeItem(at: url) }
     }
 
+    func lastChat(of userId: String?) -> String? {
+        userId.flatMap { defaults.string(forKey: Self.lastChatKey($0)) }
+    }
+
+    func saveLastChat(_ roomId: String, of userId: String?) {
+        if let userId { save(Self.lastChatKey(userId), roomId) }
+    }
+
+    nonisolated static func forgetLastChat(_ userId: String) {
+        UserDefaults.standard.removeObject(forKey: lastChatKey(userId))
+    }
+
     /// Saves the cropped photo for the current account and shows it
     func setChatBackgroundPhoto(_ image: UIImage) throws {
         guard let url = chatBackgroundAccount.flatMap(Self.chatBackgroundURL),
@@ -862,6 +877,10 @@ final class AppPreferences: ObservableObject {
     private func saveChatBackground(_ name: String, _ value: Any) {
         guard let account = chatBackgroundAccount else { return }
         save(Self.chatBackgroundKey(name, account), value)
+    }
+
+    private nonisolated static func lastChatKey(_ userId: String) -> String {
+        "io.github.kapsikkum.mudrix.lastChat.\(userId)"
     }
 
     private nonisolated static func chatBackgroundKey(_ name: String, _ userId: String) -> String {

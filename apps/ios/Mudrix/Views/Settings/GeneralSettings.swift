@@ -135,6 +135,8 @@ struct AppearanceSettings: View {
                           options: [(.logo, "settings.appearance.avatarPlaceholderLogo"), (.letter, "settings.appearance.avatarPlaceholderLetter")])
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showSpaceAvatars", isOn: $prefs.showSpaceAvatars)
+                SettingsDivider()
+                ToggleRow(label: "settings.appearance.openLastChat", isOn: $prefs.openLastChat)
                 // The Modern rail's Home pane always lists the direct messages; Classic has a DMs tab unless this is on
                 if prefs.navigationStyle == .classic {
                     SettingsDivider()

@@ -42,6 +42,8 @@ struct MainTabView: View {
     /// A share URL opened the app while the room list was still loading
     @State private var shareHandoff = false
     @State private var shareRoomId: String?
+    /// The account this run of the app has started: the view is also rebuilt later, when the text size changes for example
+    private static var startedUserId: String?
     @SwiftUI.Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
@@ -162,14 +164,21 @@ struct MainTabView: View {
             }
     }
 
-    private var settingsPresentation: some View {
+    private var lastChatSaver: some View {
         notifications
+            .onChange(of: openChatId) { _, id in
+                if let id { prefs.saveLastChat(id, of: session.userId) }
+            }
+    }
+
+    private var settingsPresentation: some View {
+        lastChatSaver
             .animation(.easeOut(duration: WZ.MotionDuration.normal), value: calls.isInCall)
             .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
             .onChange(of: notifier.profileToOpen) { _, _ in openFriendRequestProfile() }
             .onChange(of: notifier.spaceToOpen) { _, _ in openNotificationSpace() }
-            .onAppear { openNotificationRoom(); openFriendRequestProfile() }
-            .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom(); openFriendRequestProfile() }
+            .onAppear(perform: opened)
+            .onChange(of: roomList.isLoaded) { _, _ in opened() }
             .sheet(item: $whatsNew) { entry in
                 WhatsNewSheet(entry: entry)
             }
@@ -493,7 +502,32 @@ struct MainTabView: View {
         paths[.spaces] = [.space(spaceId)]
     }
 
+    /// The view appeared or its rooms loaded: what a notification asked for, or else the last chat
+    private func opened() {
+        openLastChat()
+        openNotificationRoom()
+        openFriendRequestProfile()
+    }
+
+    private var openChatId: String? {
+        let path = prefs.navigationStyle == .rail ? rail.topRoute.map { [$0] } ?? [] : paths[tab] ?? []
+        return LastChat.shown(path) { roomList.room(id: $0)?.isVoice == true }
+    }
+
+    /// The chat that was open last, once per start and only when the setting asks for it and nothing else opened the app
+    private func openLastChat() {
+        guard roomList.isLoaded, let userId = session.userId, Self.startedUserId != userId else { return }
+        Self.startedUserId = userId
+        guard prefs.openLastChat, notifier.roomToOpen == nil, notifier.profileToOpen == nil, notifier.accountToOpen == nil,
+              rail.topRoute == nil, tab == .home, paths[.home, default: []].isEmpty,
+              let id = LastChat.toOpen(prefs.lastChat(of: userId), joined: roomList.joinedRooms) else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { show(id, chat: true) }
+    }
+
     private func receiveShare(_ url: URL) {
+        Self.startedUserId = session.userId
         let roomId = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "room" })?.value
         if roomList.isLoaded {
@@ -543,6 +577,7 @@ struct MainTabView: View {
     private func openNotificationSpace() {
         guard let spaceId = notifier.spaceToOpen else { return }
         notifier.spaceToOpen = nil
+        Self.startedUserId = session.userId
         showInbox = false; showCreateSpace = false; showExplore = false; preview = nil
         showSpace(spaceId)
     }
