@@ -36,8 +36,11 @@ object Push {
     private const val FETCH_TIMEOUT_MS = 15_000L
     private const val READ_CHECK_TIMEOUT_MS = 8_000L
     private const val REGISTER_TIMEOUT_MS = 30_000L
-    /** Bumped when setting a pusher adds push rules (the ring rule), so accounts registered before set it again */
-    private const val RULES_VERSION = 2
+    /**
+     * Bumped when setting a pusher adds or changes push rules (3: sounds for the mentions of rooms set to
+     * "Mentions"), so accounts registered before set it again
+     */
+    private const val RULES_VERSION = 3
     private const val TAG = "Push"
 
     private val mutex = Mutex()
