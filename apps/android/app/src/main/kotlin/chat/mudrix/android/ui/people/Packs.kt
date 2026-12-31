@@ -50,9 +50,9 @@ import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ImagePacks
 import chat.mudrix.android.matrix.PackSize
-import chat.mudrix.android.matrix.canSendState
-import chat.mudrix.android.matrix.setStateEvent
-import chat.mudrix.android.matrix.stateEvents
+import chat.mudrix.android.matrix.canEditRoomPacks
+import chat.mudrix.android.matrix.roomPacks
+import chat.mudrix.android.matrix.saveRoomPack
 import chat.mudrix.android.matrix.PackUpload
 import chat.mudrix.android.matrix.UploadedImage
 import chat.mudrix.android.ui.WizardSheet
@@ -69,8 +69,6 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
-
-internal const val PACK_TYPE = "im.ponies.room_emotes"
 
 internal fun packDisplayName(content: JsonObject, key: String): String =
     (content["pack"] as? JsonObject)?.get("display_name").string ?: key.ifEmpty { L10n.format("room.settings.emojis.roomPack") }
@@ -110,10 +108,8 @@ internal fun RoomPacksScreen(
     var loaded by remember { mutableStateOf(false) }
 
     suspend fun load() {
-        packs = session.stateEvents(PACK_TYPE, roomId)
-            .filter { it.second.isNotEmpty() }
-            .sortedBy { packDisplayName(it.second, it.first) }
-        canEdit = session.canSendState(PACK_TYPE, roomId)
+        packs = session.roomPacks(roomId).sortedBy { packDisplayName(it.second, it.first) }
+        canEdit = session.canEditRoomPacks(roomId)
         loaded = true
     }
     LaunchedEffect(roomId) { load() }
@@ -131,7 +127,7 @@ internal fun RoomPacksScreen(
             put("images", JsonObject(emptyMap()))
         }
         scope.launch {
-            runCatching { session.setStateEvent(PACK_TYPE, key, content, roomId) }
+            runCatching { session.saveRoomPack(roomId, key, content) }
             load()
         }
     }
@@ -216,7 +212,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
         }
         scope.launch {
             try {
-                session.setStateEvent(PACK_TYPE, stateKey, snapshot, roomId)
+                session.saveRoomPack(roomId, stateKey, snapshot)
                 savedContent = snapshot
                 ImagePacks.forget()
                 error = null
@@ -303,19 +299,19 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
             try {
                 // The new packs go first, so a failure part-way never leaves the images only in memory
                 parts.drop(1).forEach { part ->
-                    PackUpload.withRateLimitRetry { session.setStateEvent(PACK_TYPE, java.util.UUID.randomUUID().toString(), part, roomId) }
+                    session.saveRoomPack(roomId, java.util.UUID.randomUUID().toString(), part)
                 }
                 try {
-                    PackUpload.withRateLimitRetry { session.setStateEvent(PACK_TYPE, stateKey, parts.first(), roomId) }
+                    session.saveRoomPack(roomId, stateKey, parts.first())
                 } catch (e: Exception) {
                     if (!PackUpload.isTooLarge(e)) throw e
                     // Some servers count the event being replaced as well: empty this pack first, then write it
                     // (and put the old one back if that still fails)
-                    PackUpload.withRateLimitRetry { session.setStateEvent(PACK_TYPE, stateKey, JsonObject(emptyMap()), roomId) }
+                    session.saveRoomPack(roomId, stateKey, JsonObject(emptyMap()))
                     try {
-                        PackUpload.withRateLimitRetry { session.setStateEvent(PACK_TYPE, stateKey, parts.first(), roomId) }
+                        session.saveRoomPack(roomId, stateKey, parts.first())
                     } catch (second: Exception) {
-                        runCatching { session.setStateEvent(PACK_TYPE, stateKey, before, roomId) }
+                        runCatching { session.saveRoomPack(roomId, stateKey, before) }
                         throw second
                     }
                 }

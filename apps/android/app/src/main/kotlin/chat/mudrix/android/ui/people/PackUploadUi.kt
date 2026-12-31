@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ImagePacks
 import chat.mudrix.android.matrix.MatrixSession
-import chat.mudrix.android.matrix.setStateEvent
+import chat.mudrix.android.matrix.saveRoomPack
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.RowDivider
@@ -246,7 +246,7 @@ internal fun UploadPackScreen(roomId: String, onBack: () -> Unit) {
                 progress = null
                 parts.forEachIndexed { i, part ->
                     saving = UploadProgress(i, parts.size, 0)
-                    PackUpload.withRateLimitRetry { session.setStateEvent(PACK_TYPE, planKeys[i], part, roomId) }
+                    session.saveRoomPack(roomId, planKeys[i], part)
                 }
                 ImagePacks.forget()
                 val isSpace = session.roomList?.spaces?.any { it.id == roomId } == true
