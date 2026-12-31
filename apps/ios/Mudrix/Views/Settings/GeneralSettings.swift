@@ -486,9 +486,7 @@ private struct BlockInvitesToggle: View {
 
     private func load() async {
         guard let client = session.client,
-              let type = (try? await client.serverFeatures()).flatMap({
-                  InviteBlocking.eventType(unstableFeatures: $0.unstableFeatures)
-              }) else { return }
+              let type = (try? await client.invitePermissionType()) ?? nil else { return }
         blocked = InviteBlocking.isBlocked((try? await client.accountData(eventType: type)) ?? nil)
         eventType = type
     }
