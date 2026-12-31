@@ -10,7 +10,11 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import chat.mudrix.android.MudrixApplication
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Where a call's sound comes out (phone earpiece, speaker, headphones, Bluetooth), switchable during
@@ -21,6 +25,14 @@ object CallAudioRoutes {
     enum class Kind { earpiece, speaker, wired, bluetooth }
 
     data class Route(val key: String, val kind: Kind, val name: String?)
+
+    private const val LEGACY_POLL_MILLIS = 1000L
+    private val HEADSETS = setOf(
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_HEARING_AID,
+    )
 
     private val context get() = MudrixApplication.instance
     private val audio: AudioManager? get() = context.getSystemService(AudioManager::class.java)
@@ -79,6 +91,36 @@ object CallAudioRoutes {
         }
         devicesChanged++
     }
+
+    /** Whether the sound comes out at the ear, kept up to date while collected */
+    val atEar: Flow<Boolean> = flow {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val observer = observe()
+            try {
+                snapshotFlow { current?.kind == Kind.earpiece }.collect { emit(it) }
+            } finally {
+                observer.close()
+            }
+        } else {
+            // Nothing reports the speaker or Bluetooth being switched before Android 12
+            while (true) {
+                emit(audio?.let(::legacyAtEar) ?: false)
+                delay(LEGACY_POLL_MILLIS)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyAtEar(manager: AudioManager): Boolean = legacyAtEar(
+        hasEarpiece = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+        speaker = manager.isSpeakerphoneOn,
+        bluetooth = manager.isBluetoothScoOn,
+        outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type },
+    )
+
+    /** With the speaker off the sound goes to a connected headset first, and to the earpiece without one */
+    internal fun legacyAtEar(hasEarpiece: Boolean, speaker: Boolean, bluetooth: Boolean, outputs: List<Int>): Boolean =
+        hasEarpiece && !speaker && !bluetooth && outputs.none { it in HEADSETS }
 
     /** Watches for outputs being plugged in, paired or switched; close it when done */
     fun observe(): AutoCloseable {
