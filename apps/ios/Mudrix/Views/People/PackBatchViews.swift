@@ -329,8 +329,7 @@ struct NewPackFromImagesSheet: View {
                 var pack = part["pack"] as? [String: Any] ?? [:]
                 pack["display_name"] = PackSize.numberedName(cleanName, index: index, total: parts.count)
                 part["pack"] = pack
-                try await session.setStateEvent(RoomPacksView.packType, key: PackSize.partKey(key, index: index), content: part,
-                                                in: roomId)
+                try await session.saveRoomPack(part, key: PackSize.partKey(key, index: index), in: roomId)
             }
             ImagePacks.forget(roomId: roomId)
             CopyToast.shared.show(L10n.format("room.settings.emojis.uploadPackDone", cleanName, results.count, "\(parts.count)", target))

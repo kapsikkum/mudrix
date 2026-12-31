@@ -267,7 +267,6 @@ private struct AddRoomsToSpaceSheet: View {
 
 struct RoomPacksView: View {
     let roomId: String
-    static let packType = "im.ponies.room_emotes"
 
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
@@ -328,10 +327,9 @@ struct RoomPacksView: View {
 
     private func load() async {
         defer { loaded = true }
-        packs = await session.stateEvents(Self.packType, in: roomId)
-            .filter { !$0.content.isEmpty }
+        packs = await session.roomPacks(in: roomId)
             .sorted { Self.displayName($0.content, key: $0.key) < Self.displayName($1.content, key: $1.key) }
-        canEdit = await session.canSendState(Self.packType, in: roomId)
+        canEdit = await session.canEditRoomPacks(in: roomId)
     }
 
     private func create() async {
@@ -340,7 +338,7 @@ struct RoomPacksView: View {
         guard !name.isEmpty else { return }
         let key = name.lowercased().replacingOccurrences(of: " ", with: "_")
         let content: [String: Any] = ["pack": ["display_name": name, "usage": ["emoticon", "sticker"]], "images": [String: Any]()]
-        try? await session.setStateEvent(Self.packType, key: key, content: content, in: roomId)
+        try? await session.saveRoomPack(content, key: key, in: roomId)
         await load()
     }
 }
@@ -502,8 +500,7 @@ private struct PackEditorView: View {
                 var pack = part["pack"] as? [String: Any] ?? [:]
                 pack["display_name"] = PackSize.numberedName(name, index: index, total: parts.count)
                 part["pack"] = pack
-                try await session.setStateEvent(RoomPacksView.packType, key: PackSize.partKey(stateKey, index: index), content: part,
-                                                in: roomId)
+                try await session.saveRoomPack(part, key: PackSize.partKey(stateKey, index: index), in: roomId)
                 if index == 0 { content = part }
             }
             ImagePacks.forget(roomId: roomId)
@@ -538,7 +535,7 @@ private struct PackEditorView: View {
             return
         }
         do {
-            try await session.setStateEvent(RoomPacksView.packType, key: stateKey, content: content, in: roomId)
+            try await session.saveRoomPack(content, key: stateKey, in: roomId)
             ImagePacks.forget(roomId: roomId)
             error = nil
         } catch {
