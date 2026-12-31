@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -79,6 +80,7 @@ import chat.mudrix.android.matrix.rtc.CallNotificationController
 import chat.mudrix.android.matrix.rtc.CallSounds
 import chat.mudrix.android.matrix.rtc.CallTelecom
 import chat.mudrix.android.matrix.rtc.ConnectionStats
+import chat.mudrix.android.matrix.rtc.EarScreen
 import chat.mudrix.android.matrix.rtc.IncomingCallNotifier
 import chat.mudrix.android.matrix.rtc.NoiseFilter
 import chat.mudrix.android.matrix.rtc.NoiseFilterMode
@@ -317,6 +319,7 @@ class CallManager {
 
     init {
         notification.end()
+        scope.launch { EarScreen.follow(snapshotFlow { state == State.Joined }, CallAudioRoutes.atEar) }
     }
 
     val isRinging: Boolean get() = incoming?.ring == true
