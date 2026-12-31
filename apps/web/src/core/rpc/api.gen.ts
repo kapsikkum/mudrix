@@ -3723,6 +3723,14 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.serverFeatures', this, []) as Promise<ServerFeatures>;
   }
 
+  /**
+   * The account data event to keep "Block all invites" in (`default_action` `"block"`), or
+   * null when the server has no such setting.
+   */
+  invitePermissionType(): Promise<string | null> {
+    return runtime.call('MudrixClient.invitePermissionType', this, []) as Promise<string | null>;
+  }
+
   /** Encrypts and uploads a file; returns the `file` object for message content. */
   uploadEncryptedMedia(data: Uint8Array): Promise<JsonValue> {
     return runtime.call('MudrixClient.uploadEncryptedMedia', this, [data]) as Promise<JsonValue>;

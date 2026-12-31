@@ -3753,6 +3753,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun serverFeatures(): ServerFeatures =
         Runtime.call("MudrixClient.serverFeatures", handle, listOf())
 
+    /**
+     * The account data event to keep "Block all invites" in (`default_action` `"block"`), or
+     * null when the server has no such setting.
+     */
+    suspend fun invitePermissionType(): String? =
+        Runtime.call("MudrixClient.invitePermissionType", handle, listOf())
+
     /** Encrypts and uploads a file; returns the `file` object for message content. */
     suspend fun uploadEncryptedMedia(data: Bytes): JsonElement =
         Runtime.call("MudrixClient.uploadEncryptedMedia", handle, listOf(Arg.bytes(data)))

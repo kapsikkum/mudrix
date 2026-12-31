@@ -123,13 +123,13 @@ What the dots and badges mean is in [Unread indicators](UNREAD-INDICATORS.md).
 
 ## Safety
 
-| Feature                              | Proposal             | Spec               | Support  | Notes                                                                                                                                                                                     |
-| ------------------------------------ | -------------------- | ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ignoring people                      |                      | Base               | All apps | `m.ignored_user_list`                                                                                                                                                                     |
-| Blocking all invites                 | [MSC4380]            | v1.18              | All apps | Uses `m.invite_permission_config` or `org.matrix.msc4380.invite_permission_config`, whichever feature flag the server lists. A server with only the spec version doesn't show the setting |
-| Choosing who may invite you          | [MSC4155]            | Open               | No       |                                                                                                                                                                                           |
-| Reporting messages, rooms and people | [MSC4151], [MSC4260] | Base, v1.13, v1.14 | All apps |                                                                                                                                                                                           |
-| Showing media only when you ask      | [MSC4278]            | v1.20              | No       | The apps have a setting like it, but it isn't shared with other Matrix apps                                                                                                               |
+| Feature                              | Proposal             | Spec               | Support  | Notes                                                                                                                                                                   |
+| ------------------------------------ | -------------------- | ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ignoring people                      |                      | Base               | All apps | `m.ignored_user_list`                                                                                                                                                   |
+| Blocking all invites                 | [MSC4380]            | v1.18              | All apps | Uses `m.invite_permission_config` if the server lists v1.18 or the stable feature flag, else `org.matrix.msc4380.invite_permission_config` if it lists the unstable one |
+| Choosing who may invite you          | [MSC4155]            | Open               | No       |                                                                                                                                                                         |
+| Reporting messages, rooms and people | [MSC4151], [MSC4260] | Base, v1.13, v1.14 | All apps |                                                                                                                                                                         |
+| Showing media only when you ask      | [MSC4278]            | v1.20              | No       | The apps have a setting like it, but it isn't shared with other Matrix apps                                                                                             |
 
 ## Profiles
 

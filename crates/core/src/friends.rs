@@ -40,7 +40,11 @@ use matrix_sdk::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::{rooms::parse_user_id, Error, MudrixClient, NotificationMode, Result};
+use crate::{
+    account::{INVITE_PERMISSION_STABLE, INVITE_PERMISSION_UNSTABLE},
+    rooms::parse_user_id,
+    Error, MudrixClient, NotificationMode, Result,
+};
 
 pub use state::{
     accept_consent, classify, resolve, validate, validate_acceptance, AcceptConsent, CleanupAction,
@@ -57,8 +61,6 @@ pub const FRIEND_REQUESTS_ACCOUNT_DATA: &str = "io.github.kapsikkum.mudrix.frien
 /// The reason on the invite, shown by clients that don't know the room type
 const FRIEND_REQUEST_REASON: &str = "Friend request";
 
-const INVITE_PERMISSION_STABLE: &str = "m.invite_permission_config";
-const INVITE_PERMISSION_UNSTABLE: &str = "org.matrix.msc4380.invite_permission_config";
 /// Ignoring someone (here or in another client) ends the friendship, so this account data
 /// must wake the friends watch loop just like the switch and invite permissions do: a change
 /// that arrives only as account data produces no room update to wake it otherwise.
@@ -2049,26 +2051,10 @@ impl MudrixClient {
 
     /// The account-data types of "Block all invites" that this server supports, if any
     async fn invite_permission_types(&self) -> Vec<&'static str> {
-        let features = match self.server_features().await {
-            Ok(features) => features,
-            Err(_) => return vec![INVITE_PERMISSION_STABLE, INVITE_PERMISSION_UNSTABLE],
-        };
-        let mut types = Vec::new();
-        if features
-            .unstable_features
-            .iter()
-            .any(|f| f == "org.matrix.msc4380.stable")
-        {
-            types.push(INVITE_PERMISSION_STABLE);
+        match self.server_features().await {
+            Ok(features) => features.invite_permission_types(),
+            Err(_) => vec![INVITE_PERMISSION_STABLE, INVITE_PERMISSION_UNSTABLE],
         }
-        if features
-            .unstable_features
-            .iter()
-            .any(|f| f == "org.matrix.msc4380")
-        {
-            types.push(INVITE_PERMISSION_UNSTABLE);
-        }
-        types
     }
 
     /// Whether friend requests are effectively open: the switch on (its default) and "Block

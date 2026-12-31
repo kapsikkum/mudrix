@@ -11,6 +11,7 @@ use matrix_sdk::{
             discovery::discover_homeserver,
             uiaa::{AuthData, FallbackAcknowledgement, UiaaInfo},
         },
+        api::MatrixVersion,
         thirdparty::Medium,
         ClientSecret, OwnedClientSecret, OwnedDeviceId, OwnedSessionId, UInt,
     },
@@ -632,7 +633,36 @@ pub struct ServerFeatures {
     pub unstable_features: Vec<String>,
 }
 
+/// The account data of "Block all invites" (MSC4380), and its name from before Matrix 1.18
+pub(crate) const INVITE_PERMISSION_STABLE: &str = "m.invite_permission_config";
+pub(crate) const INVITE_PERMISSION_UNSTABLE: &str = "org.matrix.msc4380.invite_permission_config";
+
+impl ServerFeatures {
+    /// The account-data types of "Block all invites" that the server reads, the final name first
+    pub(crate) fn invite_permission_types(&self) -> Vec<&'static str> {
+        let has = |feature: &str| self.unstable_features.iter().any(|f| f == feature);
+        let in_spec = self.versions.iter().any(|version| {
+            MatrixVersion::try_from(version.as_str()).is_ok_and(|v| v >= MatrixVersion::V1_18)
+        });
+        let mut types = Vec::new();
+        if in_spec || has("org.matrix.msc4380.stable") {
+            types.push(INVITE_PERMISSION_STABLE);
+        }
+        if has("org.matrix.msc4380") {
+            types.push(INVITE_PERMISSION_UNSTABLE);
+        }
+        types
+    }
+}
+
 impl MudrixClient {
+    /// The account-data type to keep "Block all invites" in, or `None` if the server has no such
+    /// setting
+    pub async fn invite_permission_type(&self) -> Result<Option<String>> {
+        let types = self.server_features().await?.invite_permission_types();
+        Ok(types.first().map(|event_type| (*event_type).to_owned()))
+    }
+
     pub async fn server_features(&self) -> Result<ServerFeatures> {
         let versions = self.sdk().server_versions().await?;
         let unstable = self.sdk().unstable_features().await?;
@@ -660,5 +690,27 @@ mod tests {
             &["uk.tcpip.msc4133.stable"]
         ));
         assert!(!extended_profiles_supported(&[], &["org.matrix.msc4380"]));
+    }
+
+    #[test]
+    fn blocking_invites_needs_the_spec_version_or_the_msc_flag() {
+        let types = |versions: &[&str], unstable: &[&str]| {
+            let owned = |list: &[&str]| list.iter().map(ToString::to_string).collect();
+            ServerFeatures {
+                versions: owned(versions),
+                unstable_features: owned(unstable),
+            }
+            .invite_permission_types()
+        };
+        let (stable, unstable) = (INVITE_PERMISSION_STABLE, INVITE_PERMISSION_UNSTABLE);
+        assert!(types(&["r0.6.1", "v1.9", "v1.17"], &[]).is_empty());
+        assert_eq!(types(&["v1.17", "v1.18"], &[]), [stable]);
+        assert_eq!(types(&["v1.19"], &[]), [stable]);
+        assert_eq!(types(&["v1.17"], &["org.matrix.msc4380.stable"]), [stable]);
+        assert_eq!(types(&["v1.17"], &["org.matrix.msc4380"]), [unstable]);
+        assert_eq!(
+            types(&["v1.18"], &["org.matrix.msc4380"]),
+            [stable, unstable]
+        );
     }
 }

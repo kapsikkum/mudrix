@@ -5171,6 +5171,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.serverFeatures", [])
     }
 
+    /// The account data event to keep "Block all invites" in (`default_action` `"block"`), or
+    /// null when the server has no such setting.
+    public func invitePermissionType() async throws -> String? {
+        try await call("MudrixClient.invitePermissionType", [])
+    }
+
     /// Encrypts and uploads a file; returns the `file` object for message content.
     public func uploadEncryptedMedia(data: Data) async throws -> JSONValue {
         try await call("MudrixClient.uploadEncryptedMedia", [.bytes(data)])
