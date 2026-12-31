@@ -606,6 +606,18 @@ final class TimelineModel: ObservableObject {
         }
     }
 
+    /// Whether a message quoted in this thread is in the room instead; if not, the thread loads up to it
+    func isOutsideThread(eventId: String) async -> Bool {
+        guard entry(eventId: eventId) == nil,
+              let inThread = try? await timeline?.showInThread(eventId: eventId) else { return false }
+        if inThread {
+            for _ in 0..<40 where entry(eventId: eventId) == nil {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        return !inThread
+    }
+
     func loadUntil(eventId: String, maxPages: Int = 15) async -> Bool {
         for _ in 0..<maxPages {
             if entries.contains(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } }) {

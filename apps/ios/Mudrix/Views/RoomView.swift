@@ -145,6 +145,9 @@ struct RoomView: View {
     @State private var lineOnScreen = false
     @State private var callBarHeight: CGFloat = 0
     @State private var jumping = false
+    /// The quoted message a thread is asked to show
+    @State private var threadJump: String?
+    @Environment(\.dismiss) private var dismiss
     /// Runs of member events the reader opened (by the run's first entry)
     @State private var expandedMemberGroups: Set<String> = []
     @State private var audioPlaybacks = AudioPlaybacks()
@@ -276,6 +279,19 @@ struct RoomView: View {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
                         }
+                    }
+                    // A task, so leaving the thread while it loads also ends the jump
+                    .task(id: threadJump) {
+                        guard let eventId = threadJump else { return }
+                        let isOutside = await timeline.isOutsideThread(eventId: eventId)
+                        guard !Task.isCancelled else { return }
+                        if isOutside {
+                            dismiss()
+                            notifier.eventToFocus = (room.id, eventId)
+                        } else {
+                            await jump(to: eventId, proxy)
+                        }
+                        if !Task.isCancelled { threadJump = nil }
                     }
                     .onChange(of: timeline.entries.isEmpty, initial: true) { _, isEmpty in
                         guard !isEmpty, !positioned else { return }
@@ -672,6 +688,7 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
+            jump: { if threadRoot == nil { notifier.eventToFocus = (room.id, $0) } else { threadJump = $0 } },
             openRoomLink: { link in
                 Task { @MainActor in
                     RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview,
@@ -1672,7 +1689,6 @@ struct MessageRow: View {
     /// The room's width, used to cap a bubble at the web's share of the message column
     var availableWidth: CGFloat = 0
     @EnvironmentObject private var prefs: AppPreferences
-    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.roomRoles) private var roomRoles
@@ -1798,7 +1814,7 @@ struct MessageRow: View {
                         .contentShape(Rectangle())
                         .onTapGesture {
                             guard let actions, !quote.eventId.isEmpty else { return }
-                            notifier.eventToFocus = (actions.roomId, quote.eventId)
+                            actions.jump(quote.eventId)
                         }
                 }
                 HStack(alignment: isClassic ? .bottom : .lastTextBaseline, spacing: WZ.Space.space3) {
@@ -2624,6 +2640,8 @@ struct MessageActions {
     let endPoll: (ChatEntry) -> Void
     let roomId: String
     let openProfile: (String) -> Void
+    /// Goes to a message by event ID, e.g. the one a reply quotes
+    let jump: (String) -> Void
     var openRoomLink: (String) -> Void = { _ in }
     var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     var pinnedIds: Set<String> = []
