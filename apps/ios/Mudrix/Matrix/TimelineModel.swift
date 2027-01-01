@@ -639,6 +639,17 @@ final class TimelineModel: ObservableObject {
         return entries.contains { $0.eventId == eventId }
     }
 
+    /// Loads the message, however old: further back than a few pages, only the part of the room around it
+    func show(eventId: String) async -> Bool {
+        guard kind == .unread else { return await loadUntil(eventId: eventId) }
+        if await loadUntil(eventId: eventId, maxPages: 3) { return true }
+        guard let shown = try? await timeline?.showEvent(eventId: eventId), shown else { return false }
+        for _ in 0..<40 where entry(eventId: eventId) == nil {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return entry(eventId: eventId) != nil
+    }
+
     private var unreadable = UnreadableHistory()
     /// Older history stopped loading by itself because it is all messages this device cannot read
     @Published private(set) var historyPaused = false
