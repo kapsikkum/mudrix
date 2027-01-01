@@ -29,7 +29,7 @@ use crate::{rooms::parse_room_id, MudrixClient, Result};
 const NAMESPACES: [&str; 2] = ["io.github.kapsikkum.mudrix", "chat.mudrix"];
 
 /// State types Mudrix keeps in rooms and spaces, without the namespace
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 10] = [
     "space_list_style",
     "space_banner",
     "space_auto_join",
@@ -38,6 +38,8 @@ const NAMES: [&str; 9] = [
     "voice_channel",
     "soundboard",
     "soundboard.settings",
+    // An upgrade of the space that isn't finished (see `space_upgrade`)
+    "space_upgrade",
     // The friendship room's DM link (without it sync would never deliver the event). The
     // `chat.mudrix.` form is asked for too, harmlessly, like every other name here.
     "friendship.dm",

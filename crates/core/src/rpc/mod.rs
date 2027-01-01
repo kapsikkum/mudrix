@@ -141,6 +141,8 @@ impl From<Error> for RpcError {
             Error::InvalidWidgetLink => "invalidWidgetLink",
             Error::DmPersonNeeded => "dmPersonNeeded",
             Error::WrongRecoveryKey => "wrongRecoveryKey",
+            Error::SpaceUpgradeRunning => "spaceUpgradeRunning",
+            Error::SpaceAlreadyUpgraded => "spaceAlreadyUpgraded",
             Error::Cancelled => "cancelled",
             Error::UnsupportedByServer(_) => "unsupportedByServer",
             Error::Unsupported(_) => "unsupported",

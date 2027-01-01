@@ -205,6 +205,25 @@ impl MudrixClient {
         .await
     }
 
+    /// Moves a space's sections to the one that replaced it
+    pub(crate) async fn move_sections(&self, old: &str, new: &str) -> Result<()> {
+        let settings = self.web_settings().await?;
+        let used = read_data(&settings)
+            .iter()
+            .any(|section| section.space_id.as_deref() == Some(old));
+        if !used {
+            return Ok(());
+        }
+        self.write_sections(|data, _| {
+            for section in data {
+                if section.space_id.as_deref() == Some(old) {
+                    section.space_id = Some(new.to_owned());
+                }
+            }
+        })
+        .await
+    }
+
     /// Puts the given sections (and `chats` for the rooms in none) in this order, keeping
     /// every other entry where it is.
     pub async fn set_room_section_order(&self, tags: Vec<String>) -> Result<()> {

@@ -3335,14 +3335,90 @@ public struct SpaceSummary: Codable, Hashable, Sendable {
     public var childrenCount: Int
     public var memberCount: Int
     public var topic: String?
+    /// What an upgrade to a newer version left the user to do
+    public var upgrade: SpaceUpgradeState?
+    /// Upgraded spaces this one took the place of
+    public var replaces: [String]
 
-    public init(id: String, name: String, avatarUrl: String? = nil, childrenCount: Int, memberCount: Int, topic: String? = nil) {
+    public init(id: String, name: String, avatarUrl: String? = nil, childrenCount: Int, memberCount: Int, topic: String? = nil, upgrade: SpaceUpgradeState? = nil, replaces: [String]) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
         self.childrenCount = childrenCount
         self.memberCount = memberCount
         self.topic = topic
+        self.upgrade = upgrade
+        self.replaces = replaces
+    }
+}
+
+/// A finished upgrade and what it couldn't bring along
+public struct SpaceUpgrade: Codable, Hashable, Sendable {
+    public var roomId: String
+    /// Names of the spaces and rooms that still refer to the old space
+    public var outOfReach: [String]
+    /// Addresses, bans and other apps' settings that couldn't be moved
+    public var notMoved: [String]
+    /// False when the connection failed after the switch: `upgradeSpace` does the rest
+    public var finished: Bool
+    /// How many people of the old space could be invited
+    public var toInvite: Int
+
+    public init(roomId: String, outOfReach: [String], notMoved: [String], finished: Bool, toInvite: Int) {
+        self.roomId = roomId
+        self.outOfReach = outOfReach
+        self.notMoved = notMoved
+        self.finished = finished
+        self.toInvite = toInvite
+    }
+}
+
+/// What a space's settings say about upgrading it
+public struct SpaceUpgradeInfo: Codable, Hashable, Sendable {
+    public var version: String
+    /// Newer versions, oldest first; empty when there are none, it was upgraded already or the
+    /// user isn't allowed to
+    public var versions: [SpaceVersion]
+    public var state: SpaceUpgradeState?
+    /// Names of spaces that will keep listing the old space, and of rooms that will only let in
+    /// its members, because the user can't change them
+    public var outOfReach: [String]
+    /// How many other people are in the space
+    public var members: Int
+    /// How many people of the space this one replaced could be invited here
+    public var toInvite: Int
+
+    public init(version: String, versions: [SpaceVersion], state: SpaceUpgradeState? = nil, outOfReach: [String], members: Int, toInvite: Int) {
+        self.version = version
+        self.versions = versions
+        self.state = state
+        self.outOfReach = outOfReach
+        self.members = members
+        self.toInvite = toInvite
+    }
+}
+
+/// What an upgrade means for a space in the space list
+public enum SpaceUpgradeState: String, Codable, Hashable, Sendable, CaseIterable {
+    case moved = "moved"
+    case running = "running"
+    case unfinished = "unfinished"
+    case finishing = "finishing"
+    case unused = "unused"
+}
+
+/// A room version a space can be upgraded to
+public struct SpaceVersion: Codable, Hashable, Sendable {
+    public var version: String
+    /// What the homeserver suggests, or else the newest one
+    public var recommended: Bool
+    /// Whoever upgrades becomes the owner for good: nobody can take their rights away
+    public var permanentOwner: Bool
+
+    public init(version: String, recommended: Bool, permanentOwner: Bool) {
+        self.version = version
+        self.recommended = recommended
+        self.permanentOwner = permanentOwner
     }
 }
 
@@ -4947,6 +5023,29 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// Moves the room to a new version; returns the new room's id.
     public func upgradeRoom(roomId: String, version: String) async throws -> String {
         try await call("MudrixClient.upgradeRoom", [.value(roomId), .value(version)])
+    }
+
+    /// What a space's settings say about upgrading it, read from the server.
+    public func spaceUpgradeInfo(spaceId: String) async throws -> SpaceUpgradeInfo {
+        try await call("MudrixClient.spaceUpgradeInfo", [.value(spaceId)])
+    }
+
+    /// Replaces a space with one of a newer version (the recommended one without `version`)
+    /// and moves everything over; its members have to join it themselves. Called again after
+    /// it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+    public func upgradeSpace(spaceId: String, version: String? = nil) async throws -> SpaceUpgrade {
+        try await call("MudrixClient.upgradeSpace", [.value(spaceId), .value(version)])
+    }
+
+    /// Invites everyone from the space this one replaced who isn't here yet; returns how
+    /// many couldn't be invited. Cancelling doesn't stop it.
+    public func inviteFromUpgradedSpace(spaceId: String) async throws -> Int {
+        try await call("MudrixClient.inviteFromUpgradedSpace", [.value(spaceId)])
+    }
+
+    /// Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses.
+    public func discardSpaceUpgrade(spaceId: String) async throws {
+        _ = try await call("MudrixClient.discardSpaceUpgrade", [.value(spaceId)]) as Empty
     }
 
     public func serverCapabilities() async throws -> ServerCapabilities {

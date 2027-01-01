@@ -68,6 +68,7 @@ mod settings_sync;
 mod sound_packs;
 mod soundboard;
 mod space_sections;
+mod space_upgrade;
 mod spaces;
 pub(crate) mod spoilers;
 #[cfg(not(target_arch = "wasm32"))]
@@ -158,6 +159,7 @@ pub use settings_sync::SyncedSettings;
 pub use sound_packs::{RoomSoundPacks, SoundPack, SoundPackSource};
 pub use soundboard::{soundboard_credits, SoundCredit, SoundboardSound};
 pub use space_sections::{SpaceSection, SpaceSections};
+pub use space_upgrade::{SpaceUpgrade, SpaceUpgradeInfo, SpaceUpgradeState, SpaceVersion};
 pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
 pub use timeline::{
