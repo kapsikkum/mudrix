@@ -17,6 +17,8 @@ const INIT_MATRIX_STUBS = new Set([
   '@/app/queryClient',
   '@/util/publicUrl',
   './accounts',
+  './webPush',
+  './webPushStore',
 ]);
 
 const INIT_MATRIX_STUB_SOURCE = `
@@ -64,6 +66,8 @@ export const clearMediaCache = async () => {};
 export const mediaCacheDbName = (userId) => 'media-' + userId;
 export const clearCoreMediaCache = noop;
 export const clearWebMediaStreams = noop;
+export const disableWebPush = async () => {};
+export const forgetWebPush = async () => {};
 export const publicUrl = (value) => value;
 export const toCredentials = (account) => ({
   userId: account.session.userId,
