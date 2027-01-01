@@ -397,6 +397,9 @@ internal fun SpaceOverviewScreen(
         )
         Box(Modifier.weight(1f)) {
             FormList {
+                item {
+                    SpaceUpgradeNotice(spaceId, Modifier.padding(start = WZ.Space.space6, end = WZ.Space.space6, top = WZ.Space.space6))
+                }
                 if (suggested.isNotEmpty()) item { Section(tr("space.suggested"), suggested) }
                 if (rooms.isNotEmpty()) item { Section(tr("nav.rooms"), rooms) }
                 if (spaces.isNotEmpty()) item { Section(tr("nav.spaces"), spaces) }
