@@ -241,6 +241,50 @@ struct RoomSearchView: View {
     }
 }
 
+/// What this account searched for lately, shown over the list until something is typed
+struct RecentSearchesView: View {
+    let userId: String?
+    let onPick: (String) -> Void
+
+    @Environment(\.theme) private var theme
+    @State private var terms: [String]
+
+    init(userId: String?, onPick: @escaping (String) -> Void) {
+        self.userId = userId
+        self.onPick = onPick
+        _terms = State(initialValue: RecentSearches.all(for: userId))
+    }
+
+    var body: some View {
+        if !terms.isEmpty {
+            List {
+                Section(String(localized: "search.global.recent")) {
+                    ForEach(terms, id: \.self) { term in
+                        Button { onPick(term) } label: { row(term, icon: "ph-clock-counter-clockwise-regular") }
+                            .buttonStyle(.plain)
+                    }
+                    Button {
+                        if let userId { RecentSearches.forget(userId) }
+                        terms = []
+                    } label: { row(String(localized: "common.clear"), icon: "ph-trash-regular") }
+                        .buttonStyle(.plain)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(theme.bgPrimary)
+        }
+    }
+
+    private func row(_ text: String, icon: String) -> some View {
+        HStack(spacing: WZ.Space.space5) {
+            Image(icon).foregroundStyle(theme.textMuted)
+            Text(verbatim: text).font(.wizard(WZ.FontSize.lg)).foregroundStyle(theme.textPrimary).lineLimit(1)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 struct GlobalSearchResults: View {
     @ObservedObject var roomList: RoomListModel
     let query: String
@@ -295,7 +339,10 @@ struct GlobalSearchResults: View {
             if !rooms.isEmpty {
                 Section(String(localized: "search.roomsAndDms")) {
                     ForEach(rooms) { room in
-                        Button { openRoom(room.id, notifier: notifier) } label: { roomRow(room) }
+                        Button {
+                            keepSearch()
+                            openRoom(room.id, notifier: notifier)
+                        } label: { roomRow(room) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -305,10 +352,14 @@ struct GlobalSearchResults: View {
                     ForEach(spaces) { space in
                         let label = row(name: space.name, avatarUrl: space.avatarUrl, id: space.id, isSpace: true, initial: true, icon: "ph-squares-four-regular")
                         if prefs.navigationStyle == .rail {
-                            Button { roomOpener.open(space.id, true) } label: { label }
+                            Button {
+                                keepSearch()
+                                roomOpener.open(space.id, true)
+                            } label: { label }
                                 .buttonStyle(.plain)
                         } else {
                             NavigationLink(value: Route.space(space.id)) { label }
+                                .simultaneousGesture(TapGesture().onEnded { keepSearch() })
                         }
                     }
                 }
@@ -351,7 +402,10 @@ struct GlobalSearchResults: View {
         }
     }
 
+    private func keepSearch() { RecentSearches.add(query, for: session.userId) }
+
     private func show(_ hit: SearchHit) {
+        keepSearch()
         if let root = hit.threadRoot {
             notifier.replyToFocus = (root, hit.eventId)
             notifier.threadToOpen = (hit.roomId, root)
