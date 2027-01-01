@@ -112,10 +112,12 @@ const RING_TIMEOUT_MS: u64 = 45_000;
 const MAX_MEMBERSHIP_EXPIRES_MS: u64 = 6 * 60 * 60 * 1000;
 /// Timestamps more than this ahead of the local clock are forged or badly skewed
 const MAX_SENDER_SKEW_MS: u64 = 5 * 60 * 1000;
-/// A key shared this recently is handed to new joiners instead of rotating
+/// A key shared this recently is handed to new joiners instead of rotating (kept above
+/// `KEY_USE_DELAY_MS` so rapid joins don't rotate before a pending key takes effect)
 const KEY_ROTATION_GRACE_MS: u64 = 10_000;
-/// Others need a moment to receive a new key before media is encrypted with it
-const KEY_USE_DELAY_MS: u64 = 1_000;
+/// Others need a moment to receive a new key over to-device messaging before media is encrypted
+/// with it (matches Element Call's 5s delay)
+const KEY_USE_DELAY_MS: u64 = 5_000;
 /// How soon to try again to reach the members whose devices weren't known yet, and the cap on
 /// how far apart the tries get
 const KEY_RETRY_MS: u64 = 1_000;
@@ -3816,6 +3818,12 @@ mod tests {
         assert_eq!(delivered.shared_with, recipients);
         assert!(delivered.undelivered.is_empty());
         assert!(!has_undelivered(&Some(delivered)));
+    }
+
+    #[test]
+    fn key_use_delay_fits_inside_rotation_grace() {
+        assert_eq!(KEY_USE_DELAY_MS, 5_000);
+        const { assert!(KEY_ROTATION_GRACE_MS > KEY_USE_DELAY_MS) };
     }
 
     #[cfg(not(target_arch = "wasm32"))]
