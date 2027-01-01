@@ -359,9 +359,14 @@ const PICKER_SIZE: (f64, f64) = (760.0, 520.0);
 pub async fn open_share_picker(app: AppHandle, title: String) -> Result<(), String> {
     // Native Wayland's runtime has one top-level window (#478), so no
     // picker window can open there; failing here makes the web app fall
-    // back to its in-page picker (see pickSource in screenCapture.ts).
+    // back to its in-page picker (see pickSource in screenCapture.ts). That
+    // picker lives in the main window, and this command is only called when
+    // another window has focus (usually the global share shortcut), so bring
+    // the main window forward or the fallback opens behind the app in front
+    // or while Mudrix is hidden in the tray.
     #[cfg(target_os = "linux")]
     if crate::wayland_window() {
+        crate::focus_main(&app);
         return Err("share picker window unavailable on native Wayland".into());
     }
     if let Some(window) = app.get_webview_window(PICKER_WINDOW) {
