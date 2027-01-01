@@ -3,7 +3,7 @@ import XCTest
 
 /// The floating date's optional weekday and how it follows the date format setting
 final class DateFormatTests: XCTestCase {
-    private let date = Date(timeIntervalSince1970: 1_793_534_400) // 2026-10-31 12:00 UTC
+    private let date = Date(timeIntervalSince1970: 1_793_448_000) // 2026-10-31 12:00 UTC
 
     func testLongDateCanIncludeTheWeekday() {
         let plain = Formats.longDate(date, .long)
