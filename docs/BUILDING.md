@@ -34,7 +34,7 @@ The Linux `dev` and `build` wrapper also handles the temporary runtime patches i
 for a temporary copy of the locked `tauri-runtime-cef` revision using Git and tar, injected
 through a temporary Cargo paths override. Direct `cargo build` skips this override (and the
 capability flag below), so it never gets native frameless windows. The app-id patch works
-around cef-rs 152 dropping the app ID when returning Linux window properties; the frameless
+around cef-rs 158 dropping the app ID when returning Linux window properties; the frameless
 patch forwards CEF's `-webkit-app-region` drag regions to the Wayland window and reports
 bounds resizes, so a custom-style start can run without server decorations on native
 Wayland; the drag-drop patch stops the native-Wayland webview build forcing the drag-drop
