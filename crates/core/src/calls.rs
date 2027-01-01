@@ -10,7 +10,7 @@ use std::{
 };
 
 use base64::{
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE_NO_PAD},
     Engine,
 };
 use futures_util::{
@@ -49,6 +49,7 @@ use matrix_sdk::{
 use matrix_sdk_crypto::{CollectStrategy, TrustRequirement};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use url::{Position, Url};
 
 use crate::{rooms::parse_room_id, Error, MudrixClient, Result};
@@ -61,6 +62,8 @@ const NOTIFICATION_EVENT_STABLE: &str = "m.rtc.notification";
 const DECLINE_EVENT: &str = "org.matrix.msc4310.rtc.decline";
 const CALL_REACTION_EVENT: &str = "io.element.call.reaction";
 const RAISED_HAND_KEY: &str = "🖐️";
+/// The slot of a room's call, as the call servers know it
+const CALL_SLOT: &str = "m.call#ROOM";
 const RTC_FOCI_WELL_KNOWN_KEY: &str = "org.matrix.msc4143.rtc_foci";
 
 /// How often the delayed leave is pushed back
@@ -121,7 +124,8 @@ const KEY_RETRY_MAX_MS: u64 = 30_000;
 pub struct CallMember {
     pub user_id: String,
     pub device_id: String,
-    /// How the SFU and the media keys know this device: `@user:server:DEVICE`
+    /// How the SFU and the media keys know this device: `@user:server:DEVICE`, or a hash of it
+    /// when the homeserver gives out the call server's tokens
     pub identity: String,
     /// The LiveKit service this device publishes to
     pub service_url: Option<String>,
@@ -450,13 +454,19 @@ fn secure_service_url(url: &str) -> Option<Url> {
     scheme_allowed(&parsed, &["https"]).then_some(parsed)
 }
 
-/// Whether a call server may receive this account's OpenID token: one the homeserver itself
-/// advertises, or, when it advertises none, an https server on the homeserver's domain.
-fn service_url_allowed(url: &str, discovered: &[String], homeserver: Option<&str>) -> bool {
+/// Whether a call server may be used, and with that receive this account's OpenID token: one the
+/// homeserver itself advertises, or, when it advertises none, an https server on the homeserver's
+/// domain.
+fn service_url_allowed(url: &str, discovered: &[CallServer], homeserver: Option<&str>) -> bool {
+    let normalized = normalize_url(url);
+    let advertised = discovered.iter().find(|server| server.url == normalized);
+    if advertised.is_some_and(|server| server.sfu.is_some()) {
+        return true;
+    }
     let Some(parsed) = secure_service_url(url) else {
         return false;
     };
-    if discovered.contains(&normalize_url(url)) {
+    if advertised.is_some() {
         return true;
     }
     if !discovered.is_empty() {
@@ -476,25 +486,77 @@ fn is_secure_livekit_url(url: &str) -> bool {
     Url::parse(url).is_ok_and(|url| scheme_allowed(&url, &["https", "wss"]))
 }
 
-/// Every LiveKit focus in a `foci`/`rtc_foci` list, normalised
-fn livekit_urls_from(list: Option<&Value>) -> Vec<String> {
+/// A LiveKit SFU's own address, as opposed to that of a service giving out tokens for one
+fn is_sfu_url(url: &str) -> bool {
+    Url::parse(url)
+        .is_ok_and(|url| matches!(url.scheme(), "wss" | "ws") && scheme_allowed(&url, &["wss"]))
+}
+
+/// A call server the homeserver advertises
+#[derive(Clone, Debug, PartialEq)]
+struct CallServer {
+    /// What memberships name it by, normalised
+    url: String,
+    /// The SFU's address as advertised, when it has no service of its own giving out tokens: the
+    /// homeserver does then (MSC4195)
+    sfu: Option<String>,
+}
+
+/// Every LiveKit call server in a list of transports, under the final type (`m.livekit`) or the
+/// older one
+fn call_servers_from(list: Option<&Value>) -> Vec<CallServer> {
     list.and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|t| t.get("type").and_then(Value::as_str) == Some("livekit"))
-        .filter_map(|t| t.get("livekit_service_url").and_then(Value::as_str))
-        .map(normalize_url)
+        .filter(|t| {
+            let kind = t.get("type").and_then(Value::as_str);
+            matches!(kind, Some("m.livekit" | "livekit"))
+        })
+        .filter_map(|t| {
+            let field = |name: &str| t.get(name).and_then(Value::as_str);
+            if let Some(service) = field("livekit_service_url") {
+                return Some(CallServer {
+                    url: normalize_url(service),
+                    sfu: None,
+                });
+            }
+            let sfu = field("url").filter(|url| is_sfu_url(url))?;
+            Some(CallServer {
+                url: normalize_url(sfu),
+                sfu: Some(sfu.to_owned()),
+            })
+        })
         .collect()
 }
 
-fn livekit_from(list: Option<&Value>) -> Option<String> {
-    livekit_urls_from(list).into_iter().next()
+/// The advertised call servers in order of preference. Memberships are written in the older form,
+/// which names a service: without one in the homeserver's own list, those from the older
+/// announcement come first.
+fn preferred_call_servers(listed: Vec<CallServer>, older: Vec<CallServer>) -> Vec<CallServer> {
+    let (mut servers, sfus): (Vec<_>, Vec<_>) = listed
+        .into_iter()
+        .chain(older)
+        .partition(|server| server.sfu.is_none());
+    servers.extend(sfus);
+    servers
+}
+
+/// How the SFU and the media keys know a device: by its ID, or by a hash of it when the
+/// homeserver gives out the tokens (MSC4195)
+fn participant_identity(user_id: &str, device_id: &str, service_url: Option<&str>) -> String {
+    let member_id = format!("{user_id}:{device_id}");
+    if service_url.is_some_and(is_sfu_url) {
+        let input = json!([user_id, member_id]).to_string();
+        STANDARD_NO_PAD.encode(Sha256::digest(input))
+    } else {
+        member_id
+    }
 }
 
 /// Client well-knowns per account, kept for the session
 static WELL_KNOWN: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
-/// LiveKit services each account's homeserver advertised, and when they were discovered
-static RTC_TRANSPORTS: Mutex<Vec<(String, u64, Vec<String>)>> = Mutex::new(Vec::new());
+/// Call servers each account's homeserver advertised, and when they were discovered
+static RTC_TRANSPORTS: Mutex<Vec<(String, u64, Vec<CallServer>)>> = Mutex::new(Vec::new());
 /// Accounts whose server is known to support calls
 static RTC_SUPPORTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -549,10 +611,10 @@ async fn account_well_known(client: &matrix_sdk::Client) -> Option<Value> {
     Some(content)
 }
 
-/// The LiveKit services this account's homeserver advertises: the authenticated RTC transports
-/// endpoint (MSC4143), falling back to the client well-known when the server doesn't implement
-/// it. Cached per account, so member changes don't fetch it again and again.
-async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<String> {
+/// The call servers this account's homeserver advertises: the authenticated RTC transports
+/// endpoint (MSC4143), and the client well-known when that names no LiveKit service. Cached per
+/// account, so member changes don't fetch it again and again.
+async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<CallServer> {
     let Some(user_id) = client.user_id().map(ToString::to_string) else {
         return Vec::new();
     };
@@ -561,55 +623,55 @@ async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<String> {
         .lock()
         .unwrap()
         .iter()
-        .find(|(user, at, urls)| {
-            let ttl = if urls.is_empty() {
+        .find(|(user, at, servers)| {
+            let ttl = if servers.is_empty() {
                 RTC_TRANSPORTS_EMPTY_TTL_MS
             } else {
                 RTC_TRANSPORTS_TTL_MS
             };
             *user == user_id && now.saturating_sub(*at) < ttl
         })
-        .map(|(_, _, urls)| urls.clone());
-    if let Some(urls) = cached {
-        return urls;
+        .map(|(_, _, servers)| servers.clone());
+    if let Some(servers) = cached {
+        return servers;
     }
-    let urls = within(RTC_DISCOVERY_TIMEOUT_MS, async {
-        match client.fetch_rtc_transports().await {
-            Ok(Some(transports)) => transports
-                .into_iter()
-                .filter(|t| t.transport_type() == "livekit")
-                .filter_map(|t| {
-                    t.data()
-                        .get("livekit_service_url")?
-                        .as_str()
-                        .map(normalize_url)
-                })
-                .collect(),
-            // Unsupported (None) or failed: fall back to the well-known call servers
-            Ok(None) | Err(_) => {
-                let well_known = account_well_known(client).await;
-                livekit_urls_from(
-                    well_known
-                        .as_ref()
-                        .and_then(|w| w.get(RTC_FOCI_WELL_KNOWN_KEY)),
-                )
-            }
+    let mut listed = Vec::new();
+    let mut older = Vec::new();
+    // What was found by then counts even if the well-known doesn't answer in time
+    within(RTC_DISCOVERY_TIMEOUT_MS, async {
+        if let Ok(Some(transports)) = client.fetch_rtc_transports().await {
+            listed = call_servers_from(serde_json::to_value(transports).ok().as_ref());
+        }
+        if listed.iter().all(|server| server.sfu.is_some()) {
+            let well_known = account_well_known(client).await;
+            older = call_servers_from(
+                well_known
+                    .as_ref()
+                    .and_then(|w| w.get(RTC_FOCI_WELL_KNOWN_KEY)),
+            );
         }
     })
-    .await
-    .unwrap_or_default();
+    .await;
+    let servers = preferred_call_servers(listed, older);
     let mut transports = RTC_TRANSPORTS.lock().unwrap();
     transports.retain(|(user, _, _)| *user != user_id);
-    transports.push((user_id, now, urls.clone()));
-    urls
+    transports.push((user_id, now, servers.clone()));
+    servers
 }
 
-/// Refuses a call server the homeserver doesn't offer, before any token is sent to it.
-async fn ensure_service_url(client: &matrix_sdk::Client, service_url: &str) -> Result<()> {
+/// Refuses a call server the homeserver doesn't offer, before any token is sent to it. Returns
+/// the SFU's address if the homeserver gives out its tokens.
+async fn ensure_service_url(
+    client: &matrix_sdk::Client,
+    service_url: &str,
+) -> Result<Option<String>> {
     let discovered = discovered_rtc_transports(client).await;
     let homeserver = client.homeserver().host_str().map(ToOwned::to_owned);
     if service_url_allowed(service_url, &discovered, homeserver.as_deref()) {
-        Ok(())
+        Ok(discovered
+            .into_iter()
+            .find(|server| server.url == service_url)
+            .and_then(|server| server.sfu))
     } else {
         Err(Error::Call(
             "this call server isn't offered by the homeserver".into(),
@@ -657,7 +719,7 @@ fn parse_member(event: &Value, own: (&str, &str), now: u64) -> Option<CallMember
         .and_then(|f| f.get("livekit_service_url")?.as_str())
         .map(normalize_url);
     Some(CallMember {
-        identity: format!("{user_id}:{device_id}"),
+        identity: participant_identity(&user_id, &device_id, service_url.as_deref()),
         is_own_device: user_id == own.0 && device_id == own.1,
         membership_event_id: event
             .get("event_id")
@@ -869,6 +931,8 @@ impl Retries {
 
 struct TokenRequest<'a> {
     service_url: &'a str,
+    /// The SFU's address, when the homeserver gives out its tokens
+    sfu: Option<String>,
     room_id: &'a str,
     user_id: &'a str,
     device_id: &'a str,
@@ -959,7 +1023,7 @@ async fn legacy_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Valu
 async fn matrix2_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
     let mut body = json!({
         "room_id": request.room_id,
-        "slot_id": "m.call#ROOM",
+        "slot_id": CALL_SLOT,
         "openid_token": openid,
         "member": {
             "id": request.member_id,
@@ -975,15 +1039,37 @@ async fn matrix2_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Val
     response.json().await.map_err(call_error)
 }
 
-/// The publisher asks the legacy endpoint (it also takes the delayed leave); subscribers try
-/// the newer endpoint first.
+/// The homeserver itself gives out the tokens for an `m.livekit` call server
+async fn homeserver_token(
+    client: &matrix_sdk::Client,
+    request: &TokenRequest<'_>,
+    sfu: &str,
+) -> Result<Value> {
+    let response = client
+        .rtc_livekit_get_token(
+            sfu.to_owned(),
+            parse_room_id(request.room_id)?.to_owned(),
+            CALL_SLOT.to_owned(),
+            // What the others work this device's identity out from (`participant_identity`)
+            format!("{}:{}", request.user_id, request.device_id),
+            None,
+        )
+        .await?;
+    Ok(json!({ "url": sfu, "jwt": response.jwt }))
+}
+
+/// Without a homeserver giving out tokens, the publisher asks the legacy endpoint (it also takes
+/// the delayed leave); subscribers try the newer endpoint first.
 async fn request_sfu_config(
     client: &matrix_sdk::Client,
     request: TokenRequest<'_>,
     publisher: bool,
 ) -> Result<SfuConfig> {
-    let mut body = None;
-    if !publisher {
+    let mut body = match &request.sfu {
+        Some(sfu) => Some(homeserver_token(client, &request, sfu).await?),
+        None => None,
+    };
+    if body.is_none() && !publisher {
         if let Ok(openid) = openid_token(client).await {
             body = matrix2_token(&request, &openid).await.ok();
         }
@@ -1030,6 +1116,7 @@ impl MudrixClient {
             .await
             .into_iter()
             .next()
+            .map(|server| server.url)
     }
 
     /// Whether calls can work here. Lenient: only a readable well-known
@@ -1041,10 +1128,12 @@ impl MudrixClient {
         if RTC_SUPPORTED.lock().unwrap().contains(&user_id) {
             return true;
         }
-        let supported = self.livekit_transport().await.is_some()
+        let supported = self.has_livekit_transport().await
             || match self.client_well_known().await {
                 None => true,
-                Some(well_known) => livekit_from(well_known.get(RTC_FOCI_WELL_KNOWN_KEY)).is_some(),
+                Some(well_known) => {
+                    !call_servers_from(well_known.get(RTC_FOCI_WELL_KNOWN_KEY)).is_empty()
+                }
             };
         if supported {
             RTC_SUPPORTED.lock().unwrap().push(user_id);
@@ -1052,17 +1141,10 @@ impl MudrixClient {
         supported
     }
 
-    async fn livekit_transport(&self) -> Option<String> {
-        let transports = self.sdk().discover_rtc_transports().await.ok().flatten()?;
-        transports.into_iter().find_map(|t| {
-            if t.transport_type() != "livekit" {
-                return None;
-            }
-            t.data()
-                .get("livekit_service_url")?
-                .as_str()
-                .map(normalize_url)
-        })
+    async fn has_livekit_transport(&self) -> bool {
+        let transports = self.sdk().discover_rtc_transports().await.ok().flatten();
+        let transports = transports.and_then(|list| serde_json::to_value(list).ok());
+        !call_servers_from(transports.as_ref()).is_empty()
     }
 
     /// The account server's `.well-known/matrix/client`, fetched once per session; `None`
@@ -1126,10 +1208,11 @@ impl MudrixClient {
         let (user_id, device_id) = self.own_device();
         let service_url = normalize_url(service_url);
         // No OpenID token goes anywhere the homeserver didn't advertise
-        ensure_service_url(self.sdk(), &service_url).await?;
+        let sfu = ensure_service_url(self.sdk(), &service_url).await?;
         let member_id = format!("{user_id}:{device_id}");
         let request = TokenRequest {
             service_url: &service_url,
+            sfu: sfu.clone(),
             room_id: room_id.as_str(),
             user_id: &user_id,
             device_id: &device_id,
@@ -1141,6 +1224,7 @@ impl MudrixClient {
             Err(_) => {
                 let request = TokenRequest {
                     service_url: &service_url,
+                    sfu,
                     room_id: room_id.as_str(),
                     user_id: &user_id,
                     device_id: &device_id,
@@ -1192,7 +1276,8 @@ impl MudrixClient {
         let session = CallSession {
             client: self.sdk().clone(),
             state_key: format!("_{user_id}_{device_id}_m.call"),
-            identity: format!("{user_id}:{device_id}"),
+            identity: participant_identity(&user_id, &device_id, Some(&service_url)),
+            membership_id: format!("{user_id}:{device_id}"),
             member_id: random_uuid()?,
             user_id,
             device_id,
@@ -1496,11 +1581,12 @@ pub(crate) async fn incoming_call(
 }
 
 /// A media key another device of the call sent this one. Keys only count when they arrived
-/// encrypted from the device they claim.
+/// encrypted from the device they claim. `service_url` is where the call's media goes.
 fn received_key(
     raw: &Raw<AnyToDeviceEvent>,
     info: Option<&EncryptionInfo>,
     room_id: &matrix_sdk::ruma::RoomId,
+    service_url: &str,
 ) -> Option<CallEvent> {
     let info = info?;
     let event = raw.deserialize_as_unchecked::<Value>().ok()?;
@@ -1520,7 +1606,7 @@ fn received_key(
     let index = content.pointer("/keys/index").and_then(Value::as_u64)?;
     let key = content.pointer("/keys/key").and_then(Value::as_str)?;
     Some(CallEvent::Key {
-        identity: format!("{}:{claimed}", info.sender),
+        identity: participant_identity(info.sender.as_str(), claimed, Some(service_url)),
         index: index as u32,
         key: key.to_owned(),
     })
@@ -1725,7 +1811,10 @@ pub struct CallSession {
     client: matrix_sdk::Client,
     room: Room,
     state_key: String,
+    /// How the SFU and the media keys know this device
     identity: String,
+    /// How the membership and the key messages name this device: `@user:server:DEVICE`
+    membership_id: String,
     /// Identifies this session to the newer token endpoint
     member_id: String,
     user_id: String,
@@ -1752,13 +1841,16 @@ impl CallSession {
     /// Collects the media keys that arrive until `run` takes over
     fn keep_early_keys(&self) {
         let room_id = self.room.room_id().to_owned();
+        let service_url = self.service_url.clone();
         let early = self.early_keys.clone();
         let handle = self.client.add_event_handler(
             move |raw: Raw<AnyToDeviceEvent>, encryption_info: Option<EncryptionInfo>| {
                 let early = early.clone();
                 let room_id = room_id.clone();
+                let service_url = service_url.clone();
                 async move {
-                    if let Some(key) = received_key(&raw, encryption_info.as_ref(), &room_id) {
+                    let info = encryption_info.as_ref();
+                    if let Some(key) = received_key(&raw, info, &room_id, &service_url) {
                         early.lock().unwrap().keys.push(key);
                     }
                 }
@@ -1848,7 +1940,7 @@ impl CallSession {
     pub async fn sfu_config(&self, service_url: &str, publisher: bool) -> Result<SfuConfig> {
         let service_url = normalize_url(service_url);
         // No OpenID token goes anywhere the homeserver didn't advertise
-        ensure_service_url(&self.client, &service_url).await?;
+        let sfu = ensure_service_url(&self.client, &service_url).await?;
         let delay = if publisher {
             self.delay_id().map(|id| {
                 (
@@ -1867,6 +1959,7 @@ impl CallSession {
         let delayed = delay.is_some();
         let request = TokenRequest {
             service_url: &service_url,
+            sfu,
             room_id: self.room.room_id().as_str(),
             user_id: &self.user_id,
             device_id: &self.device_id,
@@ -1903,7 +1996,7 @@ impl CallSession {
             "call_id": "",
             "scope": "m.room",
             "device_id": self.device_id,
-            "membershipID": self.identity,
+            "membershipID": self.membership_id,
             "expires": expires,
             "m.call.intent": self.intent,
             "focus_active": { "type": "livekit", "focus_selection": "multi_sfu" },
@@ -2115,13 +2208,16 @@ impl CallSession {
         let (key_sender, key_receiver) = futures_channel::mpsc::unbounded();
         let key_sender_for_wake = key_sender.clone();
         let room_id = self.room.room_id().to_owned();
+        let service_url = self.service_url.clone();
         let key_handle = self.client.add_event_handler({
             let key_sender = key_sender.clone();
             move |raw: Raw<AnyToDeviceEvent>, encryption_info: Option<EncryptionInfo>| {
                 let key_sender = key_sender.clone();
                 let room_id = room_id.clone();
+                let service_url = service_url.clone();
                 async move {
-                    if let Some(key) = received_key(&raw, encryption_info.as_ref(), &room_id) {
+                    let info = encryption_info.as_ref();
+                    if let Some(key) = received_key(&raw, info, &room_id, &service_url) {
                         let _ = key_sender.unbounded_send(Input::Key(key));
                     }
                 }
@@ -2747,7 +2843,7 @@ impl CallSession {
             let content = json!({
                 "keys": { "index": key.index, "key": encoded },
                 "room_id": self.room.room_id(),
-                "member": { "claimed_device_id": self.device_id, "id": self.identity },
+                "member": { "claimed_device_id": self.device_id, "id": self.membership_id },
                 "session": { "application": "m.call", "call_id": "", "scope": "m.room" },
                 "sent_ts": now,
             });
@@ -3125,8 +3221,84 @@ mod tests {
     #[test]
     fn finds_livekit_foci_leniently() {
         let foci = json!([{ "type": "other" }, { "type": "livekit", "livekit_service_url": " https://sfu.x// " }]);
-        assert_eq!(livekit_from(Some(&foci)).as_deref(), Some("https://sfu.x"));
-        assert_eq!(livekit_from(Some(&json!({}))), None);
+        assert_eq!(call_servers_from(Some(&foci)), [service("https://sfu.x")]);
+        assert_eq!(call_servers_from(Some(&json!({}))), []);
+    }
+
+    fn service(url: &str) -> CallServer {
+        CallServer {
+            url: url.to_owned(),
+            sfu: None,
+        }
+    }
+
+    fn sfu(url: &str, advertised: &str) -> CallServer {
+        CallServer {
+            url: url.to_owned(),
+            sfu: Some(advertised.to_owned()),
+        }
+    }
+
+    #[test]
+    fn finds_call_servers_under_both_names() {
+        // As the SDK reads and writes them
+        let read = |transports: Value| {
+            let list: Vec<matrix_sdk::ruma::api::client::rtc::RtcTransport> =
+                serde_json::from_value(transports).unwrap();
+            call_servers_from(Some(&serde_json::to_value(list).unwrap()))
+        };
+        let older = json!({ "type": "livekit", "livekit_service_url": "https://jwt.x/" });
+        let last = json!({ "type": "m.livekit", "url": "wss://sfu.x/" });
+        let both = json!({ "type": "m.livekit", "url": "wss://sfu.x", "livekit_service_url": "https://jwt.x" });
+        let (jwt, own) = (service("https://jwt.x"), sfu("wss://sfu.x", "wss://sfu.x/"));
+        assert_eq!(read(json!([older])), std::slice::from_ref(&jwt));
+        assert_eq!(read(json!([last])), std::slice::from_ref(&own));
+        assert_eq!(read(json!([last, older])), [own, jwt.clone()]);
+        assert_eq!(read(json!([both])), [jwt]);
+        assert_eq!(
+            read(json!([{ "type": "livekit", "url": "wss://sfu.x" }])),
+            [sfu("wss://sfu.x", "wss://sfu.x")]
+        );
+        // Nothing known, so the older announcement is asked
+        assert_eq!(
+            read(json!([{ "type": "m.other", "url": "wss://sfu.x" }])),
+            []
+        );
+        assert_eq!(
+            read(json!([{ "type": "m.livekit", "url": "https://sfu.x" }])),
+            []
+        );
+    }
+
+    #[test]
+    fn call_servers_others_can_use_come_first() {
+        let (jwt, own) = (service("https://jwt.x"), sfu("wss://sfu.x", "wss://sfu.x"));
+        assert_eq!(
+            preferred_call_servers(vec![own.clone(), jwt.clone()], vec![]),
+            [jwt.clone(), own.clone()]
+        );
+        assert_eq!(
+            preferred_call_servers(vec![own.clone()], vec![jwt.clone()]),
+            [jwt.clone(), own.clone()]
+        );
+        assert_eq!(preferred_call_servers(vec![], vec![jwt.clone()]), [jwt]);
+        assert_eq!(preferred_call_servers(vec![own.clone()], vec![]), [own]);
+    }
+
+    #[test]
+    fn homeserver_tokens_come_with_hashed_identities() {
+        // The hash is the one of MSC4195's test vectors: JSON without spaces, unpadded base64
+        let hash = |user: &str, member: &str| {
+            STANDARD_NO_PAD.encode(Sha256::digest(json!([user, member]).to_string()))
+        };
+        assert_eq!(
+            hash("@alice:example.com", "memberABC"),
+            "M3VnsLXrkbxIDINXO64u8PZzFyD9ZYFiQULR2dshWYs"
+        );
+        let identity = |url| participant_identity("@a:x", "DEV", url);
+        assert_eq!(identity(None), "@a:x:DEV");
+        assert_eq!(identity(Some("https://jwt.x")), "@a:x:DEV");
+        assert_eq!(identity(Some("wss://sfu.x")), hash("@a:x", "@a:x:DEV"));
     }
 
     #[test]
@@ -3142,10 +3314,22 @@ mod tests {
 
     #[test]
     fn trusts_only_discovered_or_homeserver_sfus() {
-        let sfu = "https://sfu.example.net".to_owned();
-        let discovered = [sfu.clone()];
+        let discovered = [
+            service("https://sfu.example.net"),
+            sfu("wss://sfu.example.net", "wss://sfu.example.net/"),
+        ];
         assert!(service_url_allowed(
-            &sfu,
+            "wss://sfu.example.net",
+            &discovered,
+            None
+        ));
+        assert!(!service_url_allowed(
+            "wss://other.example.net",
+            &discovered,
+            None
+        ));
+        assert!(service_url_allowed(
+            "https://sfu.example.net",
             &discovered,
             Some("matrix.example.org")
         ));

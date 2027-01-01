@@ -172,7 +172,10 @@ data class CallHistoryView(
 data class CallMember(
     val userId: String,
     val deviceId: String,
-    /** How the SFU and the media keys know this device: `@user:server:DEVICE` */
+    /**
+     * How the SFU and the media keys know this device: `@user:server:DEVICE`, or a hash of it
+     * when the homeserver gives out the call server's tokens
+     */
     val identity: String,
     /** The LiveKit service this device publishes to */
     val serviceUrl: String? = null,
