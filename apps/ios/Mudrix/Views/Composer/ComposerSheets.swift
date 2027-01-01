@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import CoreLocation
 import MapKit
 import SwiftUI
@@ -212,29 +213,65 @@ struct LocationShareSheet: View {
     }
 }
 
+/// Records a voice message, then keeps it until it is sent or deleted. Nothing leaves here without `startSending`.
 @MainActor
 final class VoiceRecorder: NSObject, ObservableObject {
-    enum State: Equatable { case idle, requesting, recording, paused, denied, failed }
+    enum State: Equatable {
+        case idle, requesting, recording, paused, recorded, sending, denied, failed, tooShort
 
-    @Published var state = State.idle
-    @Published var elapsed: TimeInterval = 0
-    @Published var samples: [Float] = []
+        /// The composer shows the recorder in place of the message field
+        var isOpen: Bool { self == .recording || self == .paused || self == .recorded || self == .sending }
+
+        /// What to tell the user
+        var problem: String? {
+            switch self {
+            case .denied: return String(localized: "settings.voiceVideo.testFailed")
+            case .failed: return String(localized: "composer.voice.failed")
+            case .tooShort: return String(localized: "composer.voice.tooShort")
+            case .idle, .requesting, .recording, .paused, .recorded, .sending: return nil
+            }
+        }
+    }
+
+    struct Recording: Equatable {
+        let url: URL
+        let duration: TimeInterval
+        let waveform: [Float]
+    }
+
+    /// Anything shorter is a slip of the finger
+    private static let minimumDuration: TimeInterval = 0.5
+
+    @Published private(set) var state = State.idle
+    @Published private(set) var elapsed: TimeInterval = 0
+    @Published private(set) var samples: [Float] = []
+    /// The finished recording, from `stop` until it is sent or deleted
+    @Published private(set) var recording: Recording?
+    /// Plays `recording`
+    let playback = AudioPlayback()
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
-    private(set) var fileURL: URL?
+    private var interruptions: Set<AnyCancellable> = []
 
     func start() async {
+        guard !state.isOpen, state != .requesting else { return }
         state = .requesting
-        guard await AVAudioApplication.requestRecordPermission() else {
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        // The composer may have gone while the question was up
+        guard state == .requesting else { return }
+        guard allowed else {
             state = .denied
             return
         }
         AudioPlayback.pauseCurrent()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-            try session.setActive(true)
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
+            // A call in this app has set the session up already, and goes on beside the recording
+            if !AppServices.calls.isInCall {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+                try session.setActive(true)
+            }
             let recorder = try AVAudioRecorder(url: url, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 48_000,
@@ -242,18 +279,29 @@ final class VoiceRecorder: NSObject, ObservableObject {
                 AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
             ])
             recorder.isMeteringEnabled = true
-            recorder.record()
             self.recorder = recorder
-            fileURL = url
-            samples = []
-            elapsed = 0
-            state = .recording
-            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-                Task { @MainActor in self?.tick() }
+            guard recorder.record() else {
+                fail(url)
+                return
             }
         } catch {
-            state = .failed
+            fail(url)
+            return
         }
+        samples = []
+        elapsed = 0
+        state = .recording
+        keepScreenOn(true)
+        watchInterruptions()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+    }
+
+    private func fail(_ url: URL) {
+        endSession()
+        try? FileManager.default.removeItem(at: url)
+        state = .failed
     }
 
     func togglePause() {
@@ -266,26 +314,84 @@ final class VoiceRecorder: NSObject, ObservableObject {
             recorder.record()
             state = .recording
         }
+        keepScreenOn(state == .recording)
     }
 
-    func finish() -> (url: URL, duration: TimeInterval, waveform: [Float])? {
-        guard let recorder, let fileURL else { return nil }
+    /// Ends the recording and keeps it to listen to, send or delete
+    func stop(forCall: Bool = false) {
+        guard let recorder else { return }
         let duration = recorder.currentTime > 0 ? recorder.currentTime : elapsed
         recorder.stop()
-        reset()
-        return (fileURL, duration, WaveformView.resample(samples, to: 100))
+        endSession(forCall: forCall)
+        finish(Recording(url: recorder.url, duration: duration, waveform: WaveformView.resample(samples, to: 100)))
     }
 
+    func finish(_ finished: Recording) {
+        guard finished.duration >= Self.minimumDuration,
+              FileManager.default.fileExists(atPath: finished.url.path) else {
+            try? FileManager.default.removeItem(at: finished.url)
+            state = .tooShort
+            return
+        }
+        elapsed = finished.duration
+        recording = finished
+        state = .recorded
+    }
+
+    /// The recording to send. It stays here until `sendEnded`, so one that fails to go is not lost
+    func startSending() -> Recording? {
+        guard state == .recorded else { return nil }
+        playback.stop()
+        state = .sending
+        return recording
+    }
+
+    /// Lets go of `sending` when it went or its composer is gone; otherwise it waits here again.
+    /// False when it is lost: not sent, and no composer left to keep it.
+    @discardableResult
+    func sendEnded(_ sending: Recording, sent: Bool) -> Bool {
+        let waiting = recording == sending
+        if sent || !waiting { try? FileManager.default.removeItem(at: sending.url) }
+        if waiting {
+            if sent { recording = nil }
+            state = sent ? .idle : .recorded
+        }
+        return sent || waiting
+    }
+
+    /// Deletes the recording, finished or not; one on its way can no longer be taken back
     func cancel() {
-        recorder?.stop()
-        recorder?.deleteRecording()
-        reset()
-        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        guard state != .sending else { return }
+        if let recorder {
+            recorder.stop()
+            recorder.deleteRecording()
+            endSession()
+        }
+        playback.stop()
+        if let recording { try? FileManager.default.removeItem(at: recording.url) }
+        recording = nil
+        state = .idle
     }
 
-    /// The composer going away: an active recording is cancelled and its file taken, as [cancel] does
+    /// The composer going away: nothing may keep recording (or its file) past it, except what is being sent
     func dispose() {
-        if recorder != nil { cancel() }
+        if state == .sending {
+            recording = nil
+            state = .idle
+        }
+        cancel()
+    }
+
+    /// What to tell the user, once: the next recording can fail the same way and has to say so again
+    func takeProblem() -> String? {
+        guard let problem = state.problem else { return nil }
+        state = .idle
+        return problem
+    }
+
+    /// The time next to the waveform: what is left while it plays, the whole length otherwise
+    nonisolated static func shownSeconds(duration: TimeInterval, progress: Double, playing: Bool) -> TimeInterval {
+        (playing ? duration * (1 - progress) : duration).rounded()
     }
 
     /// Whether [name] is one of the temporary voice recordings kept in the temporary directory
@@ -303,16 +409,51 @@ final class VoiceRecorder: NSObject, ObservableObject {
         }
     }
 
-    private func reset() {
+    /// What ends a recording without a tap: a phone call, the app leaving the screen and a call in this app
+    private func watchInterruptions() {
+        let center = NotificationCenter.default
+        center.publisher(for: AVAudioSession.interruptionNotification)
+            .filter { note in
+                note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
+            }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.stop() }
+            .store(in: &interruptions)
+        center.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in self?.stop() }
+            .store(in: &interruptions)
+        AppServices.calls.$state
+            .map { $0 == .joining || $0 == .joined }
+            .removeDuplicates()
+            .dropFirst()
+            .filter { $0 }
+            .sink { [weak self] _ in self?.stop(forCall: true) }
+            .store(in: &interruptions)
+    }
+
+    /// The audio session stays as it is when a call in this app uses it, or is about to
+    private func endSession(forCall: Bool = false) {
         timer?.invalidate()
         timer = nil
         recorder = nil
-        state = .idle
+        interruptions = []
+        keepScreenOn(false)
+        guard !forCall, !AppServices.calls.isInCall else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Talking touches nothing, and a screen that turns off would end the recording
+    private func keepScreenOn(_ on: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = on || AppServices.calls.isInCall
     }
 
     private func tick() {
         guard let recorder, state == .recording else { return }
+        // The system stopped it, for example when its microphone was unplugged
+        guard recorder.isRecording else {
+            stop()
+            return
+        }
         recorder.updateMeters()
         let power = recorder.averagePower(forChannel: 0)
         samples.append(max(0.05, min(1, pow(10, power / 40))))

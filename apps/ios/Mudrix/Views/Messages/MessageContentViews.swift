@@ -473,7 +473,8 @@ final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
             guard let self, !Task.isCancelled else { return }
             isLoading = false
             guard let url else { return }
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
+            // A call keeps its session, or its microphone would go silent
+            if !AppServices.calls.isInCall { try? AVAudioSession.sharedInstance().setCategory(.playback) }
             player = try? AVAudioPlayer(contentsOf: url)
             player?.delegate = self
             play()

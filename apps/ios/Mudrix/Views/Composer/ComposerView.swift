@@ -72,11 +72,13 @@ struct ComposerView: View {
     }
     private var canSend: Bool { (!trimmed.isEmpty || !attachments.isEmpty || editing?.hasEditableCaption == true) && preparing == 0 }
     @State private var preparing = 0
-    private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
 
     var body: some View {
         composer
             .modifier(PickerLiftOffset(lift: pickerKeyboard.lift))
+            .onChange(of: recorder.state) {
+                if let problem = recorder.takeProblem() { timeline.sendError = problem }
+            }
             // Searching needs the keyboard, so the picker opens full height and the keyboard covers its bottom
             .sheet(isPresented: Binding(get: { pickerSearching }, set: { if !$0 { setSearching(false) } })) {
                 if let pickerTab {
@@ -162,21 +164,18 @@ struct ComposerView: View {
                     .onTapGesture { timeline.sendError = nil }
                     .task(id: error) { try? await Task.sleep(for: .seconds(5)); timeline.sendError = nil }
             }
-            if isRecording {
-                recordingBar
-                    .floatingGlass(in: Capsule())
+            if recorder.state.isOpen {
+                VStack(spacing: WZ.Space.space0) {
+                    replyBar
+                    VoiceBar(recorder: recorder, playback: recorder.playback, onSend: sendRecording)
+                }
+                .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
             } else {
                 // The buttons at the sides stay level with the text, not with a formatting bar under it
                 HStack(alignment: .composerTextRow, spacing: WZ.Space.space4) {
                     if editing == nil { plusBubble }
                     VStack(spacing: WZ.Space.space0) {
-                        if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
-                                                    title: replyTo.senderName, text: replyTo.summary,
-                                                    emotes: replyTo.rich?.emoticons ?? [:],
-                                                    name: (replyTo.senderName, roomRoles.color(of: replyTo.sender)
-                                                           ?? theme.nameColor(replyTo.colorId, colored: prefs.colorUsernames))) {
-                            self.replyTo = nil
-                        } }
+                        replyBar
                         if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary,
                                                     emotes: editing.rich?.emoticons ?? [:]) {
                             self.editing = nil
@@ -229,7 +228,7 @@ struct ComposerView: View {
         .padding(.top, WZ.Space.space2)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting)
-        .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
+        .animation(.spring(duration: WZ.MotionDuration.slow), value: recorder.state.isOpen)
         // The picker opens as tall as the keyboard, so swapping them doesn't move the composer
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard pickerTab == nil, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
@@ -262,8 +261,8 @@ struct ComposerView: View {
         // the draft while it is still this account's
         .onDisappear {
             timeline.cancelPreuploads()
-            // A recording still running when the composer goes away is cancelled with its file
-            if isRecording { recorder.cancel() }
+            // A recording, running or waiting to be sent, belongs to this composer: it goes with its file
+            recorder.dispose()
             DraftStore.shared.flush()
         }
         .onChange(of: editing?.id) { _, _ in
@@ -278,7 +277,7 @@ struct ComposerView: View {
                 focused = true
             }
         }
-        .onChange(of: replyTo?.id) { _, id in if id != nil { focused = true } }
+        .onChange(of: replyTo?.id) { _, id in if id != nil, !recorder.state.isOpen { focused = true } }
         .sheet(isPresented: $showPacks, onDismiss: { Task { await packStore.load(session: session, roomId: room.id) } }) {
             NavigationStack {
                 RoomPacksView(roomId: room.id)
@@ -677,6 +676,18 @@ struct ComposerView: View {
         return result
     }
 
+    @ViewBuilder
+    private var replyBar: some View {
+        if let replyTo {
+            contextBar(icon: "ph-arrow-bend-up-left-regular", title: replyTo.senderName, text: replyTo.summary,
+                       emotes: replyTo.rich?.emoticons ?? [:],
+                       name: (replyTo.senderName, roomRoles.color(of: replyTo.sender)
+                              ?? theme.nameColor(replyTo.colorId, colored: prefs.colorUsernames))) {
+                self.replyTo = nil
+            }
+        }
+    }
+
     private func contextBar(icon: String, title: String, text: String, emotes: [String: String] = [:],
                             name: (String, Color)? = nil, onClose: @escaping () -> Void) -> some View {
         HStack(spacing: WZ.Space.space4) {
@@ -963,49 +974,21 @@ struct ComposerView: View {
         }
     }
 
-    private var recordingBar: some View {
-        HStack(spacing: WZ.Space.space4) {
-            Button {
-                recorder.cancel()
-            } label: {
-                Image("ph-trash-regular").font(.system(size: WZ.SizeIcon.md)).frame(width: WZ.Space.space10, height: WZ.Space.space10).minTouchTarget()
+    private func sendRecording() {
+        guard let recording = recorder.startSending() else { return }
+        let reply = replyTo?.eventId
+        sent += 1
+        focused = false
+        Task {
+            let went = await timeline.sendVoiceMessage(at: recording.url, duration: recording.duration,
+                                                       waveform: recording.waveform, replyTo: reply)
+            if !recorder.sendEnded(recording, sent: went) {
+                // The chat was left, and its own notice with it
+                CopyToast.shared.show(String(localized: "timeline.sendFailedGeneric"), .error)
             }
-            .foregroundStyle(theme.error)
-            .accessibilityLabel(String(localized: "composer.voice.cancel"))
-            Circle().fill(recorder.state == .recording ? theme.danger : theme.textMuted).frame(width: WZ.Space.space4, height: WZ.Space.space4)
-            Text(Duration.seconds(recorder.elapsed).formatted(.time(pattern: .minuteSecond)))
-                .font(.wizard(WZ.FontSize.md).monospacedDigit())
-                .foregroundStyle(theme.textPrimary)
-            WaveformView(samples: Array(recorder.samples.suffix(60)), progress: 1)
-                .frame(height: WZ.Space.space8)
-            Button {
-                recorder.togglePause()
-            } label: {
-                Image(recorder.state == .recording ? "ph-pause-fill" : "ph-record-regular")
-                    .font(.system(size: WZ.SizeIcon.md)).frame(width: WZ.Space.space9, height: WZ.Space.space10).minTouchTarget()
-            }
-            .foregroundStyle(theme.textMuted)
-            .accessibilityLabel(recorder.state == .recording ? String(localized: "composer.voice.pause") : String(localized: "composer.voice.resume"))
-            Button {
-                guard let result = recorder.finish() else { return }
-                let reply = replyTo?.eventId
-                replyTo = nil
-                sent += 1
-                focused = false
-                Task {
-                    await timeline.sendVoiceMessage(at: result.url, duration: result.duration,
-                                                    waveform: result.waveform, replyTo: reply)
-                }
-            } label: {
-                Image("ph-arrow-circle-up-regular")
-                    .font(.system(size: WZ.SizeIcon.xl))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(theme.textOnAccent, theme.accent)
-            }
-            .accessibilityLabel(String(localized: "composer.voice.send"))
+            // Not a reply picked meanwhile
+            if went, replyTo?.eventId == reply { replyTo = nil }
         }
-        .padding(.horizontal, WZ.Space.space4)
-        .frame(minHeight: WZ.Space.space11)
     }
 
     private enum Suggestion: Identifiable {
@@ -1485,5 +1468,77 @@ struct CameraPicker: UIViewControllerRepresentable {
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
+    }
+}
+
+/// The voice recorder in the message field's place: recording, then listening to it before it is sent
+private struct VoiceBar: View {
+    @ObservedObject var recorder: VoiceRecorder
+    @ObservedObject var playback: AudioPlayback
+    let onSend: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space4) {
+            button("ph-trash-regular", String(localized: "composer.voice.cancel"), theme.error) { recorder.cancel() }
+                .disabled(recorder.state == .sending)
+            if let recording = recorder.recording {
+                preview(recording)
+            } else {
+                live
+            }
+        }
+        .padding(.horizontal, WZ.Space.space4)
+        .frame(minHeight: WZ.Space.space11)
+    }
+
+    @ViewBuilder
+    private var live: some View {
+        let running = recorder.state == .recording
+        Circle().fill(running ? theme.danger : theme.textMuted).frame(width: WZ.Space.space4, height: WZ.Space.space4)
+        time(recorder.elapsed)
+        WaveformView(samples: Array(recorder.samples.suffix(60)), progress: 1)
+            .frame(height: WZ.Space.space8)
+        button(running ? "ph-pause-fill" : "ph-record-regular",
+               running ? String(localized: "composer.voice.pause") : String(localized: "composer.voice.resume"),
+               theme.textMuted) { recorder.togglePause() }
+        button("ph-stop-fill", String(localized: "composer.voice.stop"), theme.accent) { recorder.stop() }
+    }
+
+    @ViewBuilder
+    private func preview(_ recording: VoiceRecorder.Recording) -> some View {
+        button(playback.isPlaying ? "ph-pause-fill" : "ph-play-fill",
+               playback.isPlaying ? String(localized: "voiceMessagePlayer.pause") : String(localized: "voiceMessagePlayer.play"),
+               theme.textPrimary) { playback.toggle { recording.url } }
+            .disabled(recorder.state == .sending)
+        time(VoiceRecorder.shownSeconds(duration: recording.duration, progress: playback.progress, playing: playback.isPlaying))
+        WaveformView(samples: recording.waveform, progress: playback.progress)
+            .frame(height: WZ.Space.space8)
+        if recorder.state == .sending {
+            ProgressView().minTouchTarget()
+        } else {
+            Button(action: onSend) {
+                Image("ph-arrow-circle-up-regular")
+                    .font(.system(size: WZ.SizeIcon.xl))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(theme.textOnAccent, theme.accent)
+                    .minTouchTarget()
+            }
+            .accessibilityLabel(String(localized: "composer.voice.send"))
+        }
+    }
+
+    private func button(_ icon: String, _ label: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(icon).font(.system(size: WZ.SizeIcon.md)).frame(width: WZ.Space.space10, height: WZ.Space.space10).minTouchTarget()
+        }
+        .foregroundStyle(color)
+        .accessibilityLabel(label)
+    }
+
+    private func time(_ seconds: TimeInterval) -> some View {
+        Text(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
+            .font(.wizard(WZ.FontSize.md).monospacedDigit())
+            .foregroundStyle(theme.textPrimary)
     }
 }

@@ -1295,11 +1295,12 @@ final class TimelineModel: ObservableObject {
         uploads[index].progress = nil
     }
 
-    /// Whether the voice message went. The recording is a temporary file: it goes once the send is done, sent or not
-    @discardableResult
+    /// Whether the voice message is in the send queue. Until then the file has to stay, and deleting it is the caller's job
     func sendVoiceMessage(at url: URL, duration: TimeInterval, waveform: [Float], replyTo: String?) async -> Bool {
-        defer { try? FileManager.default.removeItem(at: url) }
-        guard let timeline = await opened() else { return false }
+        guard let timeline = await opened() else {
+            sendError = String(localized: "timeline.sendFailedGeneric")
+            return false
+        }
         let options = AttachmentOptions(
             filename: url.lastPathComponent,
             mimetype: "audio/mp4",

@@ -140,6 +140,8 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
             BackgroundSync.watchForeground()
             // Answers to notifications can start the app without a screen
             _ = AppServices.notifier
+            // A recording that was waiting when the app was killed has no composer to go back to
+            VoiceRecorder.purgeRecordings()
         }
         return true
     }
