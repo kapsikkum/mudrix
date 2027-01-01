@@ -40,6 +40,7 @@ use matrix_sdk_ui::timeline::{
     TimelineItemKind, VirtualTimelineItem,
 };
 use serde::Serialize;
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     content::{
@@ -50,6 +51,7 @@ use crate::{
     image_groups::{self, ImageGroup, MemberSummary, Shaper, TimelineDisplay},
     live_location::LiveLocationView,
     persona::{persona_in, PersonaView},
+    readers::Readers,
     Error, ListDiff, MudrixClient, Result,
 };
 
@@ -140,7 +142,7 @@ pub struct Reaction {
     pub senders: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ReadReceiptView {
@@ -1260,6 +1262,14 @@ impl TimelineEntry {
             if let Some(found) = running.iter().find(|r| r.event_id == share.event_id) {
                 *share = found.clone();
             }
+        }
+        self
+    }
+
+    /// `None` keeps the receipts the SDK has
+    fn with_readers(mut self, readers: Option<&[ReadReceiptView]>) -> Self {
+        if let (TimelineEntry::Event { read_by, .. }, Some(readers)) = (&mut self, readers) {
+            *read_by = readers.to_vec();
         }
         self
     }
@@ -3082,6 +3092,7 @@ impl RoomTimeline {
             futures_channel::mpsc::unbounded::<(OwnedEventId, serde_json::Value)>();
         let sdk = self.room.client();
         let room_id = self.room.room_id();
+        let mut room_updates = sdk.subscribe_to_room_updates(room_id);
         let _poll_response_guard =
             sdk.event_handler_drop_guard(sdk.add_room_event_handler(room_id, {
                 let poll_tx = poll_tx.clone();
@@ -3162,6 +3173,12 @@ impl RoomTimeline {
             if groupable {
                 deleted_replies.update(&self.room, &shown).await;
             }
+            let mut readers = match self.kind {
+                TimelineKind::Pinned => Readers::off(),
+                TimelineKind::Event { .. } => Readers::new(None, false),
+                _ => Readers::new(self.thread_root.as_deref(), focused.is_none()),
+            };
+            readers.update(&self.room, &shown, &deleted_replies).await;
             let mut threads = ThreadCounts::default();
             let mut thread_counts = FuturesUnordered::new();
             let outdated = threads.outdated(&shown);
@@ -3188,6 +3205,7 @@ impl RoomTimeline {
                         .with_call(calls.get(item_id(item)))
                         .with_poll(polls.poll_view(item))
                         .with_live_location(&live)
+                        .with_readers(readers.of(item_id(item)))
                 })
                 .collect();
             drop(personas);
@@ -3217,6 +3235,7 @@ impl RoomTimeline {
                     PollUpdated(OwnedEventId, PollView),
                     PollEvent(OwnedEventId, serde_json::Value),
                     LiveLocations,
+                    Readers,
                 }
                 let next_wake = {
                     let display_changed = std::pin::pin!(display_changes.changed());
@@ -3245,11 +3264,27 @@ impl RoomTimeline {
                         }
                     });
                     let live_changed = std::pin::pin!(live_changes.changed());
+                    let read = std::pin::pin!(async {
+                        loop {
+                            match room_updates.recv().await {
+                                Ok(update) if readers.receive(&update) => return,
+                                Ok(_) => {}
+                                Err(RecvError::Lagged(_)) => {
+                                    readers.outdate();
+                                    return;
+                                }
+                                Err(RecvError::Closed) => std::future::pending().await,
+                            }
+                        }
+                    });
                     match select(
                         stream.next(),
                         select(
                             select(display_changed, select(counted, server_threads)),
-                            select(select(poll_loaded, live_changed), poll_arrived),
+                            select(
+                                select(poll_loaded, live_changed),
+                                select(poll_arrived, read),
+                            ),
                         ),
                     )
                     .await
@@ -3278,9 +3313,13 @@ impl RoomTimeline {
                             _,
                         )) => Wake::LiveLocations,
                         Either::Right((
-                            Either::Right((Either::Right(((poll_id, raw), _)), _)),
+                            Either::Right((Either::Right((Either::Left((event, _)), _)), _)),
                             _,
-                        )) => Wake::PollEvent(poll_id, raw),
+                        )) => Wake::PollEvent(event.0, event.1),
+                        Either::Right((
+                            Either::Right((Either::Right((Either::Right(_), _)), _)),
+                            _,
+                        )) => Wake::Readers,
                     }
                 };
                 let diffs = match next_wake {
@@ -3309,7 +3348,8 @@ impl RoomTimeline {
                                 .with_call(calls.get(item_id(item)))
                                 .with_replies(threads.replies(item))
                                 .with_poll(polls.poll_view(item))
-                                .with_live_location(&live);
+                                .with_live_location(&live)
+                                .with_readers(readers.of(item_id(item)));
                             if groupable {
                                 self.threads.apply_entry(&self.room, &mut value).await;
                             }
@@ -3330,7 +3370,8 @@ impl RoomTimeline {
                                 .with_call(calls.get(id))
                                 .with_replies(threads.replies(item))
                                 .with_poll(polls.poll_view(item))
-                                .with_live_location(&live);
+                                .with_live_location(&live)
+                                .with_readers(readers.of(item_id(item)));
                             if self.threads.apply_entry(&self.room, &mut value).await {
                                 updated.push(ListDiff::Set { index, value });
                             }
@@ -3360,10 +3401,38 @@ impl RoomTimeline {
                                 continue;
                             };
                             if find(&before, id.as_str()) != find(&live, id.as_str()) {
-                                let value =
-                                    echoes.entry(item, own, &personas).with_live_location(&live);
+                                let value = echoes
+                                    .entry(item, own, &personas)
+                                    .with_live_location(&live)
+                                    .with_readers(readers.of(item_id(item)));
                                 updated.push(ListDiff::Set { index, value });
                             }
+                        }
+                        if !updated.is_empty() {
+                            let update = shaper.apply(updated);
+                            if !update.is_empty() {
+                                on_update(update);
+                            }
+                        }
+                        continue;
+                    }
+                    Wake::Readers => {
+                        let changed = readers.update(&self.room, &shown, &deleted_replies).await;
+                        let mut updated = Vec::with_capacity(changed.len());
+                        let personas = persona_lookup(&shown, &outside);
+                        for index in changed {
+                            let item = &shown[index];
+                            let mut value = deleted_replies
+                                .hide(echoes.entry(item, own, &personas))
+                                .with_call(calls.get(item_id(item)))
+                                .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item))
+                                .with_readers(readers.of(item_id(item)))
+                                .with_live_location(&live);
+                            if groupable {
+                                self.threads.apply_entry(&self.room, &mut value).await;
+                            }
+                            updated.push(ListDiff::Set { index, value });
                         }
                         if !updated.is_empty() {
                             let update = shaper.apply(updated);
@@ -3402,7 +3471,8 @@ impl RoomTimeline {
                             .with_call(calls.get(item_id(item)))
                             .with_replies(threads.replies(item))
                             .with_poll(polls.poll_view(item))
-                            .with_live_location(&live);
+                            .with_live_location(&live)
+                            .with_readers(readers.of(item_id(item)));
                         if groupable {
                             self.threads.apply_entry(&self.room, &mut value).await;
                         }
@@ -3432,6 +3502,9 @@ impl RoomTimeline {
                         found.iter().any(|found| found == id).then_some(index)
                     }));
                 }
+                changed.extend(readers.update(&self.room, &shown, &deleted_replies).await);
+                changed.sort_unstable();
+                changed.dedup();
                 let outdated = threads.outdated(&shown);
                 if !outdated.is_empty() {
                     thread_counts.push(load_thread_counts(self.room.clone(), outdated));
@@ -3464,6 +3537,7 @@ impl RoomTimeline {
                                 .with_replies(threads.replies(item))
                                 .with_poll(polls.poll_view(item))
                                 .with_live_location(&live)
+                                .with_readers(readers.of(item_id(item)))
                         })
                     })
                     .collect();
@@ -3479,7 +3553,8 @@ impl RoomTimeline {
                             .with_call(calls.get(id))
                             .with_replies(threads.replies(item))
                             .with_poll(polls.poll_view(item))
-                            .with_live_location(&live),
+                            .with_live_location(&live)
+                            .with_readers(readers.of(item_id(item))),
                     });
                 }
                 if groupable {
@@ -3527,7 +3602,8 @@ impl RoomTimeline {
                                 .with_call(tile)
                                 .with_replies(threads.replies(item))
                                 .with_poll(polls.poll_view(item))
-                                .with_live_location(&live);
+                                .with_live_location(&live)
+                                .with_readers(readers.of(item_id(item)));
                             if groupable {
                                 self.threads.apply_entry(&self.room, &mut value).await;
                             }

@@ -15,8 +15,6 @@ import { pathToFileURL } from 'node:url';
 
 export const REQUIRED_ARTIFACT_FILES = [
   'libcef.so',
-  'libEGL.so',
-  'libGLESv2.so',
   'libvk_swiftshader.so',
   'libvulkan.so.1',
   'vk_swiftshader_icd.json',

@@ -5,7 +5,7 @@ import { UserPlusIcon } from '@phosphor-icons/react';
 import { inviteModalRoomIdAtom, recentInvitesAtom } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
-import { getErrorMessage } from '@/util/error';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { isInviteBlockedError } from '@/app/hooks/useInviteBlocking';
 import { formatUserId } from '@/util/matrix';
 import { useMembers, useRoom } from '@/app/data';
@@ -21,6 +21,7 @@ export function InviteModal() {
   const [userId, setUserId] = useState('');
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+  const { showError, showErrorFrom } = useErrorDialog();
   const client = getMatrixClientOrNull();
 
   const isOpen = !!state;
@@ -34,9 +35,9 @@ export function InviteModal() {
     if (!isOpen || !state || !client) return;
     if (room && room.isInvite) {
       setState(null);
-      toast.error(t('invite.joinRequired'));
+      void showError({ title: t('errors.inviteTitle'), message: t('invite.joinRequired') });
     }
-  }, [isOpen, state, client, room, setState, toast, t]);
+  }, [isOpen, state, client, room, setState, showError, t]);
 
   const close = useCallback(() => {
     setState(null);
@@ -71,16 +72,23 @@ export function InviteModal() {
 
         close();
       } catch (err) {
-        toast.error(
-          isInviteBlockedError(err)
-            ? t('invite.inviteBlocked', { id })
-            : t('invite.inviteFailed', { error: getErrorMessage(err) })
-        );
+        if (isInviteBlockedError(err)) {
+          void showError({
+            title: t('errors.inviteTitle'),
+            message: t('invite.inviteBlocked', { id }),
+          });
+        } else {
+          void showErrorFrom(err, {
+            title: t('errors.inviteTitle'),
+            context: 'invite',
+            onPermissionOrFatal: close,
+          });
+        }
       } finally {
         setLoading(false);
       }
     },
-    [userId, state, client, setRecentInvites, close, toast, t]
+    [userId, state, client, setRecentInvites, close, toast, showError, showErrorFrom, t]
   );
 
   // Picking a suggestion fills the input, the user still confirms with Invite

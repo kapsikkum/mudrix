@@ -946,6 +946,9 @@ struct RoomRow: View {
                 }
             }
             Spacer(minLength: 6)
+            if !voice && !room.isVoice, let last = room.lastActivity {
+                RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+            }
             if muted {
                 Image("ph-bell-slash-regular")
                     .font(.system(size: WZ.SizeIcon.sm))
@@ -976,6 +979,28 @@ struct RoomRow: View {
             }
             partnerStatusMode = await StatusFields.read(client: client, userId: partnerId)
         }
+    }
+}
+
+/// Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight
+private struct RoomTime: View {
+    let date: Date
+    @State private var today = Calendar.current.startOfDay(for: .now)
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.onNameplate) private var onNameplate
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(verbatim: Formats.recent(date, prefs.dateFormat, prefs.timeFormat))
+            .font(.wizard(WZ.FontSize.sm))
+            .foregroundStyle(onNameplate ? .white : theme.textMuted)
+            .lineLimit(1)
+            .fixedSize()
+            .modifier(NameplateTextHalo())
+            .id(today)
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                today = Calendar.current.startOfDay(for: .now)
+            }
     }
 }
 
