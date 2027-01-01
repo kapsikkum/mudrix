@@ -118,6 +118,9 @@ const KEY_ROTATION_GRACE_MS: u64 = 10_000;
 /// Others need a moment to receive a new key over to-device messaging before media is encrypted
 /// with it (matches Element Call's 5s delay)
 const KEY_USE_DELAY_MS: u64 = 5_000;
+/// The same wait when nobody in the call has the key it replaces: until the switch they can't
+/// hear this device at all, so a long wait would only cost them its first words
+const UNHEARD_KEY_USE_DELAY_MS: u64 = 1_000;
 /// How soon to try again to reach the members whose devices weren't known yet, and the cap on
 /// how far apart the tries get
 const KEY_RETRY_MS: u64 = 1_000;
@@ -1780,6 +1783,26 @@ fn key_after_send(
     shared
 }
 
+/// How long to hold a new key back before encrypting with it, given the key it replaces and who
+/// gets it.
+fn key_use_delay_ms(previous: Option<&OutboundKey>, recipients: &[(String, String, u64)]) -> u64 {
+    if recipients.is_empty() {
+        0
+    } else if previous.is_some_and(|key| recipients.iter().any(|r| key.shared_with.contains(r))) {
+        KEY_USE_DELAY_MS
+    } else {
+        UNHEARD_KEY_USE_DELAY_MS
+    }
+}
+
+/// Takes the newest own key whose wait is over out of `waiting` (oldest key first). The keys
+/// before it are dropped even if their wait isn't over: going back to one would encrypt with a
+/// key that people who left know and newer members don't.
+fn take_due_key(waiting: &mut Vec<(u64, CallEvent)>, now: u64) -> Option<CallEvent> {
+    let newest = waiting.iter().rposition(|(due, _)| *due <= now)?;
+    waiting.drain(..=newest).next_back().map(|(_, key)| key)
+}
+
 fn has_undelivered(outbound: &Option<OutboundKey>) -> bool {
     outbound
         .as_ref()
@@ -2398,7 +2421,9 @@ impl CallSession {
 
         let events = async {
             let mut last_members: Option<Vec<CallMember>> = None;
-            let mut pending_own_key: Option<(u64, CallEvent)> = None;
+            // Each key keeps its own wait, so people leaving in quick succession can't put off
+            // the switch away from a key they know
+            let mut waiting_own_keys: Vec<(u64, CallEvent)> = Vec::new();
             // When to try again to reach the members the key missed, and the interval it grows to
             let mut key_retry = (0, KEY_RETRY_MS);
             // How often each missing member has been tried, so a device that never appears is
@@ -2415,17 +2440,14 @@ impl CallSession {
                 }
                 match next {
                     Input::Tick => {
-                        if pending_own_key
-                            .as_ref()
-                            .is_some_and(|(due, _)| *due <= now_ms())
-                        {
-                            on_event(pending_own_key.take().unwrap().1);
+                        if let Some(key) = take_due_key(&mut waiting_own_keys, now_ms()) {
+                            on_event(key);
                         }
                         // A member joined before this device knew of its device: keep trying
                         if encrypted && key_retry.0 <= now_ms() && self.has_undelivered_key() {
                             if let Some(members) = last_members.as_deref() {
                                 let shared = self.share_key(members).await;
-                                self.use_own_key(shared, &mut pending_own_key, &mut on_event);
+                                self.use_own_key(shared, &mut waiting_own_keys, &mut on_event);
                             }
                             // Some devices never appear: after a few tries the call goes on
                             // without them instead of querying `/keys` and raising an error for
@@ -2468,7 +2490,7 @@ impl CallSession {
                                         let shared = self.share_key(&members).await;
                                         self.use_own_key(
                                             shared,
-                                            &mut pending_own_key,
+                                            &mut waiting_own_keys,
                                             &mut on_event,
                                         );
                                         key_retry = (now_ms() + KEY_RETRY_MS, KEY_RETRY_MS);
@@ -2864,14 +2886,15 @@ impl CallSession {
     }
 
     /// Gives the media key to devices that lack it, rotating it when someone left. Returns the
-    /// own key event when it changed, and whether to wait before using it.
-    async fn share_key(&self, members: &[CallMember]) -> Result<Option<(CallEvent, bool)>> {
+    /// own key event when it changed, and how long to wait before using it.
+    async fn share_key(&self, members: &[CallMember]) -> Result<Option<(CallEvent, u64)>> {
         let targets: Vec<(String, String, u64)> = members
             .iter()
             .filter(|m| !m.is_own_device)
             .map(|m| (m.user_id.clone(), m.device_id.clone(), m.joined_at))
             .collect();
         let current = self.state.lock().unwrap().outbound.clone();
+        let use_delay = key_use_delay_ms(current.as_ref(), &targets);
         let now = now_ms();
         let fresh = |index| -> Result<OutboundKey> {
             Ok(OutboundKey {
@@ -2976,7 +2999,6 @@ impl CallSession {
         }
         // Whatever didn't go out is tried again on the next pass
         let shared = key_after_send(key.clone(), &recipients, &delivered);
-        let delay = changed && !recipients.is_empty();
         self.state.lock().unwrap().outbound = Some(shared);
         Ok(changed.then(|| {
             (
@@ -2985,7 +3007,7 @@ impl CallSession {
                     index: key.index,
                     key: encoded,
                 },
-                delay,
+                use_delay,
             )
         }))
     }
@@ -2993,13 +3015,18 @@ impl CallSession {
     /// Hands the own key event to the app, or holds it until others have it.
     fn use_own_key(
         &self,
-        shared: Result<Option<(CallEvent, bool)>>,
-        pending: &mut Option<(u64, CallEvent)>,
+        shared: Result<Option<(CallEvent, u64)>>,
+        waiting: &mut Vec<(u64, CallEvent)>,
         on_event: &mut impl FnMut(CallEvent),
     ) {
         match shared {
-            Ok(Some((event, true))) => *pending = Some((now_ms() + KEY_USE_DELAY_MS, event)),
-            Ok(Some((event, false))) => on_event(event),
+            Ok(Some((event, delay))) => {
+                let now = now_ms();
+                waiting.push((now + delay, event));
+                if let Some(key) = take_due_key(waiting, now) {
+                    on_event(key);
+                }
+            }
             Ok(None) => {}
             Err(error) => self.log("key.failed", error.to_string()),
         }
@@ -3824,6 +3851,60 @@ mod tests {
     fn key_use_delay_fits_inside_rotation_grace() {
         assert_eq!(KEY_USE_DELAY_MS, 5_000);
         const { assert!(KEY_ROTATION_GRACE_MS > KEY_USE_DELAY_MS) };
+    }
+
+    #[test]
+    fn a_new_key_waits_longer_when_someone_would_lose_the_old_one() {
+        let b = [("@b:x".to_string(), "B".to_string(), 1)];
+        let b_and_c = [b[0].clone(), ("@c:x".to_string(), "C".to_string(), 2)];
+        let key = |shared_with: &[(String, String, u64)]| OutboundKey {
+            index: 0,
+            key: [7; 16],
+            created_at: 100,
+            shared_with: shared_with.to_vec(),
+            undelivered: Vec::new(),
+        };
+        // C joins or leaves while B stays
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &b_and_c), 5_000);
+        assert_eq!(key_use_delay_ms(Some(&key(&b_and_c)), &b), 5_000);
+        // Joining a call, and someone answering a ring
+        assert_eq!(key_use_delay_ms(None, &b), 1_000);
+        assert_eq!(key_use_delay_ms(Some(&key(&[])), &b), 1_000);
+        // B joined again, and lost its keys with the old membership
+        let b_again = [(b[0].0.clone(), b[0].1.clone(), 9)];
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &b_again), 1_000);
+        // Nobody to wait for
+        assert_eq!(key_use_delay_ms(None, &[]), 0);
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &[]), 0);
+    }
+
+    #[test]
+    fn waiting_keys_are_used_in_turn_and_never_go_back() {
+        let key = |index| CallEvent::Key {
+            identity: "@a:x:A".to_string(),
+            index,
+            key: String::new(),
+        };
+        let take = |waiting: &mut Vec<_>, now| match take_due_key(waiting, now) {
+            Some(CallEvent::Key { index, .. }) => Some(index),
+            _ => None,
+        };
+        // Someone leaves every 3 seconds: each key is still used 5 seconds after it was sent
+        let mut waiting = vec![(5_000, key(1)), (8_000, key(2))];
+        assert_eq!(take(&mut waiting, 4_999), None);
+        assert_eq!(take(&mut waiting, 5_000), Some(1));
+        waiting.push((11_000, key(3)));
+        assert_eq!(take(&mut waiting, 8_000), Some(2));
+        assert_eq!(take(&mut waiting, 8_500), None);
+        // Several due at once: only the newest counts
+        waiting.push((14_000, key(4)));
+        assert_eq!(take(&mut waiting, 20_000), Some(4));
+        assert!(waiting.is_empty());
+        // The last one left while a key waited: the new key is used at once and the waiting
+        // one, which they know, never
+        let mut waiting = vec![(5_000, key(5)), (2_000, key(6))];
+        assert_eq!(take(&mut waiting, 2_000), Some(6));
+        assert_eq!(take(&mut waiting, 5_000), None);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
