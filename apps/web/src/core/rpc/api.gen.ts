@@ -397,6 +397,7 @@ export type EntryContent =
       geoUri: string;
       description: string | null;
     }
+  | { type: 'liveLocation'; share: LiveLocationView }
   | { type: 'verificationRequest'; to: string }
   | { type: 'redacted'; by: string | null }
   | { type: 'unableToDecrypt'; reason: UtdReason }
@@ -745,7 +746,16 @@ export type LastMessage = {
  * [`body`]: LastMessage::body
  */
 export type LastMessageKind =
-  'text' | 'image' | 'video' | 'audio' | 'file' | 'sticker' | 'poll' | 'call' | 'other';
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'file'
+  | 'sticker'
+  | 'poll'
+  | 'call'
+  | 'liveLocation'
+  | 'other';
 
 export type LinkEmbedBlock =
   | { type: 'text'; markdown: string; thumbnail: LinkEmbedMedia | null }
@@ -816,6 +826,44 @@ export type ListDiff<T> =
   | { op: 'remove'; index: number }
   | { op: 'truncate'; length: number }
   | { op: 'reset'; values: Array<T> };
+
+/**
+ * Someone sharing where they are for a while (MSC3489)
+ */
+export type LiveLocationView = {
+  /**
+   * The event that started it: its message in the timeline, if that is loaded
+   */
+  eventId: string;
+  userId: string;
+  userName: string | null;
+  isOwn: boolean;
+  /**
+   * Milliseconds since the Unix epoch
+   */
+  startedAt: number;
+  /**
+   * When it ends unless stopped before, in milliseconds since the Unix epoch
+   */
+  until: number;
+  /**
+   * Over: its time is up, it was stopped, or the same person started another one
+   */
+  ended: boolean;
+  /**
+   * The last place sent, as long as the share runs
+   */
+  place: LivePlace | null;
+};
+
+export type LivePlace = {
+  latitude: number;
+  longitude: number;
+  /**
+   * When they were there, in milliseconds since the Unix epoch
+   */
+  timestamp: number;
+};
 
 /**
  * How far the account's data has loaded, for the loading screen and for anything that must
@@ -1035,6 +1083,7 @@ export type NotificationKind =
   | 'voice'
   | 'file'
   | 'location'
+  | 'liveLocation'
   | 'sticker'
   | 'poll'
   | 'invite'
@@ -5077,6 +5126,20 @@ export class RoomTimeline extends Remote {
   /** Calls `listener` with the other users currently typing. */
   watchTyping(listener: (value: Array<TypingUser>) => void): Subscription {
     return runtime.watch('RoomTimeline.watchTyping', this, [listener], Subscription);
+  }
+
+  /**
+   * Calls `listener` with the live locations shared in the room now, first at once and then
+   * on every change, while the timeline is watched. The event that started one may be
+   * further up than the loaded messages.
+   */
+  watchLiveLocations(listener: (value: Array<LiveLocationView>) => void): Subscription {
+    return runtime.watch('RoomTimeline.watchLiveLocations', this, [listener], Subscription);
+  }
+
+  /** Ends the user's own live location in this room, whichever of their devices shares it. */
+  stopLiveLocation(): Promise<void> {
+    return runtime.call('RoomTimeline.stopLiveLocation', this, []) as Promise<void>;
   }
 
   /**

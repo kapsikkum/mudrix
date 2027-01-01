@@ -48,6 +48,7 @@ use crate::{
     },
     deleted_replies::DeletedReplies,
     image_groups::{self, ImageGroup, MemberSummary, Shaper, TimelineDisplay},
+    live_location::LiveLocationView,
     persona::{persona_in, PersonaView},
     Error, ListDiff, MudrixClient, Result,
 };
@@ -1200,7 +1201,7 @@ impl Echoes {
     }
 }
 
-fn diff_values<T>(diff: &VectorDiff<T>, mut each: impl FnMut(&T)) {
+pub(crate) fn diff_values<T>(diff: &VectorDiff<T>, mut each: impl FnMut(&T)) {
     match diff {
         VectorDiff::Append { values } | VectorDiff::Reset { values } => {
             values.iter().for_each(each)
@@ -1248,6 +1249,20 @@ impl TimelineEntry {
         }
         self
     }
+
+    /// `running`: the room's live locations; a share that isn't one of them is over
+    fn with_live_location(mut self, running: &[LiveLocationView]) -> Self {
+        if let TimelineEntry::Event {
+            content: EntryContent::LiveLocation { share },
+            ..
+        } = &mut self
+        {
+            if let Some(found) = running.iter().find(|r| r.event_id == share.event_id) {
+                *share = found.clone();
+            }
+        }
+        self
+    }
 }
 
 /// A live timeline of one room. Keep it alive as long as the room is shown.
@@ -1277,6 +1292,8 @@ pub struct RoomTimeline {
     threads: Arc<crate::server_threads::RoomThreads>,
     /// Running file uploads keyed by caller-supplied cancel token
     uploads: Mutex<crate::media_download::Downloads>,
+    /// The live locations shared in the room now, kept current while the timeline is watched
+    live_locations: Arc<tokio::sync::watch::Sender<Vec<LiveLocationView>>>,
 }
 
 struct UnreadSince {
@@ -1566,6 +1583,7 @@ impl MudrixClient {
             unread,
             threads,
             uploads: Mutex::default(),
+            live_locations: Arc::default(),
         })
     }
 
@@ -3046,6 +3064,16 @@ impl RoomTimeline {
                 threads.keep_up(&room).await;
             }))
         });
+        crate::live_location::load(&self.room, &self.live_locations).await;
+        let mut live_changes = self.live_locations.subscribe();
+        let mut live = live_changes.borrow_and_update().clone();
+        let _live_locations_guard = {
+            let views = self.live_locations.clone();
+            let room = self.room.clone();
+            matrix_sdk::executor::AbortOnDrop::new(matrix_sdk::executor::spawn(async move {
+                crate::live_location::keep_up(&room, &views).await;
+            }))
+        };
         let mut shaper = Shaper::new(groupable, display_changes.borrow_and_update().clone());
         let mut deleted_replies = DeletedReplies::default();
         let mut ends_without_updates = 0;
@@ -3159,6 +3187,7 @@ impl RoomTimeline {
                         .hide(echoes.entry(item, own, &personas))
                         .with_call(calls.get(item_id(item)))
                         .with_poll(polls.poll_view(item))
+                        .with_live_location(&live)
                 })
                 .collect();
             drop(personas);
@@ -3187,6 +3216,7 @@ impl RoomTimeline {
                     ServerThreads,
                     PollUpdated(OwnedEventId, PollView),
                     PollEvent(OwnedEventId, serde_json::Value),
+                    LiveLocations,
                 }
                 let next_wake = {
                     let display_changed = std::pin::pin!(display_changes.changed());
@@ -3214,11 +3244,12 @@ impl RoomTimeline {
                             None => std::future::pending().await,
                         }
                     });
+                    let live_changed = std::pin::pin!(live_changes.changed());
                     match select(
                         stream.next(),
                         select(
                             select(display_changed, select(counted, server_threads)),
-                            select(poll_loaded, poll_arrived),
+                            select(select(poll_loaded, live_changed), poll_arrived),
                         ),
                     )
                     .await
@@ -3236,9 +3267,16 @@ impl RoomTimeline {
                             _,
                         )) => Wake::ServerThreads,
                         Either::Right((
-                            Either::Right((Either::Left(((poll_id, view), _)), _)),
+                            Either::Right((
+                                Either::Left((Either::Left(((poll_id, view), _)), _)),
+                                _,
+                            )),
                             _,
                         )) => Wake::PollUpdated(poll_id, view),
+                        Either::Right((
+                            Either::Right((Either::Left((Either::Right(_), _)), _)),
+                            _,
+                        )) => Wake::LiveLocations,
                         Either::Right((
                             Either::Right((Either::Right(((poll_id, raw), _)), _)),
                             _,
@@ -3270,7 +3308,8 @@ impl RoomTimeline {
                                 .entry(item, own, &personas)
                                 .with_call(calls.get(item_id(item)))
                                 .with_replies(threads.replies(item))
-                                .with_poll(polls.poll_view(item));
+                                .with_poll(polls.poll_view(item))
+                                .with_live_location(&live);
                             if groupable {
                                 self.threads.apply_entry(&self.room, &mut value).await;
                             }
@@ -3290,8 +3329,39 @@ impl RoomTimeline {
                                 .hide(echoes.entry(item, own, &personas))
                                 .with_call(calls.get(id))
                                 .with_replies(threads.replies(item))
-                                .with_poll(polls.poll_view(item));
+                                .with_poll(polls.poll_view(item))
+                                .with_live_location(&live);
                             if self.threads.apply_entry(&self.room, &mut value).await {
+                                updated.push(ListDiff::Set { index, value });
+                            }
+                        }
+                        if !updated.is_empty() {
+                            let update = shaper.apply(updated);
+                            if !update.is_empty() {
+                                on_update(update);
+                            }
+                        }
+                        continue;
+                    }
+                    Wake::LiveLocations => {
+                        let before =
+                            std::mem::replace(&mut live, live_changes.borrow_and_update().clone());
+                        let find = |views: &[LiveLocationView], id: &str| {
+                            views.iter().find(|view| view.event_id == id).cloned()
+                        };
+                        let personas = persona_lookup(&shown, &outside);
+                        let mut updated = Vec::new();
+                        for (index, item) in shown.iter().enumerate() {
+                            let Some(id) = item
+                                .as_event()
+                                .filter(|event| event.content().as_live_location_state().is_some())
+                                .and_then(|event| event.event_id())
+                            else {
+                                continue;
+                            };
+                            if find(&before, id.as_str()) != find(&live, id.as_str()) {
+                                let value =
+                                    echoes.entry(item, own, &personas).with_live_location(&live);
                                 updated.push(ListDiff::Set { index, value });
                             }
                         }
@@ -3331,7 +3401,8 @@ impl RoomTimeline {
                             .hide(echoes.entry(item, own, &personas))
                             .with_call(calls.get(item_id(item)))
                             .with_replies(threads.replies(item))
-                            .with_poll(polls.poll_view(item));
+                            .with_poll(polls.poll_view(item))
+                            .with_live_location(&live);
                         if groupable {
                             self.threads.apply_entry(&self.room, &mut value).await;
                         }
@@ -3392,6 +3463,7 @@ impl RoomTimeline {
                                 .hide(echoes.entry(item, own, &personas))
                                 .with_replies(threads.replies(item))
                                 .with_poll(polls.poll_view(item))
+                                .with_live_location(&live)
                         })
                     })
                     .collect();
@@ -3406,7 +3478,8 @@ impl RoomTimeline {
                             .hide(echoes.entry(item, own, &personas))
                             .with_call(calls.get(id))
                             .with_replies(threads.replies(item))
-                            .with_poll(polls.poll_view(item)),
+                            .with_poll(polls.poll_view(item))
+                            .with_live_location(&live),
                     });
                 }
                 if groupable {
@@ -3453,7 +3526,8 @@ impl RoomTimeline {
                                 .entry(item, own, &personas)
                                 .with_call(tile)
                                 .with_replies(threads.replies(item))
-                                .with_poll(polls.poll_view(item));
+                                .with_poll(polls.poll_view(item))
+                                .with_live_location(&live);
                             if groupable {
                                 self.threads.apply_entry(&self.room, &mut value).await;
                             }
@@ -4614,6 +4688,27 @@ impl RoomTimeline {
         }
         self.timeline().room().typing_notice(typing).await?;
         Ok(())
+    }
+
+    /// Reports the live locations shared in the room now, on every change, while the timeline is
+    /// watched. Their messages may be further up than what is loaded.
+    pub async fn watch_live_locations(&self, mut on_change: impl FnMut(Vec<LiveLocationView>)) {
+        let mut changes = self.live_locations.subscribe();
+        loop {
+            let views = changes.borrow_and_update().clone();
+            on_change(views);
+            if changes.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    /// Ends the user's own live location in this room, whichever of their devices shares it.
+    pub async fn stop_live_location(&self) -> Result<()> {
+        match self.room.stop_live_location_share().await {
+            Ok(_) | Err(matrix_sdk::BeaconError::NotLive) => Ok(()),
+            Err(error) => Err(Error::Sdk(error.to_string())),
+        }
     }
 
     /// Reports who else is typing, on every change.

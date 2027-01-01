@@ -863,6 +863,7 @@ struct RoomRow: View {
                           sticker: String(localized: "room.preview.sticker"),
                           poll: String(localized: "timeline.poll.title"),
                           call: String(localized: "room.preview.call"),
+                          liveLocation: String(localized: "nav.preview.liveLocation"),
                           newMessage: String(localized: "common.newMessage"))
     }
 
