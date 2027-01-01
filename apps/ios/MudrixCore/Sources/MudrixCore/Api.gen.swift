@@ -1011,7 +1011,7 @@ public struct GroupedImage: Codable, Hashable, Sendable {
     }
 }
 
-/// Who can read a room's older messages
+/// How a room's history visibility applies to messages sent while it is set
 public enum HistoryReaders: String, Codable, Hashable, Sendable, CaseIterable {
     case members = "members"
     case newMembers = "newMembers"
@@ -2510,6 +2510,8 @@ public struct RoomDetails: Codable, Hashable, Sendable {
     public var avatarUrl: String?
     public var canonicalAlias: String?
     public var isEncrypted: Bool
+    /// Who messages sent under the current history visibility are visible to; earlier messages
+    /// keep the visibility they were sent with
     public var historyReaders: HistoryReaders
     public var isPublic: Bool
     public var isDirect: Bool

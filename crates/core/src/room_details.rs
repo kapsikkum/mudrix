@@ -59,23 +59,27 @@ impl Default for RoomPermissions {
     }
 }
 
-/// Who can read a room's older messages
+/// How a room's history visibility applies to messages sent while it is set
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum HistoryReaders {
-    /// Only from when they were invited or joined
+    /// Invitees or members, from invite or join onward
     Members,
+    /// New members can read the messages
     NewMembers,
+    /// Anyone can read the messages
     Anyone,
 }
 
 impl From<HistoryVisibility> for HistoryReaders {
     fn from(visibility: HistoryVisibility) -> Self {
         match visibility {
-            HistoryVisibility::Shared => Self::NewMembers,
             HistoryVisibility::WorldReadable => Self::Anyone,
-            _ => Self::Members,
+            HistoryVisibility::Shared => Self::NewMembers,
+            HistoryVisibility::Invited | HistoryVisibility::Joined => Self::Members,
+            // The Matrix default for an unknown or future value is shared, not a restrictive guess.
+            _ => Self::NewMembers,
         }
     }
 }
@@ -92,6 +96,8 @@ pub struct RoomDetails {
     pub avatar_url: Option<String>,
     pub canonical_alias: Option<String>,
     pub is_encrypted: bool,
+    /// Who messages sent under the current history visibility are visible to; earlier messages
+    /// keep the visibility they were sent with
     pub history_readers: HistoryReaders,
     pub is_public: bool,
     pub is_direct: bool,
@@ -493,6 +499,13 @@ mod tests {
         for (visibility, expected) in cases {
             assert_eq!(HistoryReaders::from(visibility), expected);
         }
+    }
+
+    #[test]
+    fn unknown_history_visibility_defaults_to_shared() {
+        let future: HistoryVisibility =
+            serde_json::from_value(serde_json::json!("future_policy")).unwrap();
+        assert_eq!(HistoryReaders::from(future), HistoryReaders::NewMembers);
     }
 
     #[test]

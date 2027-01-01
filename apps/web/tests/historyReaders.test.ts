@@ -16,19 +16,22 @@ test('history readers map to their icon and label', () => {
   assert.equal(historyReadersIcon('members'), 'eye-slash');
 });
 
-test('an unknown history value falls back to the most private label', () => {
+test('an unknown history value falls back to the shared Matrix default', () => {
   const unknown = 'somethingNew' as HistoryReaders;
-  assert.equal(historyReadersLabelKey(unknown), 'room.header.historyMembers');
-  assert.equal(historyReadersIcon(unknown), 'eye-slash');
+  assert.equal(historyReadersLabelKey(unknown), 'room.header.historyNewMembers');
+  assert.equal(historyReadersIcon(unknown), 'clock-counter-clockwise');
 });
 
-test('history labels do not promise encrypted messages are readable', () => {
+test('history labels describe the policy at send time without promising encrypted history', () => {
   const en = JSON.parse(
     readFileSync(new URL('../../../packages/i18n/locales/en.json', import.meta.url), 'utf8')
   );
   const header = en.room.header;
-  for (const key of ['historyAnyone', 'historyNewMembers']) {
+  for (const key of ['historyAnyone', 'historyNewMembers', 'historyMembers']) {
+    assert.match(header[key], /messages sent with this setting/i);
+    assert.match(header[key], /earlier messages keep their setting/i);
     assert.match(header[key], /encrypted messages still need keys/i);
   }
-  assert.match(header.historyMembers, /can't read earlier history/i);
+  assert.match(header.historyMembers, /invite or join/i);
+  assert.doesNotMatch(header.historyMembers, /can't read earlier history/i);
 });

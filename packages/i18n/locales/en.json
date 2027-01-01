@@ -441,9 +441,9 @@
     "header": {
       "pinnedMessages": "Pinned messages",
       "noPinnedMessages": "No pinned messages in this room",
-      "historyNewMembers": "New members can read history; encrypted messages still need keys",
-      "historyMembers": "New members can't read earlier history",
-      "historyAnyone": "Anyone can read history; encrypted messages still need keys",
+      "historyNewMembers": "Messages sent with this setting are readable by new members; earlier messages keep their setting; encrypted messages still need keys",
+      "historyMembers": "Messages sent with this setting are readable from invite or join onward; earlier messages keep their setting; encrypted messages still need keys",
+      "historyAnyone": "Messages sent with this setting are readable by anyone; earlier messages keep their setting; encrypted messages still need keys",
       "jumpToMessage": "Jump to message",
       "searchMessages": "Search messages…",
       "searchResultCount": "{{active}} / {{total}}",

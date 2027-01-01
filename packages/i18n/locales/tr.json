@@ -441,9 +441,9 @@
     "header": {
       "pinnedMessages": "Sabitlenmiş mesajlar",
       "noPinnedMessages": "Bu odada sabitlenmiş mesaj yok",
-      "historyNewMembers": "Yeni üyeler geçmişi okuyabilir; şifreli mesajlar yine de anahtar gerektirir",
-      "historyMembers": "Yeni üyeler önceki geçmişi okuyamaz",
-      "historyAnyone": "Herkes geçmişi okuyabilir; şifreli mesajlar yine de anahtar gerektirir",
+      "historyNewMembers": "Bu ayarla gönderilen mesajlar yeni üyeler tarafından okunabilir; önceki mesajlar kendi ayarlarını korur; şifreli mesajlar yine de anahtar gerektirir",
+      "historyMembers": "Bu ayarla gönderilen mesajlar davetten veya katılımdan itibaren okunabilir; önceki mesajlar kendi ayarlarını korur; şifreli mesajlar yine de anahtar gerektirir",
+      "historyAnyone": "Bu ayarla gönderilen mesajlar herkes tarafından okunabilir; önceki mesajlar kendi ayarlarını korur; şifreli mesajlar yine de anahtar gerektirir",
       "jumpToMessage": "Mesaja git",
       "searchMessages": "Mesajlarda ara…",
       "searchResultCount": "{{active}} / {{total}}",

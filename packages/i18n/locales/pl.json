@@ -445,9 +445,9 @@
     "header": {
       "pinnedMessages": "Przypięte wiadomości",
       "noPinnedMessages": "Brak przypiętych wiadomości w tym pokoju",
-      "historyNewMembers": "Nowi członkowie mogą czytać historię; zaszyfrowane wiadomości nadal wymagają kluczy",
-      "historyMembers": "Nowi członkowie nie mogą czytać wcześniejszej historii",
-      "historyAnyone": "Każdy może czytać historię; zaszyfrowane wiadomości nadal wymagają kluczy",
+      "historyNewMembers": "Wiadomości wysłane z tym ustawieniem mogą czytać nowi członkowie; wcześniejsze wiadomości zachowują swoje ustawienie; zaszyfrowane wiadomości nadal wymagają kluczy",
+      "historyMembers": "Wiadomości wysłane z tym ustawieniem są czytelne od zaproszenia lub dołączenia; wcześniejsze wiadomości zachowują swoje ustawienie; zaszyfrowane wiadomości nadal wymagają kluczy",
+      "historyAnyone": "Wiadomości wysłane z tym ustawieniem mogą czytać wszyscy; wcześniejsze wiadomości zachowują swoje ustawienie; zaszyfrowane wiadomości nadal wymagają kluczy",
       "jumpToMessage": "Przejdź do wiadomości",
       "searchMessages": "Szukaj wiadomości…",
       "searchResultCount": "{{active}} / {{total}}",
