@@ -558,6 +558,14 @@ class TimelineModel(
         return entries.any { it.eventId == eventId }
     }
 
+    /** Loads the message, however old: further back than a few pages, only the part of the room around it */
+    suspend fun show(eventId: String): Boolean {
+        if (kind != TimelineKind.Unread) return loadUntil(eventId)
+        if (loadUntil(eventId, maxPages = 3)) return true
+        if (runCatching { timeline?.showEvent(eventId) }.getOrNull() != true) return false
+        return withTimeoutOrNull(2_000) { while (entries.none { it.shows(eventId) }) delay(50) } != null
+    }
+
     private val unreadable = UnreadableHistory()
 
     /** Older history stopped loading by itself because it is all messages this device cannot read */

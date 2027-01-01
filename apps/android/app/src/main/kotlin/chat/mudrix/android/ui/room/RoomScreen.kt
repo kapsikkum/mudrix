@@ -449,7 +449,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
 
     /** Loads newer messages while the room shows the ones around the read marker */
     fun loadNewer() {
-        if (!positioned || opening || loadingNewer) return
+        if (!positioned || opening || jumping || loadingNewer) return
         loadingNewer = true
         scope.launch {
             try {
@@ -464,7 +464,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         timeline.start()
         withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
         if (notifier.opensAtMessage(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
-        val found = timeline.loadUntil(eventId)
+        val found = timeline.show(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
             CopyToast.show(L10n.format("timeline.messageNotFound"), CopyToast.Kind.note)
@@ -484,6 +484,18 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         highlightedId = entry.id
         delay(2000)
         highlightedId = null
+    }
+
+    fun startJump(eventId: String) {
+        jumping = true
+        scope.launch {
+            try {
+                jump(eventId)
+            } finally {
+                jumping = false
+            }
+            if (isAtBottom && !timeline.isLive) loadNewer()
+        }
     }
 
     DisposableEffect(timeline) {
@@ -523,13 +535,15 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
         // Clearing the request restarts this effect, which would cancel a jump run inside it
-        jumping = true
+        startJump(eventId)
+    }
+    LaunchedEffect(notifier.replyToFocus) {
+        val (root, eventId) = notifier.replyToFocus ?: return@LaunchedEffect
+        if (root != threadRoot) return@LaunchedEffect
+        notifier.replyToFocus = null
         scope.launch {
-            try {
-                jump(eventId)
-            } finally {
-                jumping = false
-            }
+            timeline.start()
+            if (!timeline.isOutsideThread(eventId)) startJump(eventId)
         }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
@@ -695,7 +709,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                     onBack()
                     notifier.eventToFocus = room.id to eventId
                 } else {
-                    jump(eventId)
+                    startJump(eventId)
                 }
             }
         },
@@ -958,9 +972,14 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     if (showSearch) {
         WizardSheet(onDismiss = { showSearch = false }) {
             SheetPage {
-                RoomSearchScreen(room, client, { eventId ->
+                RoomSearchScreen(room, client, { eventId, root ->
                     showSearch = false
-                    scope.launch { jump(eventId) }
+                    if (root == null) {
+                        startJump(eventId)
+                    } else {
+                        notifier.replyToFocus = root to eventId
+                        navigator.push(Route.Thread(room.id, root))
+                    }
                 }, { showSearch = false })
             }
         }
@@ -975,7 +994,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             roomId = room.id,
             onJump = { eventId ->
                 showJumpToDate = false
-                scope.launch { jump(eventId) }
+                startJump(eventId)
             },
             onDismiss = { showJumpToDate = false },
         )
