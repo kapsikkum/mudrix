@@ -1215,6 +1215,7 @@
       "permissionDenied": "Microphone access was denied. Check your browser permissions.",
       "unsupported": "Voice messages are not supported in this browser.",
       "failed": "Could not start recording",
+      "tooShort": "That recording was too short",
       "retry": "Try again",
       "pause": "Pause recording",
       "resume": "Resume recording",
@@ -1222,7 +1223,8 @@
       "cancel": "Discard recording",
       "send": "Send voice message",
       "sendFailed": "Failed to send voice message: {{error}}",
-      "playFailed": "Could not play recording: {{error}}"
+      "playFailed": "Could not play recording: {{error}}",
+      "micPermission": "Allow microphone access for Mudrix in Settings to record voice messages."
     },
     "favourites": "Favourites",
     "noFavourites": "No favourites yet - tap the star on any GIF to see it here",

@@ -1215,6 +1215,7 @@
       "permissionDenied": "L'accesso al microfono è stato negato. Controlla i permessi del browser.",
       "unsupported": "I messaggi vocali non sono supportati da questo browser.",
       "failed": "Impossibile avviare la registrazione",
+      "tooShort": "La registrazione era troppo breve",
       "retry": "Riprova",
       "pause": "Metti in pausa la registrazione",
       "resume": "Riprendi la registrazione",
@@ -1222,7 +1223,8 @@
       "cancel": "Scarta registrazione",
       "send": "Invia messaggio vocale",
       "sendFailed": "Invio del messaggio vocale non riuscito: {{error}}",
-      "playFailed": "Impossibile riprodurre la registrazione: {{error}}"
+      "playFailed": "Impossibile riprodurre la registrazione: {{error}}",
+      "micPermission": "Consenti l'accesso al microfono per Mudrix in Impostazioni per registrare messaggi vocali."
     },
     "favourites": "Preferiti",
     "noFavourites": "Nessun preferito per ora: tocca la stella su una GIF per vederla qui",

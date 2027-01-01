@@ -1215,6 +1215,7 @@
       "permissionDenied": "Mikrofonzugriff wurde verweigert.",
       "unsupported": "Sprachnachrichten werden in diesem Browser nicht unterstützt.",
       "failed": "Aufnahme konnte nicht gestartet werden",
+      "tooShort": "Die Aufnahme war zu kurz",
       "retry": "Erneut versuchen",
       "pause": "Aufnahme pausieren",
       "resume": "Aufnahme fortsetzen",
@@ -1222,7 +1223,8 @@
       "cancel": "Aufnahme verwerfen",
       "send": "Sprachnachricht senden",
       "sendFailed": "Sprachnachricht konnte nicht gesendet werden: {{error}}",
-      "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}"
+      "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}",
+      "micPermission": "Für Sprachnachrichten braucht Mudrix Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben."
     },
     "favourites": "Favoriten",
     "noFavourites": "Noch keine Favoriten - tippe auf den Stern eines GIFs, um es hier zu sehen",

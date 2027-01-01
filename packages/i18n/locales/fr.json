@@ -1215,6 +1215,7 @@
       "permissionDenied": "L'accès au microphone a été refusé. Vérifiez les autorisations de votre navigateur.",
       "unsupported": "Les messages vocaux ne sont pas pris en charge par ce navigateur.",
       "failed": "Impossible de démarrer l'enregistrement",
+      "tooShort": "L'enregistrement était trop court",
       "retry": "Réessayer",
       "pause": "Suspendre l'enregistrement",
       "resume": "Reprendre l'enregistrement",
@@ -1222,7 +1223,8 @@
       "cancel": "Abandonner l'enregistrement",
       "send": "Envoyer le message vocal",
       "sendFailed": "Échec de l'envoi du message vocal : {{error}}",
-      "playFailed": "Impossible de lire l'enregistrement : {{error}}"
+      "playFailed": "Impossible de lire l'enregistrement : {{error}}",
+      "micPermission": "Autorisez l'accès au microphone pour Mudrix dans les Réglages afin d'enregistrer des messages vocaux."
     },
     "favourites": "Favoris",
     "noFavourites": "Aucun favori pour le moment : appuyez sur l'étoile d'un GIF pour le retrouver ici",

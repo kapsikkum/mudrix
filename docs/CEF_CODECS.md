@@ -1,7 +1,14 @@
 # CEF media codecs: H.264/AAC acceptance (#434)
 
 Status: **codec-enabled CEF is the Linux default since 2026-12-28.** The
-private QA codec gate passed the same day with the pinned source build
+pinned distribution moved to **CEF 158.0.7 (Chromium 158.0.8127.108)** on
+2027-01-01, using `cef`/`cef-dll-sys` 158.1.1 from
+[`kapsikkum/tauri-runtime-cef`](https://github.com/kapsikkum/tauri-runtime-cef)
+(rev `99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46`), a fork of `SableClient/tauri-runtime-cef`
+with only the CEF crate bump. CEF 158 no longer distributes the stub
+`libEGL.so`/`libGLESv2.so` binaries (ANGLE is statically linked since M151),
+so the manifest and staging lists carry 13 files instead of 15. The
+private QA codec gate passed the source build
 (`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`), and the project owner
 then confirmed redistribution (Gate 2 below). Linux release builds
 (`desktop.yml`, `flatpak.yml`) now default to `custom`: they download the
@@ -15,76 +22,61 @@ candidate was accepted.
 Publish rebuilt CEF archives in `kapsikkum/mudrix-cef` under a new tag. Update
 `custom.hostedArchive` and the unpacked file hashes in Mudrix together. Keep
 the Mudrix releases page for app installers and updates. The pinned
-`cef-custom-152.0.6-wayland` archive includes the frameless Wayland patch.
+`cef-custom-158.0.7-wayland` archive includes the frameless Wayland patch.
 
-## Evidence (2026-12-28, pinned source build, private QA)
+## Evidence (2027-01-01, CEF 158.0.7 source build, private QA)
 
-- Source build record: CEF commit `708dc140cbc3286826a8abef89dc23a44ff9ea72`,
-  Chromium commit `79460ebecaa5625e57a5fb679a735659e73dc687`, depot_tools
-  commit `f16280dcfa3b87960a46ddd57f019f0f6a66c683`; actual `args.gn` carries
+- Source build record: CEF commit `89004482e7003e635a6178275ac8c294c1512103`,
+  Chromium commit `5ff9b21a37fbc784561076fb23670ae4694bb605`, depot_tools
+  commit `132599ebbd8d22d1b1bd5ea703a6d3bc493edd71`; actual `args.gn` carries
   `is_official_build=true`, `proprietary_codecs=true`, `ffmpeg_branding="Chrome"`,
   `symbol_level=0`, `use_sysroot=true`.
-- Archive `cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2`:
-  SHA1 `0070921b30982d02abdbf1c57292b78a7e882272`; SHA256 provenance record
-  `00a7f47dd851d13931100f87900c9745dee74059037fca3f1235c9018c0c56ef`. The
-  filled `apps/desktop/cef-distribution.json` manifest has 15 files and
+- Archive `cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2`:
+  SHA1 `be52aca480192515f385e2fac21480a322c5f5c2`; SHA256 provenance record
+  `01c8f46d3152e2450c9a9a62d3a6e21cb00f0f32ff235f4954b3afbb23f73b7f`. The filled `apps/desktop/cef-distribution.json`
+  manifest has 13 files (CEF 158 dropped the stub ANGLE shared libraries) and
   `verify-cef-distribution.mjs --mode custom` reports `byteValidated: true` on
   the local layout.
-- In a rootless Podman Ubuntu 24.04 build rootfs with Rust 1.101.0, the repo
-  built `Mudrix_26.12.21_amd64.deb` against that layout. Extracted artifact
-  binary sha256 `bab758ca70ad7af91e38f7fc2d9b97a1d4d077ed9995990aa7a81a4ff9449265`
-  (build ID `0f7081c236f58ebe6fb7e09368735a878666b868`), staged post-strip
-  `libcef.so` sha256 `2fb206d649e0a8245e14fa78dafa64c00891d52a5bae4f5f7742acd9de666afb`;
-  no setuid/setgid files; no WebKitGTK/libjavascriptcore/libsoup NEEDED
-  entries; `check-artifact.mjs` passes.
-- Fast rootless X11 playback harness: VP9/WebM and H.264+AAC/MP4 each painted
-  red at ~0.2-0.6 s, green at ~1.0-1.6 s, blue at ~2.0-3.6 s; VP9 pause held
-  0:01 green for 0.5 s, resume resumed playback, and seek moved to 0:02 blue.
-  H.264 pause held 0:00 green (clock/frame held), resume advanced to 0:01 green,
-  and seek moved to 0:02 blue. Standalone AAC progress advanced, pause exposed
-  the play control and held progress, and resume advanced to 0:00 remaining.
-- Private PulseAudio null-sink capture of the standalone AAC tone:
-  `mudrix-aac-tone` detected at 440.0 Hz for 3.11 s, 61/61 loud windows,
-  median purity 0.6658, max RMS -20.8 dBFS. Mock delivered full bytes for
-  `vp9clip` (1296 B), `h264clip` (23900 B), and `aactone` (19715 B).
-- Sandbox evidence: no `--no-sandbox`; browser has seccomp filter 1 and nested
-  content processes show seccomp mode 2, no-new-privs 1, extra filter, and
-  separate user namespace; clean window close.
-- Existing gate on the same custom artifact: 7-stage migration/reopen/logout/
-  reset passed (WebKit login/reopen/rollback, CEF import/Home, in-process
-  logout to Welcome in 0.5 s with one logout POST, signed-out reopen, profile
-  reset, legacy WebKit registry unchanged). No codec-enabled binary or archive
-  is committed or published.
+- Hosted archive `mudrix-cef-custom-158.0.7-wayland-linux64.tar.bz2`: SHA-256
+  `995aaa1048dd48a6abc359898ca5cb37815daa782fe547f9a3b159e1e10066c7`,
+  171,716,415 B. Built against this layout with `cef`/`cef-dll-sys` 158.1.1
+  from the `kapsikkum/tauri-runtime-cef` fork (Rust 1.101.0); the Linux debug
+  desktop build applies the same six temporary runtime patches and compiles
+  cleanly. Artifact binary sha256
+  `24b610c22577330ef11fd0a2d97e8aa10de309c4f8235de3d97c041ea64b8caf`;
+  staged post-strip `libcef.so` sha256
+  `793d23fe5572ebd3528d5d018aff432b27c93f525b6ac14df388b488a48f39a0`;
+  `check-artifact.mjs` passes (13 runtime files).
+- Codec acceptance (private X11 harness, synthetic fixtures, real UI login):
+  VP9/WebM and H.264+AAC/MP4 both painted red, green and blue frames; pause
+  held the frame and clock (VP9 0.274 s, H.264 0.151 s); seeking to 2.2 s
+  painted blue. Standalone AAC tone toggled Play to Pause and advanced
+  progress (1.8 s observed). Mock logs show full delivery of `vp9clip`
+  (1296 B), `h264aacclip` (23900 B) and `aactone` (19715 B). Audio device
+  capture was not available in this run.
+- Wayland colour check on the same debug artifact in a private virtual KWin
+  (`run.20270102-023400.cef158-custom`): 16 colour stripes matched exactly in
+  CDP and composited captures (maxDelta 0), the theme carried
+  `desktop-frameless`, and the native Wayland window had frameGeometry equal
+  to clientGeometry (no server title bar). Flatpak/sandbox checks are covered
+  by the packaging workflow and Zypak checks.
 
-## Evidence (2026-12-27, exact build `7b091e08c`)
-
-Two independent disposable runs of the CI CEF artifact, host and rootless
-Podman (`--network=none`, sandbox on, mock homeserver on loopback, full file
-bytes delivered):
-
-| Fixture                           | Result                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VP9/WebM (red→green→blue, 3 s)    | Plays and pauses in both runs. The host smoke proved a seek jump; the short container clip did not independently establish a seek jump.                                                                                                                                                                                                               |
-| H.264/MP4 (same picture, silent)  | **Never paints.** The clock stays at 0:00 despite full byte delivery from the mock, while the same Mudrix playback path paints VP9. The host run displayed the MP4 duration; the container run did not.                                                                                                                                               |
-| AAC tone (.m4a, generated 440 Hz) | Inconclusive: player enters playing state and progress moves, but the audio widget has no elapsed readout and the test containers have no audio device, so decode-clock advance could neither be confirmed nor refuted. No direct `canPlayType` was measured (the raw artifact has no JS-eval path without remote-debug flags, which the QA forbids). |
-
-WebKitGTK with GStreamer played both video fixtures. A decoder gap is
-consistent with the official CEF distribution's build settings and the full
-byte delivery observed in the container. The playback runs did not log the
-CEF decoder selection or independently capture its loopback range responses.
+Earlier evidence for CEF 152.0.6 was recorded in this document before the
+2027-01-01 update; the #434 codec checks and private redistribution decision
+were completed on that build.
 
 ## Where our pinned CEF distribution comes from, exactly
 
 1. `apps/desktop/src-tauri/Cargo.toml:68` pins
-   `tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }`
-   for Linux only. That crate's `Cargo.toml` pins `cef = "=152.3.0"` and
-   `cef-dll-sys = "=152.3.0"`; `Cargo.lock` resolves both to
-   `152.3.0+152.0.6` (`cef` at Cargo.lock:945, `cef-dll-sys` at 965,
+   `tauri-runtime-cef = { git = "https://github.com/kapsikkum/tauri-runtime-cef", rev = "99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46" }`
+   for Linux only. That crate's `Cargo.toml` pins `cef = "=158.1.1"` and
+   `cef-dll-sys = "=158.1.1"`; `Cargo.lock` resolves both to
+   `158.1.1+158.0.7` (`cef` at Cargo.lock:945, `cef-dll-sys` at 965,
    `download-cef 3.0.1` at 1950).
-2. `cef-dll-sys`'s `build.rs` (cef-rs 152.3.0) derives the CEF version
-   `152.0.6` from the crate version (the `+152.0.6` build part) and resolves
+2. `cef-dll-sys`'s `build.rs` (cef-rs 158.1.1) derives the CEF version
+   `158.0.7` from the crate version (the `+158.0.7` build part) and resolves
    the distribution directory from `$CEF_PATH` (versioned
-   `$CEF_PATH/152.0.6/cef_linux_x86_64`, or `$CEF_PATH` itself), with
+   `$CEF_PATH/158.0.7/cef_linux_x86_64`, or `$CEF_PATH` itself), with
    `$FLATPAK`/`$NIX_CEF_BINARY` able to redirect resolution entirely. The
    exact branches — including the ones that silently download a _different_
    distribution — are tabled under "Exact `cef-dll-sys` resolution" below;
@@ -93,26 +85,27 @@ CEF decoder selection or independently capture its loopback range responses.
    3.0.1 fetches `https://cef-builds.spotifycdn.com/index.json` (constant
    `DEFAULT_CDN_URL`; overridable via `CEF_DOWNLOAD_URL`, which we now refuse
    unless it is exactly that URL — see `apps/desktop/scripts/cef-distribution.mjs`),
-   finds `cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64`, and
+   finds `cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64`, and
    downloads `CefVersion::minimal()` — the **minimal** file, with the archive
    bytes SHA1-verified against the index _at download time_ by download-cef
    itself (`linux64` minimal:
-   `cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2`,
-   sha1 `9711b86c…`, 321,503,907 B; `linuxarm64` minimal sha1 `d05e2254…`).
+   `cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2`,
+   sha1 `8254a68c…`, 339,832,832 B; `linuxarm64` minimal sha1 `3631929f…`).
    `apps/desktop/cef-distribution.json` records these pins.
 4. `apps/desktop/scripts/stage-cef.mjs` then copies the runtime files
-   (`libcef.so`, `libEGL.so`, …) into `apps/desktop/src-tauri/cef-dist/`,
+   (`libcef.so`, `libvk_swiftshader.so`, …) into `apps/desktop/src-tauri/cef-dist/`,
    stripped, en-US locale only. `.github/workflows/cef-spike.yml:24,49` sets
    `CEF_PATH=$workspace/.cef` and runs the plain `cargo build`, i.e. step 3.
    There is no codec flag anywhere in this chain — and no runtime flag can
    add one: Chromium codec support is compile-time (`proprietary_codecs` /
    `ffmpeg_branding`, see below).
 
-The upstream reference branch at `upstream/main@4517be6f9` handles this identically: same
-`tauri-runtime-cef` rev `98deb1763`, same `stage-cef.mjs`, `.gitlab/ci/desktop.yml`
-exports `CEF_PATH=$CI_PROJECT_DIR/.cef` and runs the same plain build. No
+The upstream reference branch at `upstream/main@4517be6f9` uses the same
+`stage-cef.mjs` and `.gitlab/ci/desktop.yml` (`CEF_PATH=$CI_PROJECT_DIR/.cef`,
+plain build), but still pins `SableClient/tauri-runtime-cef` rev `98deb1763`
+with CEF 152.3.0; Mudrix's fork updates only the `cef` crate versions. No
 codec configuration exists upstream either; upstream inherits the same
-limitation. (Mudrix's `chromium_args()` at `src/lib.rs:297` follows
+limitation. (Mudrix's `chromium_args()` at `src/lib.rs:243` follows
 upstream's sandbox-helper logic but deliberately never emits `--no-sandbox`;
 that stays.)
 
@@ -129,7 +122,7 @@ Chromium (primary docs: chromium.org/audio-video, CEF/Chromium source):
   defaults to `false`). These GN arguments are what a CEF source build must
   set (CEF issue #3559 and the Chromium VA-API/HW-decode docs describe the
   same pair).
-- The official Spotify-CDN index for `152.0.6` offers only
+- The official Spotify-CDN index for `158.0.7` offers only
   `minimal`/`standard`/`client`/`tools` distribution types — none is a
   codec-enabled build, and `download-cef` only ever fetches `minimal`.
   Switching the download to `standard` would change payload (sample/test
@@ -167,7 +160,7 @@ Implemented in this branch — build preparation and QA only:
     `https://cef-builds.spotifycdn.com` (no provider substitution, no
     downloads from untrusted sites), and any at all in custom mode;
   - in custom mode requires `$CEF_PATH`, an existing canonical directory,
-    an `archiveName` starting `cef_binary_152.0.6+` (the shape
+    an `archiveName` starting `cef_binary_158.0.7+` (the shape
     `check_archive_json` semver-parses), and a filled pin whose
     `stagedFilesSha256` manifest hash-matches **every** manifest file on
     disk — byte validation (`byteValidated: true`). `archive.json` remains
@@ -200,29 +193,29 @@ Implemented in this branch — build preparation and QA only:
   then run `verify-cef-distribution.mjs --mode <input>` before `cargo build`.
 - `tools/cef-codecs/` — the offline acceptance kit (below).
 
-### Exact `cef-dll-sys` 152.3.0 resolution (verified against crate source)
+### Exact `cef-dll-sys` 158.1.1 resolution (verified against crate source)
 
-`cef-dll-sys/build.rs` in the pinned crate (cef-rs 152.3.0, `download-cef`
+`cef-dll-sys/build.rs` in the pinned crate (cef-rs 158.1.1, `download-cef`
 3.0.1), branch by branch. `check_archive_json` is weaker than it looks: it
 reads the directory's own `archive.json`, extracts the version from its
 `name` with `^cef_binary_([^+]+)(\+…)?$`, semver-parses it, and accepts iff
-`archive <= 152.0.6` — no type, SHA1, platform, or byte check. Older versions
+`archive <= 158.0.7` — no type, SHA1, platform, or byte check. Older versions
 pass too. Our verifier is stricter on every axis (exact name+SHA1 cross-check,
 manifest hashes, canonical path, provider-env refusal) precisely because
 build.rs is not.
 
-| Condition                                                                 | build.rs 152.3.0 behaviour                                                                                                                          | Custom-mode consequence                                                                                                                                            |
+| Condition                                                                 | build.rs 158.1.1 behaviour                                                                                                                          | Custom-mode consequence                                                                                                                                            |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `$FLATPAK` present (any value, incl. empty)                               | Uses `/usr/lib`, ignores `$CEF_PATH`; only `check_archive_json` there.                                                                              | Refused before cargo (`rejectProviderEnv`).                                                                                                                        |
 | `$CEF_PATH/<ver>` exists, `cef_linux_*` present                           | Uses it, then `check_archive_json` (fail = build error, **no download**).                                                                           | **The custom layout.** Verifier requires this dir (or direct layout) + manifest match _before_ cargo, so passing build.rs's weak check is never the only evidence. |
 | `$CEF_PATH/<ver>` exists, `cef_linux_*` missing                           | `resolve_cef_dir` **downloads official minimal** into it — or installs nixpkgs CEF if `$NIX_CEF_BINARY` present. Silently a different distribution. | Verifier fails first (canonical dir must exist); `$NIX_CEF_BINARY` refused. Unreachable in custom mode.                                                            |
-| `$CEF_PATH` exists, no `<ver>` subdir, `archive.json` valid (`<=152.0.6`) | Uses `$CEF_PATH` directly.                                                                                                                          | Also accepted as canonical **only** with manifest match; verifier's `archiveName` prefix rule keeps build.rs's parse+version check passing for the intended dir.   |
-| `$CEF_PATH` exists, no `<ver>`, `archive.json` missing/invalid            | **Silently downloads official minimal** into `$CEF_PATH/152.0.6/…` and builds that.                                                                 | Verifier fails first (missing/invalid `archive.json` cross-check + manifest). Unreachable in custom mode.                                                          |
-| `$CEF_PATH` missing, or unset                                             | Downloads official minimal (into `$CEF_PATH/152.0.6/…` or the build `OUT_DIR`).                                                                     | Custom mode requires `$CEF_PATH` set by the workflow/job env and the dir present; refused otherwise.                                                               |
+| `$CEF_PATH` exists, no `<ver>` subdir, `archive.json` valid (`<=158.0.7`) | Uses `$CEF_PATH` directly.                                                                                                                          | Also accepted as canonical **only** with manifest match; verifier's `archiveName` prefix rule keeps build.rs's parse+version check passing for the intended dir.   |
+| `$CEF_PATH` exists, no `<ver>`, `archive.json` missing/invalid            | **Silently downloads official minimal** into `$CEF_PATH/158.0.7/…` and builds that.                                                                 | Verifier fails first (missing/invalid `archive.json` cross-check + manifest). Unreachable in custom mode.                                                          |
+| `$CEF_PATH` missing, or unset                                             | Downloads official minimal (into `$CEF_PATH/158.0.7/…` or the build `OUT_DIR`).                                                                     | Custom mode requires `$CEF_PATH` set by the workflow/job env and the dir present; refused otherwise.                                                               |
 
 So yes, build.rs _can_ consume the proposed custom directory — versioned
-(`$CEF_PATH/152.0.6/cef_linux_x86_64` + `archive.json` whose name starts
-`cef_binary_152.0.6+…`) or direct — without downloading, **provided** our
+(`$CEF_PATH/158.0.7/cef_linux_x86_64` + `archive.json` whose name starts
+`cef_binary_158.0.7+…`) or direct — without downloading, **provided** our
 pre-build verification has already passed: on the versioned branch build.rs
 re-checks only the weak `archive.json` version test, and on the direct branch
 a failed weak test would silently download. The CI order (verify → cargo →
@@ -233,7 +226,7 @@ build.rs also declares `cargo::rerun-if-env-changed` for `CEF_PATH`,
 
 ### Building the custom distribution (manual source-build script + prep)
 
-Implemented and run locally for the private QA build on 2026-12-28 (record at
+Implemented and run locally for the private QA build on 2027-01-01 (record at
 `workspace/out/cef-source-build-record.json` on the build host). Two thin entry points
 wrap the one script, `tools/cef-codecs/build-cef-source.mjs` (dry-run by
 default; `--execute` builds; it installs nothing, uploads nothing, and
@@ -283,9 +276,9 @@ and basic tools, not whether all OS build dependencies are installed.
 Pinned inputs (in `cef-distribution.json:custom.sourceBuild`, verified
 against the CEF repo at that revision):
 
-1. CEF commit `708dc140cbc3286826a8abef89dc23a44ff9ea72` — the exact
-   `152.0.6+g708dc14` build's commit, on CEF branch `7977`. Its
-   `CHROMIUM_BUILD_COMPATIBILITY.txt` pins Chromium `refs/tags/152.0.7977.83`,
+1. CEF commit `89004482e7003e635a6178275ac8c294c1512103` — the exact
+   `158.0.7+g8900448` build's commit, on CEF branch `8127`. Its
+   `CHROMIUM_BUILD_COMPATIBILITY.txt` pins Chromium `refs/tags/158.0.8127.108`,
    which automate-git.py uses by default; the script never passes
    `--chromium-checkout`, `--url`, or `--depot-tools-archive`, so CEF
    (`github.com/chromiumembedded/cef`), Chromium, and depot_tools
@@ -339,7 +332,7 @@ symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, carried by both phases.
    `custom.waylandFrameless: true` in the pin is the build wrapper's
    capability flag selecting `tools/cef-codecs/patches/frameless-wayland.patch`
    (byte-exact upstream CEF PR 4274) for this pipeline. It applies to the
-   pinned `708dc140` `libcef/browser/views/window_view.cc`: it adds
+   pinned `89004482` `libcef/browser/views/window_view.cc`: it adds
    `IsRunningOnWayland()` — the `ui/ozone/public/ozone_platform.h` header it
    uses is already included in that file under `IS_OZONE`, so no include
    changes — and an `#elif BUILDFLAG(IS_OZONE)` branch so a frameless window
@@ -364,12 +357,12 @@ symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, carried by both phases.
      (`[{file, sha256, status}]`); the post-build record carries the same
      array as `sourcePatches`.
 
-   On 2026-12-29, `cef-custom-152.0.6-wayland` passed nested KDE testing
-   without a window rule. Custom controls requested `set_mode(1)` and
-   received `configure(1)`; System frame requested `set_mode(2)`. Both
-   passed all eight resize directions. The wrapper requires both the source
-   flag and `custom.hostedArchive.waylandFrameless: true` so the earlier
-   archive still falls back to XWayland for custom controls.
+   On 2027-01-02, `cef-custom-158.0.7-wayland` started on native Wayland in
+   the nested virtual KWin harness with custom controls: the window had no
+   server frame (`frameGeometry` matched `clientGeometry`) and its sRGB
+   colours matched exactly. The wrapper still requires both the source flag
+   and `custom.hostedArchive.waylandFrameless: true`, so older archives fall
+   back to XWayland for custom controls.
 
 2. Package the result exactly like an official minimal archive
    (`cef_binary_<version>_<platform>_minimal.tar.bz2` containing
@@ -379,16 +372,16 @@ symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, carried by both phases.
    directory must contain `archive.json` = `{"type":"minimal","name":<archive
 file name>,"sha1":<archive sha1>}` plus the files in `MANIFEST_FILES`
    (`REQUIRED_DISTRIBUTION_FILES` ∪ `STAGED_FILES` in `cef-distribution.mjs`:
-   `libcef.so`, `libEGL.so`, `libGLESv2.so`, `libvk_swiftshader.so`,
+   `libcef.so`, `libvk_swiftshader.so`,
    `libvulkan.so.1`, `vk_swiftshader_icd.json`, `icudtl.dat`,
    `v8_context_snapshot.bin`, `resources.pak`, `chrome_*_percent.pak`,
    `chrome-sandbox`, `locales/en-US.pak`, `CMakeLists.txt`,
-   `include/cef_api_versions.h`, `libcef_dll/`). The archive file name
-   **must** start with `cef_binary_152.0.6+…` (e.g.
-   `cef_binary_152.0.6+g<build>+chromium-152.0.7977.83_linux64_minimal.tar.bz2`):
+   `include/cef_api_versions.h`, `libcef_dll/`). CEF 158 no longer ships the stub `libEGL.so`/`libGLESv2.so` binaries (ANGLE is statically linked since M151), so the manifest has those 13 files rather than 15. The archive file name
+   **must** start with `cef_binary_158.0.7+…` (e.g.
+   `cef_binary_158.0.7+g<build>+chromium-158.0.8127.108_linux64_minimal.tar.bz2`):
    `check_archive_json` semver-parses the part before `+`, so any other
    shape fails the cargo build. Provision it at
-   `$CEF_PATH/152.0.6/cef_linux_x86_64` (or `cef_linux_aarch64`) on the build
+   `$CEF_PATH/158.0.7/cef_linux_x86_64` (or `cef_linux_aarch64`) on the build
    runner — no download at app-build time.
 3. The script's post-build step writes a local record
    (`cef-source-build-record.json` under `--out-dir`, never uploaded):

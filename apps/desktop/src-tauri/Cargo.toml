@@ -62,9 +62,10 @@ block2 = "0.6"
 dispatch2 = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# CEF runtime, Linux only. Rev pinned exactly as upstream
-# (4b4829151..55003adc7 never bumped it); cef crate resolves to 152.3.0+152.0.6.
-tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }
+# CEF runtime, Linux only. Fork retains the SableClient runtime and bumps the
+# cef crates to 158.1.1 (CEF 158.0.7 / Chromium 158.0.8127.108); SableClient's
+# main still pins 152.3.0.
+tauri-runtime-cef = { git = "https://github.com/kapsikkum/tauri-runtime-cef", rev = "99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46" }
 raw-window-handle = "0.6"
 # Second-launch hand-over to the running instance before CEF starts (src/lib.rs)
 zbus = "5"

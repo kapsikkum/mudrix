@@ -1247,6 +1247,7 @@
       "permissionDenied": "Odmówiono dostępu do mikrofonu. Sprawdź uprawnienia przeglądarki.",
       "unsupported": "Wiadomości głosowe nie są obsługiwane w tej przeglądarce.",
       "failed": "Nie udało się rozpocząć nagrywania",
+      "tooShort": "Nagranie było zbyt krótkie",
       "retry": "Spróbuj ponownie",
       "pause": "Wstrzymaj nagrywanie",
       "resume": "Wznów nagrywanie",
@@ -1254,7 +1255,8 @@
       "cancel": "Odrzuć nagranie",
       "send": "Wyślij wiadomość głosową",
       "sendFailed": "Nie udało się wysłać wiadomości głosowej: {{error}}",
-      "playFailed": "Nie udało się odtworzyć nagrania: {{error}}"
+      "playFailed": "Nie udało się odtworzyć nagrania: {{error}}",
+      "micPermission": "Zezwól Mudrix na dostęp do mikrofonu w Ustawieniach, aby nagrywać wiadomości głosowe."
     },
     "favourites": "Ulubione",
     "noFavourites": "Brak ulubionych - kliknij gwiazdkę przy dowolnym GIF-ie, aby zobaczyć go tutaj",
