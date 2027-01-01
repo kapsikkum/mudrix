@@ -135,6 +135,7 @@ struct RoomView: View {
     /// The reader chose to see every unreadable message instead of folded rows
     @State private var undecryptableExpanded = false
     @State private var unreadEventId: String?
+    @State private var lastReadId: String?
     /// Seen or passed the line above the first unread message, so its bar has nothing left to offer
     @State private var unreadSeen = false
     @State private var unreadRead = false
@@ -896,8 +897,10 @@ struct RoomView: View {
         .onChange(of: readUpTo) { _, latest in
             guard latest != nil else { return }
             unreadRead = true
+            lastReadId = timeline.entries.last(where: { $0.eventId != nil })?.eventId
             Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
         }
+        .onChange(of: timeline.entries.last?.id) { _, _ in moveUnreadLine() }
         .onChange(of: settled && lineOnScreen) { _, seen in
             if seen { unreadSeen = true }
         }
@@ -924,6 +927,18 @@ struct RoomView: View {
     private var isShown: Bool {
         guard scenePhase == .active, isTopPage, openThread == nil, timeline.pagesOver == 0 else { return false }
         return !(calls.showCallScreen || showInfo || showMedia || showSearch || showThreads || showMembers || showJumpToDate)
+    }
+
+    /// The first message that arrived while you weren't reading gets the line
+    private func moveUnreadLine() {
+        guard threadRoot == nil, settled, !isShown || userScrolledAway || !timeline.isLive,
+              let lastReadId, let read = timeline.entries.lastIndex(where: { $0.shows(lastReadId) }),
+              let first = timeline.entries[(read + 1)...].first(where: { $0.isContent && !$0.isOwn && $0.eventId != nil })
+        else { return }
+        self.lastReadId = nil
+        unreadRead = false
+        unreadSeen = false
+        unreadEventId = first.eventId
     }
 
     /// The entries that are rows: those folded into a member summary nobody opened are left out
@@ -1045,17 +1060,49 @@ private struct UploadingRow: View {
             } else if layout != .compact {
                 Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
             }
-            ZStack {
-                if let preview = upload.preview {
-                    Image(uiImage: preview).resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    theme.fill
+            VStack(alignment: isBubble ? .trailing : .leading, spacing: WZ.Space.space2) {
+                ZStack {
+                    if let preview = upload.preview {
+                        Image(uiImage: preview).resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        theme.fill
+                    }
+                    if upload.error != nil {
+                        Circle().fill(theme.overlay)
+                            .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                            .overlay {
+                                Image("ph-warning-circle-regular")
+                                    .font(.system(size: WZ.SizeIcon.lg))
+                                    .foregroundStyle(theme.danger)
+                            }
+                    } else {
+                        UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
+                        if upload.compressing { CompressingOverlay(upload: upload) }
+                    }
                 }
-                UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
-                if upload.compressing { CompressingOverlay(upload: upload) }
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
+                if let error = upload.error {
+                    HStack(spacing: WZ.Space.space3) {
+                        Text(error)
+                            .font(.wizard(WZ.FontSize.xs))
+                            .foregroundStyle(theme.danger)
+                            .lineLimit(2)
+                        if let retry = upload.retry {
+                            Button(String(localized: "common.retry"), action: retry)
+                                .font(.wizard(WZ.FontSize.xs, .semibold))
+                                .foregroundStyle(theme.accent)
+                                .buttonStyle(.plain)
+                        }
+                        if let cancel = upload.cancel {
+                            Button(String(localized: "composer.cancelUpload"), action: cancel)
+                                .font(.wizard(WZ.FontSize.xs))
+                                .foregroundStyle(theme.textMuted)
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
-            .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
             if !isBubble { Spacer(minLength: 0) }
         }
         .padding(.trailing, isBubble ? WZ.Space.space6 : 0)
@@ -1072,9 +1119,12 @@ private struct UploadAccessibility: ViewModifier {
     func body(content: Content) -> some View {
         content
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.format("timeline.uploading", upload.filename))
-            .accessibilityValue(upload.progress.map { "\(Int($0 * 100))%" } ?? "")
+            .accessibilityLabel(upload.error ?? L10n.format("timeline.uploading", upload.filename))
+            .accessibilityValue(upload.error == nil ? (upload.progress.map { "\(Int($0 * 100))%" } ?? "") : "")
             .accessibilityActions {
+                if let retry = upload.retry {
+                    Button(String(localized: "common.retry"), action: retry)
+                }
                 if let cancel = upload.cancel {
                     Button(String(localized: "composer.cancelUpload"), action: cancel)
                 }
@@ -1107,8 +1157,38 @@ private struct UploadingGallery: View {
                             Image(uiImage: preview).resizable().scaledToFill().allowsHitTesting(false)
                         }
                     }
-                    UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
-                    if upload.compressing { CompressingOverlay(upload: upload) }
+                    if upload.error != nil {
+                        VStack(spacing: WZ.Space.space2) {
+                            Image("ph-warning-circle-regular")
+                                .font(.system(size: WZ.SizeIcon.lg))
+                                .foregroundStyle(theme.danger)
+                            HStack(spacing: WZ.Space.space2) {
+                                if let retry = upload.retry {
+                                    Button(String(localized: "common.retry"), action: retry)
+                                        .font(.wizard(WZ.FontSize.xs, .semibold))
+                                        .foregroundStyle(theme.textOnAccent)
+                                        .padding(.horizontal, WZ.Space.space3)
+                                        .padding(.vertical, WZ.Space.space1)
+                                        .background(theme.overlay, in: Capsule())
+                                        .buttonStyle(.plain)
+                                }
+                                if let cancel = upload.cancel {
+                                    Button(action: cancel) {
+                                        Image("ph-x-regular")
+                                            .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
+                                            .foregroundStyle(theme.textOnAccent)
+                                            .padding(WZ.Space.space2)
+                                            .background(theme.overlay, in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(String(localized: "composer.cancelUpload"))
+                                }
+                            }
+                        }
+                    } else {
+                        UploadProgressRing(progress: upload.progress, cancel: upload.cancel)
+                        if upload.compressing { CompressingOverlay(upload: upload) }
+                    }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: isBubble ? 0 : WZ.Radius.md, style: .continuous))
                 .modifier(UploadAccessibility(upload: upload))

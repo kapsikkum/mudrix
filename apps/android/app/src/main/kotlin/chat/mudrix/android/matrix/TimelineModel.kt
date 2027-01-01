@@ -88,6 +88,8 @@ data class PendingUpload(
     val cancellable: Boolean = true,
     /** The composer attachment whose background upload this file goes out with */
     val uploadId: Long? = null,
+    /** Non-null when uploading or sending failed and the row stays for retry or cancel */
+    val error: String? = null,
     val id: Long = nextId++,
 ) {
     private companion object {
@@ -674,11 +676,80 @@ class TimelineModel(
     fun cancelUpload(id: Long) {
         val upload = uploads.firstOrNull { it.id == id && it.cancellable } ?: return
         uploads = uploads - upload
+        failedUploads.remove(id)
+        uploadRpcTokens.remove(id)?.let(::cancelRpcUpload)
         uploadCancels.cancel(id)
         upload.uploadId?.let(::cancelPreupload)
     }
 
+    /** Retries a failed file upload row using the saved file, caption, reply target, and prep options */
+    fun retryUpload(id: Long) {
+        val failed = failedUploads.remove(id) ?: return
+        if (uploads.none { it.id == id }) return
+        updateUpload(id) { it.copy(error = null, progress = null, cancellable = true) }
+        scope.launch {
+            sending {
+                val timeline = opened()
+                if (timeline == null) {
+                    keepFailedUpload(id, failed, L10n.format("timeline.sendFailedGeneric"))
+                    return@sending
+                }
+                try {
+                    val ready = failed.ready ?: uploadCancels.run(id) { uploaded(timeline, failed.file, id, failed.prep) }
+                    updateUpload(id) { it.copy(cancellable = false) }
+                    try {
+                        timeline.sendUploaded(
+                            ready.copy(
+                                caption = failed.caption,
+                                spoiler = failed.spoiler,
+                                replyTo = failed.replyTo,
+                                extraContent = failed.extraContent,
+                            ),
+                        )
+                        uploads = uploads.filter { it.id != id }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        keepFailedUpload(id, failed.copy(ready = ready), readableError(e))
+                    }
+                } catch (_: UploadCancelled) {
+                    uploads = uploads.filter { it.id != id }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    keepFailedUpload(id, failed, readableError(e))
+                } finally {
+                    uploadCancels.forget(id)
+                }
+            }
+        }
+    }
+
+    private data class FailedUpload(
+        val file: OutgoingFile,
+        val caption: String?,
+        val replyTo: String?,
+        val spoiler: Boolean,
+        val prep: SendPrep?,
+        val extraContent: JsonElement?,
+        val ready: UploadedFile? = null,
+    )
+
     private val uploadCancels = UploadCancels(scope)
+    private val failedUploads = HashMap<Long, FailedUpload>()
+    private val preuploadRpcTokens = HashMap<Long, String>()
+    private val uploadRpcTokens = HashMap<Long, String>()
+
+    private fun cancelRpcUpload(token: String) {
+        val t = timeline ?: return
+        scope.launch { runCatching { t.cancelUpload(token) } }
+    }
+
+    private fun keepFailedUpload(id: Long, failed: FailedUpload, message: String) {
+        failedUploads[id] = failed
+        updateUpload(id) { it.copy(error = message, progress = null, compressing = false, cancellable = true) }
+        if (closed) CopyToast.show(L10n.format("timeline.sendFailedGeneric"), CopyToast.Kind.error) else sendError = message
+    }
 
     private val uploadTracker = ComposerUploads()
     private val uploadJobs = HashMap<Long, Job>()
@@ -706,6 +777,7 @@ class TimelineModel(
     /** Stops and forgets an attachment's background upload (it was removed, or what is sent must be new bytes) */
     fun cancelPreupload(id: Long) {
         uploadJobs.remove(id)?.cancel()
+        preuploadRpcTokens.remove(id)?.let(::cancelRpcUpload)
         uploadUris.remove(id)
         uploadedFiles.remove(id)
         uploadTracker.forget(id)
@@ -731,7 +803,9 @@ class TimelineModel(
                 size = image.size
             }
             val file = metadata(uri, bytes, mimetype, filename, size)
-            val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
+            val rpcToken = "pre-$id-$token"
+            preuploadRpcTokens[id] = rpcToken
+            val uploaded = timeline.uploadFile(bytes, mimetype, rpcToken) { progress ->
                 if (progress.total <= 0) return@uploadFile
                 val fraction = progress.current.toFloat() / progress.total
                 scope.launch {
@@ -744,7 +818,7 @@ class TimelineModel(
                 }
             }
             if (!uploadTracker.isCurrent(id, token)) return
-            val poster = uploadPoster(timeline, uri, mimetype)
+            val poster = uploadPoster(timeline, uri, mimetype) { preuploadRpcTokens[id] = it }
             if (!uploadTracker.isCurrent(id, token)) return
             uploadedFiles[id] = file.copy(source = uploaded, thumbnail = poster)
             uploadTracker.finish(id, token)
@@ -753,7 +827,10 @@ class TimelineModel(
         } catch (e: Exception) {
             uploadTracker.fail(id, token)
         } finally {
-            if (uploadTracker.isCurrent(id, token)) publishUploads()
+            if (uploadTracker.isCurrent(id, token)) {
+                preuploadRpcTokens.remove(id)
+                publishUploads()
+            }
         }
     }
 
@@ -795,37 +872,96 @@ class TimelineModel(
         // The caption and reply go with the first message that is sent, so stopping one file doesn't lose them
         var first = true
         for (batch in galleries) {
-            val ready = mutableListOf<UploadedFile>()
-            for (index in batch) upload(files[index], pending[index].id, prep) { ready += it.copy(spoiler = spoiler) }
+            val ready = mutableListOf<Pair<Int, UploadedFile>>()
+            val kept = mutableSetOf<Long>()
+            for (index in batch) {
+                val pendingId = pending[index].id
+                val failed = FailedUpload(
+                    file = files[index],
+                    caption = if (first) caption else null,
+                    replyTo = if (first) replyTo else null,
+                    spoiler = spoiler,
+                    prep = prep,
+                    extraContent = null,
+                )
+                val uploaded = upload(files[index], pendingId, prep, failed)
+                if (uploaded != null) {
+                    ready += index to uploaded.copy(spoiler = spoiler)
+                } else if (pendingId in failedUploads) {
+                    kept += pendingId
+                }
+            }
             val text = if (first) caption else null
             val reply = if (first) replyTo else null
             if (ready.isNotEmpty()) first = false
             // A file that failed or was cancelled is left out; what remains is still sent together
-            report {
+            try {
                 when (ready.size) {
                     0 -> Unit
-                    1 -> timeline.sendUploaded(ready[0].copy(caption = text, replyTo = reply))
-                    else -> timeline.sendGallery(GalleryFiles(ready, caption = text, replyTo = reply))
+                    1 -> timeline.sendUploaded(ready[0].second.copy(caption = text, replyTo = reply))
+                    else -> timeline.sendGallery(GalleryFiles(ready.map { it.second }, caption = text, replyTo = reply))
                 }
+                val remove = batch.map { pending[it].id }.filter { it !in kept }.toSet()
+                uploads = uploads.filter { it.id !in remove }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = readableError(e)
+                ready.forEachIndexed { pos, (index, item) ->
+                    val pendingId = pending[index].id
+                    keepFailedUpload(
+                        pendingId,
+                        FailedUpload(
+                            file = files[index],
+                            caption = if (pos == 0) text else null,
+                            replyTo = if (pos == 0) reply else null,
+                            spoiler = spoiler,
+                            prep = prep,
+                            extraContent = null,
+                            ready = item,
+                        ),
+                        message,
+                    )
+                }
+                val remove = batch.map { pending[it].id }.filter { it !in kept && it !in failedUploads }.toSet()
+                uploads = uploads.filter { it.id !in remove }
             }
-            val sent = batch.map { pending[it].id }.toSet()
-            uploads = uploads.filter { it.id !in sent }
         }
         val rest = files.indices - galleries.flatten().toSet()
         for (index in rest) {
-            upload(files[index], pending[index].id, prep) { file ->
-                val leads = first
+            val pendingId = pending[index].id
+            val extra = tags[index]?.takeIf { galleries.isEmpty() }?.let { GalleryTags.content(it) }
+            val text = if (first) caption else null
+            val reply = if (first) replyTo else null
+            val failed = FailedUpload(
+                file = files[index],
+                caption = text,
+                replyTo = reply,
+                spoiler = spoiler,
+                prep = prep,
+                extraContent = extra,
+            )
+            val ready = upload(files[index], pendingId, prep, failed)
+            if (ready != null) {
                 first = false
-                timeline.sendUploaded(
-                    file.copy(
-                        caption = if (leads) caption else null,
-                        spoiler = spoiler,
-                        replyTo = if (leads) replyTo else null,
-                        extraContent = tags[index]?.takeIf { galleries.isEmpty() }?.let { GalleryTags.content(it) },
-                    ),
-                )
+                try {
+                    timeline.sendUploaded(
+                        ready.copy(
+                            caption = text,
+                            spoiler = spoiler,
+                            replyTo = reply,
+                            extraContent = extra,
+                        ),
+                    )
+                    uploads = uploads.filter { it.id != pendingId }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    keepFailedUpload(pendingId, failed.copy(ready = ready), readableError(e))
+                }
+            } else if (pendingId !in failedUploads) {
+                uploads = uploads.filter { it.id != pendingId }
             }
-            uploads = uploads.filter { it.id != pending[index].id }
         }
     }
 
@@ -860,19 +996,23 @@ class TimelineModel(
         file: OutgoingFile,
         id: Long,
         prep: SendPrep?,
-        send: suspend (UploadedFile) -> Unit,
-    ) {
-        val timeline = timeline ?: return
-        report {
-            try {
-                val ready = uploadCancels.run(id) { uploaded(timeline, file, id, prep) }
-                updateUpload(id) { it.copy(cancellable = false) }
-                send(ready)
-            } catch (_: UploadCancelled) {
-                // Nothing to send, nothing to report
-            } finally {
-                uploadCancels.forget(id)
-            }
+        failed: FailedUpload,
+    ): UploadedFile? {
+        val timeline = timeline ?: return null
+        return try {
+            val ready = uploadCancels.run(id) { uploaded(timeline, file, id, prep) }
+            updateUpload(id) { it.copy(cancellable = false) }
+            ready
+        } catch (_: UploadCancelled) {
+            // Nothing to send, nothing to report
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            keepFailedUpload(id, failed, readableError(e))
+            null
+        } finally {
+            uploadCancels.forget(id)
         }
     }
 
@@ -932,13 +1072,16 @@ class TimelineModel(
             }
 
             val details = metadata(source, bytes, mimetype, filename, size)
-            val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
+            val rpcToken = "up-$id-${java.util.UUID.randomUUID()}"
+            uploadRpcTokens[id] = rpcToken
+            val uploaded = timeline.uploadFile(bytes, mimetype, rpcToken) { progress ->
                 if (progress.total <= 0) return@uploadFile
                 val fraction = progress.current.toFloat() / progress.total
                 scope.launch { updateUpload(id) { it.copy(progress = fraction) } }
             }
-            return details.copy(source = uploaded, thumbnail = uploadPoster(timeline, source, mimetype))
+            return details.copy(source = uploaded, thumbnail = uploadPoster(timeline, source, mimetype) { uploadRpcTokens[id] = it })
         } finally {
+            uploadRpcTokens.remove(id)
             withContext(NonCancellable) {
                 temporary.forEach { it.parentFile?.deleteRecursively() }
             }
@@ -946,11 +1089,18 @@ class TimelineModel(
     }
 
     /** Uploads a video's first frame, shown until the video is played; null for other files */
-    private suspend fun uploadPoster(timeline: RoomTimeline, uri: Uri, mimetype: String): UploadedThumbnail? {
+    private suspend fun uploadPoster(
+        timeline: RoomTimeline,
+        uri: Uri,
+        mimetype: String,
+        onToken: (String) -> Unit,
+    ): UploadedThumbnail? {
         if (!mimetype.startsWith("video/")) return null
         val frame = MediaMetadata.videoFrame(uri) ?: return null
+        val posterToken = "poster-${java.util.UUID.randomUUID()}"
+        onToken(posterToken)
         val source = try {
-            timeline.uploadFile(frame.data, "image/jpeg") {}
+            timeline.uploadFile(frame.data, "image/jpeg", posterToken) {}
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -33,7 +33,7 @@ icon.
 - Opening a room sends a main-timeline receipt and leaves its threads unread; reading a thread sends
   only that thread's receipt.
 - A room or thread counts as read only while its newest message is on screen: scrolled to the end, with
-  the app in front and no call, picture or other page over it.
+  the app in front (on Android, the screen's lifecycle is `STARTED`) and no call, picture or other page over it.
 - "Mark as read" (room menu, swipe, space menu, inbox) sends an unthreaded receipt, which reads the
   room and all its threads. It is offered whenever the room, or a thread you take part in, is
   unread.
@@ -42,7 +42,9 @@ icon.
 
 Opening a room shows a bar and a line where the unread messages start. That is after whichever is
 newest: your read receipt, the fully-read marker (other apps can leave it far behind) or your own
-last message, as for the room's dot. A room with nothing unread shows neither.
+last message, as for the room's dot. A room with nothing unread shows neither. When new messages from
+others arrive while you are away from the bottom, away from the live timeline, or the room is not
+shown, the line moves to the first new message after the last message you read.
 
 "Taking part in" a thread means you started it, replied in it or are mentioned in it.
 

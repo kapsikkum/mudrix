@@ -4570,11 +4570,16 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     /**
      * Uploads a file for this room ahead of sending (encrypted in encrypted rooms);
-     * `listener` gets the progress where the platform reports it. Resolves to the source
+     * `listener` gets the progress where the platform reports it. Pass a unique
+     * `cancelToken` to make the upload stoppable via `cancelUpload`. Resolves to the source
      * to pass to `sendUploaded`.
      */
-    suspend fun uploadFile(data: Bytes, mimetype: String, listener: (UploadProgress) -> Unit): JsonElement =
-        Runtime.call("RoomTimeline.uploadFile", handle, listOf(Arg.bytes(data), Arg.value<String>(mimetype), Arg.listener<UploadProgress>(listener)))
+    suspend fun uploadFile(data: Bytes, mimetype: String, cancelToken: String?, listener: (UploadProgress) -> Unit): JsonElement =
+        Runtime.call("RoomTimeline.uploadFile", handle, listOf(Arg.bytes(data), Arg.value<String>(mimetype), Arg.value<String?>(cancelToken), Arg.listener<UploadProgress>(listener)))
+
+    /** Stops the `uploadFile` started with `token`; returns true when a running upload was aborted. */
+    suspend fun cancelUpload(token: String): Boolean =
+        Runtime.call("RoomTimeline.cancelUpload", handle, listOf(Arg.value<String>(token)))
 
     /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
     suspend fun sendUploaded(file: UploadedFile) {

@@ -374,7 +374,7 @@ async fn main() -> Result<(), BoxError> {
 
     let mut progress = Vec::new();
     let uploaded = a
-        .upload_file(vec![7u8; 4096], "audio/ogg", |p| progress.push(p))
+        .upload_file(vec![7u8; 4096], "audio/ogg", None, |p| progress.push(p))
         .await?;
     assert!(progress.last().is_some_and(|p| p.current == p.total));
     a.send_uploaded(
@@ -419,7 +419,7 @@ async fn main() -> Result<(), BoxError> {
     tokio::time::sleep(Duration::from_secs(2)).await;
     let secret = alice.timeline(&secret_id).await?;
     let uploaded = secret
-        .upload_file(vec![1u8; 2048], "image/png", |_| {})
+        .upload_file(vec![1u8; 2048], "image/png", None, |_| {})
         .await?;
     assert!(uploaded.get("file").is_some(), "{uploaded}");
     secret

@@ -75,60 +75,98 @@ function throwIfAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('Upload cancelled', 'AbortError');
 }
 
+function makeCancelToken(id: string): string {
+  const suffix =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${id}:${suffix}`;
+}
+
 async function prepareAttachment(
+  id: string,
   file: File,
   getTimeline: () => Promise<RoomTimeline>,
   onProgress: (fraction: number) => void,
   signal: AbortSignal
 ): Promise<PreparedAttachment> {
   const mimetype = file.type || 'application/octet-stream';
-  // The file starts uploading at once: making a video's thumbnail can take a while, and that
-  // uploads beside it.
-  const uploadOriginal = async () => {
-    const [bytes, timeline] = await Promise.all([readFile(file, signal), getTimeline()]);
-    throwIfAborted(signal);
-    return timeline.uploadFile(bytes, mimetype, (p) => {
-      if (p.total > 0) onProgress(p.current / p.total);
-    });
+  const mainToken = makeCancelToken(`${id}:file`);
+  const thumbToken = makeCancelToken(`${id}:thumb`);
+  const activeTokens = new Set<string>();
+  const abortUpload = () => {
+    if (activeTokens.size === 0) return;
+    const tokens = [...activeTokens];
+    void getTimeline()
+      .then((timeline) => Promise.all(tokens.map((token) => timeline.cancelUpload(token))))
+      .catch(() => {});
   };
-  const describe = async () => {
-    const [details, timeline] = await Promise.all([getMediaDetails(file), getTimeline()]);
-    throwIfAborted(signal);
-    const thumb = details.thumbnail;
-    const thumbnailSource = thumb
-      ? await timeline.uploadFile(thumb.data, thumb.mimetype, () => {})
-      : null;
-    return { details, thumb, thumbnailSource };
-  };
-  const [source, dims, { details, thumb, thumbnailSource }] = await Promise.all([
-    uploadOriginal(),
-    imageDimensions(file),
-    describe(),
-  ]);
-  throwIfAborted(signal);
-  cacheOwnUpload(source, file, mimetype);
-  let thumbnail: UploadedThumbnail | null = null;
-  if (thumb && thumbnailSource) {
-    thumbnail = {
-      source: thumbnailSource,
-      mimetype: thumb.mimetype,
-      width: thumb.width,
-      height: thumb.height,
-      size: thumb.data.byteLength,
+  signal.addEventListener('abort', abortUpload, { once: true });
+  try {
+    // The file starts uploading at once: making a video's thumbnail can take a while, and that
+    // uploads beside it.
+    const uploadOriginal = async () => {
+      const [bytes, timeline] = await Promise.all([readFile(file, signal), getTimeline()]);
+      throwIfAborted(signal);
+      activeTokens.add(mainToken);
+      try {
+        return await timeline.uploadFile(bytes, mimetype, mainToken, (p) => {
+          if (p.total > 0) onProgress(p.current / p.total);
+        });
+      } finally {
+        activeTokens.delete(mainToken);
+      }
     };
-    cacheOwnUpload(
-      thumbnailSource,
-      new Blob([new Uint8Array(thumb.data)], { type: thumb.mimetype }),
-      thumb.mimetype
-    );
+    const describe = async () => {
+      const [details, timeline] = await Promise.all([getMediaDetails(file), getTimeline()]);
+      throwIfAborted(signal);
+      const thumb = details.thumbnail;
+      if (!thumb) return { details, thumb, thumbnailSource: null };
+      activeTokens.add(thumbToken);
+      try {
+        const thumbnailSource = await timeline.uploadFile(
+          thumb.data,
+          thumb.mimetype,
+          thumbToken,
+          () => {}
+        );
+        return { details, thumb, thumbnailSource };
+      } finally {
+        activeTokens.delete(thumbToken);
+      }
+    };
+    const [source, dims, { details, thumb, thumbnailSource }] = await Promise.all([
+      uploadOriginal(),
+      imageDimensions(file),
+      describe(),
+    ]);
+    throwIfAborted(signal);
+    cacheOwnUpload(source, file, mimetype);
+    let thumbnail: UploadedThumbnail | null = null;
+    if (thumb && thumbnailSource) {
+      thumbnail = {
+        source: thumbnailSource,
+        mimetype: thumb.mimetype,
+        width: thumb.width,
+        height: thumb.height,
+        size: thumb.data.byteLength,
+      };
+      cacheOwnUpload(
+        thumbnailSource,
+        new Blob([new Uint8Array(thumb.data)], { type: thumb.mimetype }),
+        thumb.mimetype
+      );
+    }
+    return {
+      ...details,
+      ...(dims ?? {}),
+      source,
+      size: file.size,
+      thumbnail,
+    };
+  } finally {
+    signal.removeEventListener('abort', abortUpload);
   }
-  return {
-    ...details,
-    ...(dims ?? {}),
-    source,
-    size: file.size,
-    thumbnail,
-  };
 }
 
 export function startAttachmentUpload(
@@ -147,6 +185,7 @@ export function startAttachmentUpload(
     promise: Promise.resolve() as unknown as Promise<PreparedAttachment>,
   };
   entry.promise = prepareAttachment(
+    id,
     file,
     getTimeline,
     (progress) => {

@@ -19,7 +19,7 @@ export async function sendVoiceMessage(
   { timeline, replyTo, durationMs, waveform }: SendVoiceMessageOptions
 ): Promise<void> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const source = await timeline.uploadFile(bytes, VOICE_MIMETYPE, () => {});
+  const source = await timeline.uploadFile(bytes, VOICE_MIMETYPE, null, () => {});
 
   // The sender's own message plays at once instead of downloading what was just recorded
   cacheOwnUpload(source, blob, VOICE_MIMETYPE);

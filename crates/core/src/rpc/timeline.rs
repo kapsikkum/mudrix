@@ -342,10 +342,21 @@ rpc_methods! {
         }
 
         /// Uploads a file for this room ahead of sending (encrypted in encrypted rooms);
-        /// `listener` gets the progress where the platform reports it. Resolves to the source
+        /// `listener` gets the progress where the platform reports it. Pass a unique
+        /// `cancelToken` to make the upload stoppable via `cancelUpload`. Resolves to the source
         /// to pass to `sendUploaded`.
-        call fn uploadFile(data: Bytes, mimetype: String, listener: Listener<UploadProgress>) -> Value {
-            this.upload_file(data.0, &mimetype, |p| listener.emit(&p)).await
+        call fn uploadFile(
+            data: Bytes,
+            mimetype: String,
+            cancel_token: Option<String>,
+            listener: Listener<UploadProgress>,
+        ) -> Value {
+            this.upload_file(data.0, &mimetype, cancel_token.as_deref(), |p| listener.emit(&p)).await
+        }
+
+        /// Stops the `uploadFile` started with `token`; returns true when a running upload was aborted.
+        call fn cancelUpload(token: String) -> bool {
+            Ok(this.cancel_upload(&token))
         }
 
         /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).

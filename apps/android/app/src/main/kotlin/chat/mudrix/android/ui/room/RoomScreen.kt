@@ -99,6 +99,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -313,6 +316,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var highlightedId by remember { mutableStateOf<String?>(null) }
     var unreadEventId by remember { mutableStateOf<String?>(null) }
+    var lastReadId by remember { mutableStateOf<String?>(null) }
     // Seen or passed the line above the first unread message, so its bar has nothing left to offer
     var unreadSeen by remember { mutableStateOf(false) }
     var unreadRead by remember { mutableStateOf(false) }
@@ -533,7 +537,10 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         positioned = true
         openAtFirstUnread()
     }
-    val isShown = !calls.showCallScreen && timeline.pagesOver == 0 &&
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    val appActive = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val isShown = appActive && !calls.showCallScreen && timeline.pagesOver == 0 &&
         !showInfo && !showMedia && !showSearch && !showThreads && !showMembers && !showJumpToDate
     // The newest message while it's on screen with nothing over the chat, which is when the room counts as read
     val readUpTo = timeline.entries.lastOrNull()?.id
@@ -541,7 +548,24 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     LaunchedEffect(readUpTo) {
         if (readUpTo == null) return@LaunchedEffect
         unreadRead = true
+        lastReadId = timeline.entries.lastOrNull { it.eventId != null }?.eventId
         timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    // The first message that arrived while you weren't reading gets the line
+    val currentlyShown by rememberUpdatedState(isShown)
+    LaunchedEffect(timeline) {
+        if (threadRoot != null) return@LaunchedEffect
+        snapshotFlow { timeline.entries }.collect { entries ->
+            val away = !currentlyShown || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+                userScrolledAway || !timeline.isLive
+            val read = lastReadId?.takeIf { away }?.let { id -> entries.indexOfLast { it.shows(id) } } ?: -1
+            if (read < 0) return@collect
+            val first = entries.drop(read + 1).firstOrNull { it.isContent && !it.isOwn && it.eventId != null } ?: return@collect
+            lastReadId = null
+            unreadRead = false
+            unreadSeen = false
+            unreadEventId = first.eventId
+        }
     }
     // Once read, the line above the first unread message only stays for a moment more
     LaunchedEffect(unreadRead && unreadSeen, unreadEventId) {
@@ -746,7 +770,13 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 contentPadding = PaddingValues(top = WZ.Space.space4, bottom = WZ.Space.space4),
             ) {
                 item(key = BOTTOM_ID) { Spacer(Modifier.height(0.dp)) }
-                items(timeline.uploads.asReversed(), key = { "upload${it.id}" }) { UploadingRow(it) { timeline.cancelUpload(it.id) } }
+                items(timeline.uploads.asReversed(), key = { "upload${it.id}" }) {
+                    UploadingRow(
+                        upload = it,
+                        onRetry = { timeline.retryUpload(it.id) },
+                        onCancel = { timeline.cancelUpload(it.id) },
+                    )
+                }
                 items(reversedItems, key = { it.key }, contentType = { item -> (item as? TimelineItem.Single)?.entry?.kind?.let { it::class } ?: "fold" }) { item ->
                     when (item) {
                         is TimelineItem.Fold -> {
@@ -2733,12 +2763,13 @@ private fun DeletedLabel(icon: String, text: String, scale: Float) {
 }
 
 @Composable
-private fun UploadingRow(upload: PendingUpload, onCancel: () -> Unit) {
+private fun UploadingRow(upload: PendingUpload, onRetry: () -> Unit, onCancel: () -> Unit) {
     val preview = upload.preview
     val width = preview?.width?.toFloat() ?: 260f
     val height = preview?.height?.toFloat() ?: 72f
     val scale = minOf(260f / maxOf(width, 1f), 320f / maxOf(height, 1f), 1f)
-    val label = L10n.format("timeline.uploading", upload.filename)
+    val error = upload.error
+    val label = error ?: L10n.format("timeline.uploading", upload.filename)
     Row(
         Modifier
             .fillMaxWidth()
@@ -2747,27 +2778,58 @@ private fun UploadingRow(upload: PendingUpload, onCancel: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
         Spacer(Modifier.width(WZ.SizeAvatar.md))
-        Box(
-            Modifier
-                .size(maxOf(width * scale, 60f).dp, maxOf(height * scale, 60f).dp)
-                .clip(RoundedCornerShape(WZ.Radius.lg))
-                .background(theme.fill),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (preview != null) {
-                Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            Box(
+                Modifier
+                    .size(maxOf(width * scale, 60f).dp, maxOf(height * scale, 60f).dp)
+                    .clip(RoundedCornerShape(WZ.Radius.lg))
+                    .background(theme.fill),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (preview != null) {
+                    Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
+                if (error != null) {
+                    Box(
+                        Modifier.size(WZ.Space.space10).background(theme.overlay, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PhIcon("warning-circle", size = WZ.SizeIcon.lg, tint = theme.danger, contentDescription = null)
+                    }
+                } else {
+                    UploadProgressRing(upload.progress, upload.compressing)
+                }
+                if (upload.cancellable) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(WZ.Space.space2)
+                            .clip(CircleShape)
+                            .background(theme.overlay)
+                            .clickable(role = Role.Button, onClick = onCancel),
+                    ) {
+                        PhIcon("x-circle", size = WZ.SizeIcon.lg, tint = theme.textOnAccent, contentDescription = tr("composer.cancelUpload"))
+                    }
+                }
             }
-            UploadProgressRing(upload.progress, upload.compressing)
-            if (upload.cancellable) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(WZ.Space.space2)
-                        .clip(CircleShape)
-                        .background(theme.overlay)
-                        .clickable(role = Role.Button, onClick = onCancel),
+            if (error != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
                 ) {
-                    PhIcon("x-circle", size = WZ.SizeIcon.lg, tint = theme.textOnAccent, contentDescription = tr("composer.cancelUpload"))
+                    Text(error, style = wizardFont(WZ.FontSize.xs), color = theme.danger, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                    Text(
+                        tr("common.retry"),
+                        style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
+                        color = theme.accent,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onRetry),
+                    )
+                    Text(
+                        tr("composer.cancelUpload"),
+                        style = wizardFont(WZ.FontSize.xs),
+                        color = theme.textMuted,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onCancel),
+                    )
                 }
             }
         }

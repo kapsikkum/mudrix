@@ -6054,10 +6054,16 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     }
 
     /// Uploads a file for this room ahead of sending (encrypted in encrypted rooms);
-    /// `listener` gets the progress where the platform reports it. Resolves to the source
+    /// `listener` gets the progress where the platform reports it. Pass a unique
+    /// `cancelToken` to make the upload stoppable via `cancelUpload`. Resolves to the source
     /// to pass to `sendUploaded`.
-    public func uploadFile(data: Data, mimetype: String, listener: @escaping @Sendable (UploadProgress) -> Void) async throws -> JSONValue {
-        try await call("RoomTimeline.uploadFile", [.bytes(data), .value(mimetype), .listener(UploadProgress.self, listener)])
+    public func uploadFile(data: Data, mimetype: String, cancelToken: String?, listener: @escaping @Sendable (UploadProgress) -> Void) async throws -> JSONValue {
+        try await call("RoomTimeline.uploadFile", [.bytes(data), .value(mimetype), .value(cancelToken), .listener(UploadProgress.self, listener)])
+    }
+
+    /// Stops the `uploadFile` started with `token`; returns true when a running upload was aborted.
+    public func cancelUpload(token: String) async throws -> Bool {
+        try await call("RoomTimeline.cancelUpload", [.value(token)])
     }
 
     /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).

@@ -42,12 +42,57 @@ pub struct MediaDownloadRequest {
     pub authorization: Option<String>,
 }
 
-/// Running downloads by the token their app gave them
+/// Running downloads or uploads by the token their app gave them
 #[derive(Default)]
 pub(crate) struct Downloads {
     running: HashMap<String, futures_util::future::AbortHandle>,
-    /// Cancels that arrived before their download started
+    /// Cancels that arrived before their transfer started
     early_cancels: VecDeque<String>,
+}
+
+impl Downloads {
+    pub(crate) fn begin(&mut self, token: &str, handle: futures_util::future::AbortHandle) -> bool {
+        if let Some(at) = self.early_cancels.iter().position(|t| t == token) {
+            self.early_cancels.remove(at);
+            return false;
+        }
+        self.running.insert(token.to_owned(), handle);
+        true
+    }
+
+    pub(crate) fn finish(&mut self, token: &str) {
+        self.running.remove(token);
+    }
+
+    pub(crate) fn cancel(&mut self, token: &str) -> bool {
+        match self.running.remove(token) {
+            Some(handle) => {
+                handle.abort();
+                true
+            }
+            None => {
+                self.early_cancels.push_back(token.to_owned());
+                if self.early_cancels.len() > MAX_EARLY_CANCELS {
+                    self.early_cancels.pop_front();
+                }
+                false
+            }
+        }
+    }
+}
+
+pub(crate) async fn run_cancellable<T>(
+    transfers: &std::sync::Mutex<Downloads>,
+    token: &str,
+    work: impl std::future::Future<Output = Result<T>>,
+) -> Result<T> {
+    let (task, handle) = abortable(work);
+    if !transfers.lock().unwrap().begin(token, handle) {
+        return Err(Error::Cancelled);
+    }
+    let result = task.await;
+    transfers.lock().unwrap().finish(token);
+    result.unwrap_or(Err(Error::Cancelled))
 }
 
 const MAX_EARLY_CANCELS: usize = 32;
@@ -207,32 +252,12 @@ impl MudrixClient {
         token: &str,
         download: impl std::future::Future<Output = Result<T>>,
     ) -> Result<T> {
-        let (task, handle) = abortable(download);
-        {
-            let mut downloads = self.downloads.lock().unwrap();
-            if let Some(at) = downloads.early_cancels.iter().position(|t| t == token) {
-                downloads.early_cancels.remove(at);
-                return Err(Error::Cancelled);
-            }
-            downloads.running.insert(token.to_owned(), handle);
-        }
-        let result = task.await;
-        self.downloads.lock().unwrap().running.remove(token);
-        result.unwrap_or(Err(Error::Cancelled))
+        run_cancellable(&self.downloads, token, download).await
     }
 
     /// Stops the download that was started with `token`
     pub fn cancel_media_download(&self, token: &str) {
-        let mut downloads = self.downloads.lock().unwrap();
-        match downloads.running.remove(token) {
-            Some(handle) => handle.abort(),
-            None => {
-                downloads.early_cancels.push_back(token.to_owned());
-                if downloads.early_cancels.len() > MAX_EARLY_CANCELS {
-                    downloads.early_cancels.pop_front();
-                }
-            }
-        }
+        let _ = self.downloads.lock().unwrap().cancel(token);
     }
 
     /// Resolves the download URL and optional bearer header for a message's media source so a
@@ -613,5 +638,23 @@ mod tests {
         assert_eq!(range_header(65_536), "bytes=0-65535");
         assert_eq!(range_header(1), "bytes=0-0");
         assert_eq!(range_header(0), "bytes=0-0");
+    }
+
+    #[tokio::test]
+    async fn cancellable_aborts_in_flight_transfer_and_handles_early_cancel() {
+        use std::sync::{Arc, Mutex};
+
+        let transfers = Arc::new(Mutex::new(Downloads::default()));
+        let active = Arc::clone(&transfers);
+        let task = tokio::spawn(async move {
+            run_cancellable(&active, "tok-1", std::future::pending::<Result<()>>()).await
+        });
+        tokio::task::yield_now().await;
+        assert!(transfers.lock().unwrap().cancel("tok-1"));
+        assert!(matches!(task.await.unwrap(), Err(Error::Cancelled)));
+
+        assert!(!transfers.lock().unwrap().cancel("tok-early"));
+        let early = run_cancellable(&transfers, "tok-early", async { Ok(()) }).await;
+        assert!(matches!(early, Err(Error::Cancelled)));
     }
 }

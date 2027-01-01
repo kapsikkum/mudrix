@@ -1273,6 +1273,8 @@ pub struct RoomTimeline {
     display: tokio::sync::watch::Sender<Option<TimelineDisplay>>,
     /// For a room opened with unread messages: the read marker then, and what followed it
     unread: Option<UnreadSince>,
+    /// Running file uploads keyed by caller-supplied cancel token
+    uploads: Mutex<crate::media_download::Downloads>,
 }
 
 struct UnreadSince {
@@ -1559,6 +1561,7 @@ impl MudrixClient {
             server_previews: self.server_previews.clone(),
             display: tokio::sync::watch::Sender::new(None),
             unread,
+            uploads: Mutex::default(),
         })
     }
 
@@ -4052,7 +4055,7 @@ impl RoomTimeline {
             // The send queue would make it an `m.image`; SVGs go out as plain files
             let size = attachment.bytes.len() as u64;
             let source = self
-                .upload_file(attachment.bytes, &attachment.mimetype, |_| {})
+                .upload_file(attachment.bytes, &attachment.mimetype, None, |_| {})
                 .await?;
             let uploaded = UploadedAttachment {
                 source,
@@ -4194,39 +4197,54 @@ impl RoomTimeline {
 
     /// Uploads a file for this room (encrypted when the room is), reporting progress where
     /// the platform can; returns its source (`{ url }` or `{ file }`) for `send_uploaded`.
+    /// Passing a unique `cancel_token` lets `cancel_upload` abort the upload with [`Error::Cancelled`].
     pub async fn upload_file(
         &self,
         mut data: Vec<u8>,
         mimetype: &str,
+        cancel_token: Option<&str>,
         mut on_progress: impl FnMut(UploadProgress),
     ) -> Result<serde_json::Value> {
-        let timeline = self.timeline();
-        let room = timeline.room();
-        let client = room.client();
-        let total = data.len() as u64;
-        if matches!(mimetype, "video/mp4" | "video/quicktime" | "audio/mp4") {
-            crate::faststart::move_index_first(&mut data);
-        }
-        let encrypted = room.latest_encryption_state().await?.is_encrypted();
-        on_progress(UploadProgress { current: 0, total });
-        let source = if encrypted {
-            let mut reader = std::io::Cursor::new(data);
-            let mut upload = client.upload_encrypted_file(&mut reader);
-            let progress = upload.subscribe_to_send_progress();
-            let file = with_progress(upload.into_future(), progress, &mut on_progress).await?;
-            serde_json::json!({ "file": file })
-        } else {
-            let mime: mime::Mime = mimetype.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM);
-            let mut upload = client.media().upload(&mime, data, None);
-            let progress = upload.subscribe_to_send_progress();
-            let response = with_progress(upload.into_future(), progress, &mut on_progress).await?;
-            serde_json::json!({ "url": response.content_uri })
+        let work = async {
+            let timeline = self.timeline();
+            let room = timeline.room();
+            let client = room.client();
+            let total = data.len() as u64;
+            if matches!(mimetype, "video/mp4" | "video/quicktime" | "audio/mp4") {
+                crate::faststart::move_index_first(&mut data);
+            }
+            let encrypted = room.latest_encryption_state().await?.is_encrypted();
+            on_progress(UploadProgress { current: 0, total });
+            let source = if encrypted {
+                let mut reader = std::io::Cursor::new(data);
+                let mut upload = client.upload_encrypted_file(&mut reader);
+                let progress = upload.subscribe_to_send_progress();
+                let file = with_progress(upload.into_future(), progress, &mut on_progress).await?;
+                serde_json::json!({ "file": file })
+            } else {
+                let mime: mime::Mime = mimetype.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM);
+                let mut upload = client.media().upload(&mime, data, None);
+                let progress = upload.subscribe_to_send_progress();
+                let response =
+                    with_progress(upload.into_future(), progress, &mut on_progress).await?;
+                serde_json::json!({ "url": response.content_uri })
+            };
+            on_progress(UploadProgress {
+                current: total,
+                total,
+            });
+            Ok(source)
         };
-        on_progress(UploadProgress {
-            current: total,
-            total,
-        });
-        Ok(source)
+        match cancel_token {
+            Some(token) => crate::media_download::run_cancellable(&self.uploads, token, work).await,
+            None => work.await,
+        }
+    }
+
+    /// Stops the in-flight `upload_file` started with `token`. Returns true if a running upload
+    /// was aborted; otherwise records an early cancel for that token.
+    pub fn cancel_upload(&self, token: &str) -> bool {
+        self.uploads.lock().unwrap().cancel(token)
     }
 
     /// Sends a file uploaded with `upload_file`, optionally as a reply (threads are kept).

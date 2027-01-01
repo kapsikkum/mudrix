@@ -5003,19 +5003,27 @@ export class RoomTimeline extends Remote {
 
   /**
    * Uploads a file for this room ahead of sending (encrypted in encrypted rooms);
-   * `listener` gets the progress where the platform reports it. Resolves to the source
+   * `listener` gets the progress where the platform reports it. Pass a unique
+   * `cancelToken` to make the upload stoppable via `cancelUpload`. Resolves to the source
    * to pass to `sendUploaded`.
    */
   uploadFile(
     data: Uint8Array,
     mimetype: string,
+    cancelToken: string | null | undefined,
     listener: (value: UploadProgress) => void
   ): Promise<JsonValue> {
     return runtime.call('RoomTimeline.uploadFile', this, [
       data,
       mimetype,
+      cancelToken,
       listener,
     ]) as Promise<JsonValue>;
+  }
+
+  /** Stops the `uploadFile` started with `token`; returns true when a running upload was aborted. */
+  cancelUpload(token: string): Promise<boolean> {
+    return runtime.call('RoomTimeline.cancelUpload', this, [token]) as Promise<boolean>;
   }
 
   /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
