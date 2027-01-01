@@ -40,6 +40,7 @@
     "voiceNotification": "Sent a voice message",
     "fileNotification": "Sent a file",
     "locationNotification": "Shared a location",
+    "liveLocationNotification": "Shared live location",
     "pollNotification": "Poll: {{question}}",
     "inviteNotification": "{{name}} invited you",
     "friendRequestNotification": "{{name}} sent you a friend request",
@@ -318,7 +319,8 @@
       "file": "File",
       "sticker": "Sticker",
       "poll": "Poll",
-      "call": "Call"
+      "call": "Call",
+      "liveLocation": "Live location"
     }
   },
   "room": {
@@ -1215,6 +1217,7 @@
       "permissionDenied": "Microphone access was denied. Check your browser permissions.",
       "unsupported": "Voice messages are not supported in this browser.",
       "failed": "Could not start recording",
+      "tooShort": "That recording was too short",
       "retry": "Try again",
       "pause": "Pause recording",
       "resume": "Resume recording",
@@ -1222,7 +1225,8 @@
       "cancel": "Discard recording",
       "send": "Send voice message",
       "sendFailed": "Failed to send voice message: {{error}}",
-      "playFailed": "Could not play recording: {{error}}"
+      "playFailed": "Could not play recording: {{error}}",
+      "micPermission": "Allow microphone access for Mudrix in Settings to record voice messages."
     },
     "favourites": "Favourites",
     "noFavourites": "No favourites yet - tap the star on any GIF to see it here",
@@ -1345,6 +1349,15 @@
     "locationShared": "Shared a location",
     "audioFile": "Audio file",
     "openInOpenStreetMap": "View in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live location",
+      "until": "Live until {{time}}",
+      "updated": "Updated {{time}}",
+      "waiting": "Waiting for the first location…",
+      "ended": "Live location ended",
+      "stop": "Stop sharing",
+      "stopFailed": "Couldn't stop sharing your location: {{error}}"
+    },
     "couldNotDecrypt": "Couldn't decrypt this message on this device",
     "mediaLoadFailed": "Couldn't load this file",
     "mediaDecryptFailed": "Couldn't decrypt this file",
@@ -3927,5 +3940,34 @@
     "starting": "Starting…",
     "saved": "Saved to Downloads",
     "showInFolderFailed": "Couldn't show the file: {{error}}"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "inviteTitle": "Couldn't send invite",
+    "actionFailedTitle": "Couldn't complete action",
+    "okay": "Okay",
+    "generic": "Something went wrong. Please try again.",
+    "network": "Couldn't reach the server. Check your internet connection and try again.",
+    "serverUnavailable": "The server isn't responding right now. Please try again in a moment.",
+    "forbidden": "You don't have permission to do that.",
+    "forbiddenInvite": "You don't have permission to invite people to this room.",
+    "forbiddenKick": "You don't have permission to kick members from this room.",
+    "forbiddenBan": "You don't have permission to ban members from this room.",
+    "forbiddenPost": "You don't have permission to send messages in this room.",
+    "forbiddenSettings": "You don't have permission to change settings for this room.",
+    "forbiddenRedact": "You don't have permission to delete this message.",
+    "inviteBlocked": "This person isn't accepting invites right now.",
+    "alreadyInRoom": "That person is already in this room.",
+    "notInRoom": "You need to join this room before doing that.",
+    "userNotFound": "We couldn't find that user. Check the user ID and try again.",
+    "notFound": "We couldn't find what you were looking for.",
+    "rateLimited": "You're doing that too fast. Wait a moment and try again.",
+    "tooLarge": "That file or request is too large for this server.",
+    "invalidId": "That doesn't look like a valid Matrix ID (for example, @user:server.org).",
+    "invalidCredentials": "Incorrect username or password.",
+    "userDeactivated": "This account has been deactivated.",
+    "roomInUse": "That room address is already taken. Try a different name.",
+    "unsupportedByServer": "Your homeserver doesn't support this feature.",
+    "showDetails": "Technical details"
   }
 }

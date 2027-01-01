@@ -20,12 +20,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.DisplayFormats
 import chat.mudrix.android.matrix.TimeFormat
 import chat.mudrix.android.matrix.MessageMention
 import chat.mudrix.android.matrix.RoomMention
+import chat.mudrix.android.ui.L10n
 import uniffi.mudrix_core_ffi.linkLabel
 
 /** Pills for mentions: [own] for you and whole-room mentions, [other] for everyone else */
@@ -306,6 +308,18 @@ internal object Formats {
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
     fun isYesterday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone).minusDays(1)
+
+    /** The time today, "Yesterday", the weekday for the last six days, else a short date */
+    fun recent(instant: Instant, today: LocalDate): String {
+        val days = ChronoUnit.DAYS.between(instant.atZone(zone).toLocalDate(), today)
+        return when {
+            days <= 0 -> time(instant)
+            days == 1L -> L10n.format("timeline.dateYesterday")
+            days <= 6 -> cached("EEEE") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "EEEE"), it) }.format(instant.atZone(zone))
+            else -> numericDate(instant)
+                ?: cached("yyMMdd") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yyMMdd"), it) }.format(instant.atZone(zone))
+        }
+    }
 
     /** "1:05" */
     fun duration(seconds: Double): String {

@@ -51,6 +51,7 @@ import {
   setCustomThemeRegistry,
 } from '@/theme/customThemes';
 import { ToastContainer } from '@/app/components/Toast';
+import { ErrorDialog } from '@/app/components/ErrorDialog';
 import { CallContainer, CallContainerProvider } from '@/app/features/calls/CallContainer';
 import { CallLayer } from '@/app/features/calls/CallLayer';
 import { CallController } from '@/app/features/calls/CallController';
@@ -267,6 +268,7 @@ function BrowserCallWindow({
       <>
         <Notice title={t('call.window.endedTitle')} body={t('call.window.endedBody')} />
         <ToastContainer />
+        <ErrorDialog />
       </>
     );
   }
@@ -284,6 +286,7 @@ function BrowserCallWindow({
         <WatchTogetherController />
       </main>
       <ToastContainer />
+      <ErrorDialog />
     </CallContainerProvider>
   );
 }
