@@ -3313,7 +3313,16 @@
     "thisRoom": "Deze kamer doorzoeken",
     "searchingOlder": "Oudere berichten doorzoeken…",
     "roomsAndDms": "Kamers en DM's",
-    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer."
+    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer.",
+    "reach": {
+      "since": "Alle berichten sinds {{date}} zijn doorzocht. Oudere staan niet allemaal op dit apparaat.",
+      "unknown": "Sommige oudere berichten staan niet op dit apparaat en zijn dus niet doorzocht.",
+      "inRoom": "Zoek binnen een kamer om verder terug te gaan.",
+      "older": "Oudere berichten doorzoeken",
+      "undecryptable_one": "{{count}} bericht kan niet worden ontsleuteld en is dus niet doorzocht.",
+      "undecryptable_other": "{{count}} berichten kunnen niet worden ontsleuteld en zijn dus niet doorzocht.",
+      "serverFailed": "De server heeft niet geantwoord. Alleen berichten op dit apparaat zijn doorzocht."
+    }
   },
   "explore": {
     "title": "Verkennen",

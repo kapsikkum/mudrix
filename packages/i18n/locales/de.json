@@ -3313,7 +3313,16 @@
     "thisRoom": "Diesen Raum durchsuchen",
     "searchingOlder": "Ältere Nachrichten werden durchsucht…",
     "roomsAndDms": "Räume und Direktnachrichten",
-    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen."
+    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen.",
+    "reach": {
+      "since": "Alle Nachrichten seit {{date}} wurden durchsucht. Ältere sind nicht alle auf diesem Gerät.",
+      "unknown": "Einige ältere Nachrichten sind nicht auf diesem Gerät und wurden deshalb nicht durchsucht.",
+      "inRoom": "Suche in einem Raum, um weiter zurückzugehen.",
+      "older": "Ältere Nachrichten durchsuchen",
+      "undecryptable_one": "{{count}} Nachricht kann nicht entschlüsselt werden und wurde deshalb nicht durchsucht.",
+      "undecryptable_other": "{{count}} Nachrichten können nicht entschlüsselt werden und wurden deshalb nicht durchsucht.",
+      "serverFailed": "Der Server hat nicht geantwortet. Nur Nachrichten auf diesem Gerät wurden durchsucht."
+    }
   },
   "explore": {
     "title": "Entdecken",

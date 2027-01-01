@@ -3313,7 +3313,16 @@
     "thisRoom": "Search this room",
     "searchingOlder": "Searching older messages…",
     "roomsAndDms": "Rooms and DMs",
-    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead."
+    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead.",
+    "reach": {
+      "since": "Every message since {{date}} was searched. Older ones aren't all on this device.",
+      "unknown": "Some older messages aren't on this device, so they weren't searched.",
+      "inRoom": "Search inside a room to look further back.",
+      "older": "Search older messages",
+      "undecryptable_one": "{{count}} message can't be decrypted, so it wasn't searched.",
+      "undecryptable_other": "{{count}} messages can't be decrypted, so they weren't searched.",
+      "serverFailed": "The server didn't answer. Only messages on this device were searched."
+    }
   },
   "explore": {
     "title": "Explore",
