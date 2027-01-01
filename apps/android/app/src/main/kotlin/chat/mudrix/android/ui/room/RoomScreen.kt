@@ -819,12 +819,14 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
             }
             val callElsewhere = room.inCallElsewhere || room.callParticipants.any { it != session.userId }
+            val showsCallBar = threadRoot == null && !calls.isInCall(room.id) && callElsewhere
+            val showsUnreadBar = positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null
             Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (threadRoot == null && !calls.isInCall(room.id) && callElsewhere) {
+                if (showsCallBar) {
                     JoinCallBar(room, Modifier.padding(top = WZ.Space.space3))
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null,
+                    showsUnreadBar,
                     enter = slideInVertically { -it } + fadeIn(),
                     exit = slideOutVertically { -it } + fadeOut(),
                 ) {
@@ -837,6 +839,8 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                         },
                     )
                 }
+                // Three bars at once would hide too much of the chat
+                if (!showsCallBar || !showsUnreadBar) FloatingDate(listState, timelineItems)
             }
             androidx.compose.animation.AnimatedVisibility(
                 !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))),
@@ -1441,11 +1445,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
         ) {
             HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
             Text(
-                when {
-                    Formats.isToday(kind.date) -> tr("timeline.dateToday")
-                    Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
-                    else -> Formats.longDate(kind.date)
-                },
+                dayText(kind.date),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textMuted,
                 maxLines = 1,

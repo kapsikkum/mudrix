@@ -298,10 +298,12 @@ internal object Formats {
     fun monthYear(instant: Instant): String =
         cached("yMMMM") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yMMMM"), it) }.format(instant.atZone(zone))
 
-    /** "October 31, 2026" */
-    fun longDate(instant: Instant): String =
-        numericDate(instant)
-            ?: cached("MMMMdy") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "MMMMdy"), it) }.format(instant.atZone(zone))
+    /** "October 31, 2026", with [weekday] "Saturday, October 31, 2026"; a numeric date format is kept as it is */
+    fun longDate(instant: Instant, weekday: Boolean = false): String {
+        val skeleton = if (weekday) "EEEEMMMMdy" else "MMMMdy"
+        return numericDate(instant)
+            ?: cached(skeleton) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, skeleton), it) }.format(instant.atZone(zone))
+    }
 
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
