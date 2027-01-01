@@ -3,9 +3,8 @@ import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { newDmOpenAtom, currentRoomIdAtom as roomAtom, recentInvitesAtom } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
-import { useToast } from '@/app/hooks/useToast';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { startDm, useExistingDm } from '@/app/hooks/useDms';
-import { getErrorMessage } from '@/util/error';
 import { isInviteBlockedError } from '@/app/hooks/useInviteBlocking';
 import { formatUserId } from '@/util/matrix';
 import { useNavigate } from 'react-router-dom';
@@ -22,7 +21,7 @@ export function NewDmModal() {
   const setRecentInvites = useSetAtom(recentInvitesAtom);
   const [userId, setUserId] = useState('');
   const [loading, setLoading] = useState(false);
-  const toast = useToast();
+  const { showError, showErrorFrom } = useErrorDialog();
   const navigate = useNavigate();
   const client = getMatrixClientOrNull();
 
@@ -57,16 +56,23 @@ export function NewDmModal() {
         navigate(`/dm/${encodeURIComponent(roomId)}`);
         close();
       } catch (err) {
-        toast.error(
-          isInviteBlockedError(err)
-            ? t('invite.inviteBlocked', { id })
-            : t('room.dm.startFailed', { error: getErrorMessage(err) })
-        );
+        if (isInviteBlockedError(err)) {
+          void showError({
+            title: t('room.dm.newDm'),
+            message: t('invite.inviteBlocked', { id }),
+          });
+        } else {
+          void showErrorFrom(err, {
+            title: t('room.dm.newDm'),
+            context: 'dm',
+            onPermissionOrFatal: close,
+          });
+        }
       } finally {
         setLoading(false);
       }
     },
-    [userId, setCurrentRoom, setRecentInvites, navigate, close, toast, t]
+    [userId, setCurrentRoom, setRecentInvites, navigate, close, showError, showErrorFrom, t]
   );
 
   const handleSelect = useCallback((suggestion: UserSuggestion) => {
