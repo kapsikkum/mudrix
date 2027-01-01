@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Pinned messages",
       "noPinnedMessages": "No pinned messages in this room",
+      "historyNewMembers": "New members can read history; encrypted messages still need keys",
+      "historyMembers": "New members can't read earlier history",
+      "historyAnyone": "Anyone can read history; encrypted messages still need keys",
       "jumpToMessage": "Jump to message",
       "searchMessages": "Search messages…",
       "searchResultCount": "{{active}} / {{total}}",

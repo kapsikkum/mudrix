@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Mensagens fixadas",
       "noPinnedMessages": "Nenhuma mensagem fixada nesta sala",
+      "historyNewMembers": "Novos membros podem ler o histórico; mensagens criptografadas ainda precisam de chaves",
+      "historyMembers": "Novos membros não podem ler o histórico anterior",
+      "historyAnyone": "Qualquer pessoa pode ler o histórico; mensagens criptografadas ainda precisam de chaves",
       "jumpToMessage": "Ir para a mensagem",
       "searchMessages": "Pesquisar mensagens…",
       "searchResultCount": "{{active}} / {{total}}",

@@ -39,6 +39,7 @@ import chat.mudrix.android.ui.search.RoomSearchScreen
 import chat.mudrix.android.ui.settings.CopyRow as SettingsCopyRow
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.tr
+import chat.mudrix.core.HistoryReaders
 import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.MudrixClient
@@ -105,6 +106,7 @@ fun RoomInfoSheet(
     var hasCustomAvatar by remember { mutableStateOf(false) }
     var memberCount by remember { mutableStateOf(0L) }
     var encrypted by remember { mutableStateOf(false) }
+    var historyReaders by remember { mutableStateOf<HistoryReaders?>(null) }
     var isFavourite by remember { mutableStateOf(false) }
     var alias by remember { mutableStateOf<String?>(null) }
     var canEditName by remember { mutableStateOf(false) }
@@ -145,6 +147,7 @@ fun RoomInfoSheet(
         isFavourite = info?.isFavourite ?: room.isFavourite
         memberCount = info?.memberCount ?: room.memberCount
         encrypted = info?.isEncrypted ?: room.isEncrypted
+        historyReaders = info?.historyReaders
         info?.permissions?.let { permissions ->
             canEditName = permissions.changeName
             canEditTopic = permissions.changeTopic
@@ -221,6 +224,8 @@ fun RoomInfoSheet(
                             name.ifEmpty { room.displayName },
                             alias,
                             topicBlocks,
+                            encrypted = encrypted,
+                            historyReaders = historyReaders,
                         )
                     }
                     if (prefs.developerMode) {

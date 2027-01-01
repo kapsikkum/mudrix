@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Angeheftete Nachrichten",
       "noPinnedMessages": "Keine angehefteten Nachrichten in diesem Raum",
+      "historyNewMembers": "Neue Mitglieder können den Verlauf lesen; verschlüsselte Nachrichten benötigen weiterhin Schlüssel",
+      "historyMembers": "Neue Mitglieder können den früheren Verlauf nicht lesen",
+      "historyAnyone": "Alle können den Verlauf lesen; verschlüsselte Nachrichten benötigen weiterhin Schlüssel",
       "jumpToMessage": "Zur Nachricht springen",
       "searchMessages": "Nachrichten durchsuchen…",
       "searchResultCount": "{{active}} / {{total}}",

@@ -2,6 +2,7 @@ use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::events::{
         room::{
+            history_visibility::HistoryVisibility,
             member::MembershipState,
             power_levels::{RoomPowerLevels, UserPowerLevel},
             topic::RoomTopicEventContent,
@@ -58,6 +59,27 @@ impl Default for RoomPermissions {
     }
 }
 
+/// Who can read a room's older messages
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum HistoryReaders {
+    /// Only from when they were invited or joined
+    Members,
+    NewMembers,
+    Anyone,
+}
+
+impl From<HistoryVisibility> for HistoryReaders {
+    fn from(visibility: HistoryVisibility) -> Self {
+        match visibility {
+            HistoryVisibility::Shared => Self::NewMembers,
+            HistoryVisibility::WorldReadable => Self::Anyone,
+            _ => Self::Members,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +92,7 @@ pub struct RoomDetails {
     pub avatar_url: Option<String>,
     pub canonical_alias: Option<String>,
     pub is_encrypted: bool,
+    pub history_readers: HistoryReaders,
     pub is_public: bool,
     pub is_direct: bool,
     pub is_space: bool,
@@ -150,6 +173,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         room.latest_encryption_state().await,
         Ok(EncryptionState::Encrypted)
     );
+    let history_readers = HistoryReaders::from(room.history_visibility_or_default());
     let permissions = power_levels
         .as_ref()
         .map(|pl| RoomPermissions {
@@ -189,6 +213,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         avatar_url: crate::rooms::explicit_avatar_url(room).await,
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
+        history_readers,
         is_public: room.is_public().unwrap_or(false),
         is_direct: room.direct_targets_length() > 0,
         is_space: room.is_space(),
@@ -455,6 +480,31 @@ mod tests {
             panic!("{blocks:?}")
         };
         assert_eq!(spans[1].link.as_deref(), Some("https://example.org"));
+    }
+
+    #[test]
+    fn history_visibility_maps_to_readers() {
+        let cases = [
+            (HistoryVisibility::WorldReadable, HistoryReaders::Anyone),
+            (HistoryVisibility::Shared, HistoryReaders::NewMembers),
+            (HistoryVisibility::Invited, HistoryReaders::Members),
+            (HistoryVisibility::Joined, HistoryReaders::Members),
+        ];
+        for (visibility, expected) in cases {
+            assert_eq!(HistoryReaders::from(visibility), expected);
+        }
+    }
+
+    #[test]
+    fn history_readers_serialize_for_the_apps() {
+        let names = [
+            (HistoryReaders::Members, "\"members\""),
+            (HistoryReaders::NewMembers, "\"newMembers\""),
+            (HistoryReaders::Anyone, "\"anyone\""),
+        ];
+        for (readers, expected) in names {
+            assert_eq!(serde_json::to_string(&readers).unwrap(), expected);
+        }
     }
 
     #[test]

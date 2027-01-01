@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Messages épinglés",
       "noPinnedMessages": "Aucun message épinglé dans ce salon",
+      "historyNewMembers": "Les nouveaux membres peuvent lire l'historique ; les messages chiffrés ont toujours besoin de clés",
+      "historyMembers": "Les nouveaux membres ne peuvent pas lire l'historique antérieur",
+      "historyAnyone": "Tout le monde peut lire l'historique ; les messages chiffrés ont toujours besoin de clés",
       "jumpToMessage": "Aller au message",
       "searchMessages": "Rechercher des messages…",
       "searchResultCount": "{{active}} / {{total}}",

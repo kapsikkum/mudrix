@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Vastgezette berichten",
       "noPinnedMessages": "Er zijn geen vastgezette berichten in deze kamer",
+      "historyNewMembers": "Nieuwe leden kunnen de geschiedenis lezen; versleutelde berichten hebben nog steeds sleutels nodig",
+      "historyMembers": "Nieuwe leden kunnen eerdere geschiedenis niet lezen",
+      "historyAnyone": "Iedereen kan de geschiedenis lezen; versleutelde berichten hebben nog steeds sleutels nodig",
       "jumpToMessage": "Naar bericht springen",
       "searchMessages": "Berichten zoeken…",
       "searchResultCount": "{{active}} / {{total}}",

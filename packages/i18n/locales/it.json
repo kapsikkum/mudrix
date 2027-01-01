@@ -441,6 +441,9 @@
     "header": {
       "pinnedMessages": "Messaggi fissati",
       "noPinnedMessages": "Nessun messaggio fissato in questa stanza",
+      "historyNewMembers": "I nuovi membri possono leggere la cronologia; i messaggi cifrati richiedono comunque le chiavi",
+      "historyMembers": "I nuovi membri non possono leggere la cronologia precedente",
+      "historyAnyone": "Chiunque può leggere la cronologia; i messaggi cifrati richiedono comunque le chiavi",
       "jumpToMessage": "Vai al messaggio",
       "searchMessages": "Cerca messaggi…",
       "searchResultCount": "{{active}} / {{total}}",
