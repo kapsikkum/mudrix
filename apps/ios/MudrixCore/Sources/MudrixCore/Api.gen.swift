@@ -4250,6 +4250,37 @@ public enum VerificationStatus: Codable, Hashable, Sendable {
     }
 }
 
+/// The browser's push subscription, and how the account's list of pushers names it.
+public struct WebPusherConfig: Codable, Hashable, Sendable {
+    public var appId: String
+    /// The subscription's `p256dh` key, URL-safe Base64 without padding
+    public var pushkey: String
+    /// The push service's address for this subscription
+    public var endpoint: String
+    /// The subscription's `auth` secret, URL-safe Base64 without padding
+    public var auth: String
+    public var appName: String
+    public var deviceName: String
+    public var lang: String
+
+    public init(appId: String, pushkey: String, endpoint: String, auth: String, appName: String, deviceName: String, lang: String) {
+        self.appId = appId
+        self.pushkey = pushkey
+        self.endpoint = endpoint
+        self.auth = auth
+        self.appName = appName
+        self.deviceName = deviceName
+        self.lang = lang
+    }
+}
+
+/// What the homeserver does with a web push pusher
+public enum WebPusherState: String, Codable, Hashable, Sendable, CaseIterable {
+    case missing = "missing"
+    case pending = "pending"
+    case active = "active"
+}
+
 public struct Widget: Codable, Hashable, Sendable {
     public var id: String
     /// `m.custom`, `m.jitsi`, `m.etherpad`, ...
@@ -5418,6 +5449,28 @@ public final class MudrixClient: Remote, @unchecked Sendable {
 
     public func removePusher(appId: String, pushkey: String) async throws {
         _ = try await call("MudrixClient.removePusher", [.value(appId), .value(pushkey)]) as Empty
+    }
+
+    /// The key a browser's push subscription has to be made with. `null` means the homeserver
+    /// doesn't push to browsers.
+    public func webPushKey() async throws -> String? {
+        try await call("MudrixClient.webPushKey", [])
+    }
+
+    /// Has the homeserver push to this browser. A new subscription first gets a push with an
+    /// `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+    public func setWebPusher(config: WebPusherConfig) async throws {
+        _ = try await call("MudrixClient.setWebPusher", [.value(config)]) as Empty
+    }
+
+    public func webPusherState(appId: String, pushkey: String) async throws -> WebPusherState {
+        try await call("MudrixClient.webPusherState", [.value(appId), .value(pushkey)])
+    }
+
+    /// Answers the token pushed to a new subscription. `false` when it isn't this account's or
+    /// is too old; setting the pusher again sends another.
+    public func ackWebPusher(appId: String, ackToken: String) async throws -> Bool {
+        try await call("MudrixClient.ackWebPusher", [.value(appId), .value(ackToken)])
     }
 
     /// The notification for a push. `null` means the event isn't worth one (a reaction,

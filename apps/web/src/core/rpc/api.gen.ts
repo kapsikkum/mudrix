@@ -2494,6 +2494,33 @@ export type VerificationStatus =
       byUs: boolean;
     };
 
+/**
+ * The browser's push subscription, and how the account's list of pushers names it.
+ */
+export type WebPusherConfig = {
+  appId: string;
+  /**
+   * The subscription's `p256dh` key, URL-safe Base64 without padding
+   */
+  pushkey: string;
+  /**
+   * The push service's address for this subscription
+   */
+  endpoint: string;
+  /**
+   * The subscription's `auth` secret, URL-safe Base64 without padding
+   */
+  auth: string;
+  appName: string;
+  deviceName: string;
+  lang: string;
+};
+
+/**
+ * What the homeserver does with a web push pusher
+ */
+export type WebPusherState = 'missing' | 'pending' | 'active';
+
 export type Widget = {
   id: string;
   /**
@@ -4022,6 +4049,37 @@ export class MudrixClient extends Remote {
 
   removePusher(appId: string, pushkey: string): Promise<void> {
     return runtime.call('MudrixClient.removePusher', this, [appId, pushkey]) as Promise<void>;
+  }
+
+  /**
+   * The key a browser's push subscription has to be made with. `null` means the homeserver
+   * doesn't push to browsers.
+   */
+  webPushKey(): Promise<string | null> {
+    return runtime.call('MudrixClient.webPushKey', this, []) as Promise<string | null>;
+  }
+
+  /**
+   * Has the homeserver push to this browser. A new subscription first gets a push with an
+   * `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+   */
+  setWebPusher(config: WebPusherConfig): Promise<void> {
+    return runtime.call('MudrixClient.setWebPusher', this, [config]) as Promise<void>;
+  }
+
+  webPusherState(appId: string, pushkey: string): Promise<WebPusherState> {
+    return runtime.call('MudrixClient.webPusherState', this, [
+      appId,
+      pushkey,
+    ]) as Promise<WebPusherState>;
+  }
+
+  /**
+   * Answers the token pushed to a new subscription. `false` when it isn't this account's or
+   * is too old; setting the pusher again sends another.
+   */
+  ackWebPusher(appId: string, ackToken: string): Promise<boolean> {
+    return runtime.call('MudrixClient.ackWebPusher', this, [appId, ackToken]) as Promise<boolean>;
   }
 
   /**
