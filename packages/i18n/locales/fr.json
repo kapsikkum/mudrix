@@ -1215,6 +1215,7 @@
       "permissionDenied": "L'accès au microphone a été refusé. Vérifiez les autorisations de votre navigateur.",
       "unsupported": "Les messages vocaux ne sont pas pris en charge par ce navigateur.",
       "failed": "Impossible de démarrer l'enregistrement",
+      "tooShort": "L'enregistrement était trop court",
       "retry": "Réessayer",
       "pause": "Suspendre l'enregistrement",
       "resume": "Reprendre l'enregistrement",

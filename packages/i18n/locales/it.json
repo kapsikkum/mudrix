@@ -1215,6 +1215,7 @@
       "permissionDenied": "L'accesso al microfono è stato negato. Controlla i permessi del browser.",
       "unsupported": "I messaggi vocali non sono supportati da questo browser.",
       "failed": "Impossibile avviare la registrazione",
+      "tooShort": "La registrazione era troppo breve",
       "retry": "Riprova",
       "pause": "Metti in pausa la registrazione",
       "resume": "Riprendi la registrazione",

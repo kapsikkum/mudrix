@@ -1215,6 +1215,7 @@
       "permissionDenied": "Mikrofonzugriff wurde verweigert.",
       "unsupported": "Sprachnachrichten werden in diesem Browser nicht unterstützt.",
       "failed": "Aufnahme konnte nicht gestartet werden",
+      "tooShort": "Die Aufnahme war zu kurz",
       "retry": "Erneut versuchen",
       "pause": "Aufnahme pausieren",
       "resume": "Aufnahme fortsetzen",

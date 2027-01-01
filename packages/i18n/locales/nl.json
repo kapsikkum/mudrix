@@ -1215,6 +1215,7 @@
       "permissionDenied": "Toegang tot de microfoon is geweigerd. Controleer je browsermachtigingen.",
       "unsupported": "Spraakberichten worden niet ondersteund in deze browser.",
       "failed": "Opname kon niet worden gestart",
+      "tooShort": "De opname was te kort",
       "retry": "Opnieuw proberen",
       "pause": "Opname pauzeren",
       "resume": "Opname hervatten",
