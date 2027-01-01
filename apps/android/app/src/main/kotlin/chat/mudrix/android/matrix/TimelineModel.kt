@@ -51,6 +51,7 @@ import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
 import chat.mudrix.core.GalleryItemKind
 import chat.mudrix.core.LinkPreviewChoice
+import chat.mudrix.core.LiveLocationView
 import chat.mudrix.core.GroupedImage
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
@@ -163,6 +164,8 @@ data class ChatEntry(
         data class Audio(val media: MediaContent, val isVoice: Boolean, val waveform: List<Float>) : Kind
         data class File(val media: MediaContent) : Kind
         data class Location(val body: String, val geoUri: String, val description: String?) : Kind
+        /** Someone sharing where they are for a while; it changes in place while it runs */
+        data class LiveLocation(val share: LiveLocationView) : Kind
         data class Poll(val poll: PollContent) : Kind
         /** Several files in one message (MSC4274); `items` are entries of their own, to draw like single ones */
         data class Gallery(val caption: String?, val items: List<ChatEntry>) : Kind {
@@ -292,7 +295,9 @@ data class ChatEntry(
     }
 
     val allowsActions: Boolean get() = kind !is Kind.Redacted && kind !is Kind.Undecryptable
-    val canBeRepliedTo: Boolean get() = eventId != null && allowsActions
+    // A live location is a state event: replies to those can't be sent, and a copy of one would say nothing
+    val canBeRepliedTo: Boolean get() = eventId != null && allowsActions && kind !is Kind.LiveLocation
+    val canBeForwarded: Boolean get() = isContent && allowsActions && kind !is Kind.LiveLocation
 
     val summary: String
         get() = when (val kind = kind) {
@@ -303,6 +308,7 @@ data class ChatEntry(
             is Kind.Audio -> if (kind.isVoice) L10n.format("room.preview.voice") else L10n.format("timeline.audioFile")
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
+            is Kind.LiveLocation -> L10n.format("timeline.liveLocation.title")
             is Kind.Poll -> kind.poll.question
             is Kind.Gallery -> masked ?: kind.caption ?: L10n.format("timeline.summary.image")
             else -> ""
@@ -353,6 +359,9 @@ class TimelineModel(
     var typingNames by mutableStateOf<List<String>>(emptyList())
         private set
     var typingIds by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Who shares where they are in the room now, oldest first */
+    var liveLocations by mutableStateOf<List<LiveLocationView>>(emptyList())
         private set
     var sendError by mutableStateOf<String?>(null)
     var unreadStart by mutableStateOf<UnreadStart?>(null)
@@ -458,6 +467,7 @@ class TimelineModel(
                     typingNames = users.map { it.displayName ?: localpart(it.userId) }
                     typingIds = users.map { it.userId }
                 }
+                subscriptions += timeline.watchLiveLocations { liveLocations = it }
             }
         } catch (e: CancellationException) {
             throw e
@@ -1217,6 +1227,18 @@ class TimelineModel(
         report { timeline.sendLocation(body, geoUri, description) }
     }
 
+    /** Ends your own live location, whichever of your devices shares it */
+    suspend fun stopLiveLocation() {
+        val timeline = timeline ?: return
+        try {
+            timeline.stopLiveLocation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CopyToast.show(L10n.format("timeline.liveLocation.stopFailed", readableError(e)), CopyToast.Kind.error)
+        }
+    }
+
     private suspend fun report(work: suspend () -> Unit) {
         try {
             work()
@@ -1409,6 +1431,7 @@ class TimelineModel(
                     contentType = ChatEntry.ContentType.location
                     ChatEntry.Kind.Location(content.body, content.geoUri, content.description)
                 }
+                is EntryContent.LiveLocation -> ChatEntry.Kind.LiveLocation(content.share)
                 is EntryContent.Poll -> {
                     val poll = content.poll
                     ChatEntry.Kind.Poll(
