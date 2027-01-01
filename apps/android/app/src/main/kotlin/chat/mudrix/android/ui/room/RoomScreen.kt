@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -96,6 +97,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -217,6 +220,7 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.android.ui.voice.CallBar
 import chat.mudrix.android.ui.voice.JoinCallBar
+import chat.mudrix.android.ui.voice.floatingGlass
 import chat.mudrix.android.ui.voice.rememberMemberProfile
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.CallOutcome
@@ -819,12 +823,14 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
             }
             val callElsewhere = room.inCallElsewhere || room.callParticipants.any { it != session.userId }
+            val showsCallBar = threadRoot == null && !calls.isInCall(room.id) && callElsewhere
+            val showsUnreadBar = positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null
             Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (threadRoot == null && !calls.isInCall(room.id) && callElsewhere) {
+                if (showsCallBar) {
                     JoinCallBar(room, Modifier.padding(top = WZ.Space.space3))
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null,
+                    showsUnreadBar,
                     enter = slideInVertically { -it } + fadeIn(),
                     exit = slideOutVertically { -it } + fadeOut(),
                 ) {
@@ -836,6 +842,10 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                             scope.launch { session.roomList?.markAsRead(listOf(room)) }
                         },
                     )
+                }
+                // Three bars at once would be too much
+                if (!showsCallBar || !showsUnreadBar) {
+                    FloatingDate(listState, reversedItems, headerOffset = 1 + timeline.uploads.size)
                 }
             }
             androidx.compose.animation.AnimatedVisibility(
@@ -1349,6 +1359,69 @@ private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> 
 }
 
 @Composable
+private fun dayText(day: Instant): String = when {
+    Formats.isToday(day) -> tr("timeline.dateToday")
+    Formats.isYesterday(day) -> tr("timeline.dateYesterday")
+    else -> Formats.longDate(day)
+}
+
+/** The day of the messages at the top, shown while you scroll */
+@Composable
+private fun FloatingDate(listState: LazyListState, reversedItems: List<TimelineItem>, headerOffset: Int) {
+    val isDragged by listState.interactionSource.collectIsDraggedAsState()
+    var scrolling by remember { mutableStateOf(false) }
+    var bottom by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(listState) {
+        snapshotFlow { isDragged to listState.isScrollInProgress }.collectLatest { (dragged, inProgress) ->
+            if (dragged) {
+                scrolling = true
+            } else if (!inProgress) {
+                delay(1000)
+                scrolling = false
+            }
+        }
+    }
+    // What's behind the date doesn't count, so a date line passing it shows the same day
+    val day by remember(listState, reversedItems, headerOffset) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.asReversed().firstNotNullOfOrNull { item ->
+                if (info.viewportEndOffset - item.offset <= bottom) return@firstNotNullOfOrNull null
+                when (val entryItem = reversedItems.getOrNull(item.index - headerOffset)) {
+                    is TimelineItem.Single -> entryItem.entry.timestamp
+                    is TimelineItem.Fold -> entryItem.entries.firstOrNull()?.timestamp
+                    null -> null
+                }
+            }
+        }
+    }
+    var shownDay by remember { mutableStateOf<Instant?>(null) }
+    day?.let { shownDay = it }
+    Box(
+        Modifier
+            .padding(vertical = WZ.Space.space3)
+            .onGloballyPositioned { bottom = it.positionInParent().y + it.size.height }
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(" ", Modifier.padding(vertical = WZ.Space.space2), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold))
+        androidx.compose.animation.AnimatedVisibility(
+            scrolling && shownDay != null && (listState.canScrollForward || listState.canScrollBackward),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Text(
+                shownDay?.let { dayText(it) }.orEmpty(),
+                Modifier.floatingGlass().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.textPrimary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun JumpToNewestButton(newCount: Int, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(newCount) { if (newCount > 0) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -1441,11 +1514,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
         ) {
             HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
             Text(
-                when {
-                    Formats.isToday(kind.date) -> tr("timeline.dateToday")
-                    Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
-                    else -> Formats.longDate(kind.date)
-                },
+                dayText(kind.date),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textMuted,
                 maxLines = 1,
