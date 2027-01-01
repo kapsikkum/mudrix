@@ -1217,6 +1217,7 @@
       "permissionDenied": "Se denegó el acceso al micrófono. Revisa los permisos de tu navegador.",
       "unsupported": "Los mensajes de voz no son compatibles con este navegador.",
       "failed": "No se pudo iniciar la grabación",
+      "tooShort": "La grabación era demasiado corta",
       "retry": "Inténtalo de nuevo",
       "pause": "Pausar grabación",
       "resume": "Reanudar grabación",
@@ -1224,7 +1225,8 @@
       "cancel": "Descartar grabación",
       "send": "Enviar mensaje de voz",
       "sendFailed": "No se pudo enviar el mensaje de voz: {{error}}",
-      "playFailed": "No se pudo reproducir la grabación: {{error}}"
+      "playFailed": "No se pudo reproducir la grabación: {{error}}",
+      "micPermission": "Permite el acceso al micrófono para Mudrix en Ajustes para grabar mensajes de voz."
     },
     "favourites": "Favoritos",
     "noFavourites": "Aún no hay favoritos: pulsa la estrella de cualquier GIF para verlo aquí",
@@ -3938,5 +3940,34 @@
     "starting": "Iniciando…",
     "saved": "Guardado en Descargas",
     "showInFolderFailed": "No se pudo mostrar el archivo: {{error}}"
+  },
+  "errors": {
+    "title": "Algo salió mal",
+    "inviteTitle": "No se pudo enviar la invitación",
+    "actionFailedTitle": "No se pudo completar la acción",
+    "okay": "De acuerdo",
+    "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "network": "No se pudo conectar con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.",
+    "serverUnavailable": "El servidor no responde en este momento. Inténtalo de nuevo en un instante.",
+    "forbidden": "No tienes permiso para hacer eso.",
+    "forbiddenInvite": "No tienes permiso para invitar a personas a esta sala.",
+    "forbiddenKick": "No tienes permiso para expulsar miembros de esta sala.",
+    "forbiddenBan": "No tienes permiso para vetar miembros de esta sala.",
+    "forbiddenPost": "No tienes permiso para enviar mensajes en esta sala.",
+    "forbiddenSettings": "No tienes permiso para cambiar la configuración de esta sala.",
+    "forbiddenRedact": "No tienes permiso para eliminar este mensaje.",
+    "inviteBlocked": "Esta persona no acepta invitaciones en este momento.",
+    "alreadyInRoom": "Esa persona ya está en esta sala.",
+    "notInRoom": "Debes unirte a esta sala antes de hacer eso.",
+    "userNotFound": "No encontramos a ese usuario. Comprueba el ID de usuario e inténtalo de nuevo.",
+    "notFound": "No encontramos lo que buscabas.",
+    "rateLimited": "Vas demasiado rápido. Espera un momento e inténtalo de nuevo.",
+    "tooLarge": "Ese archivo o solicitud es demasiado grande para este servidor.",
+    "invalidId": "Eso no parece un ID de Matrix válido (por ejemplo, @usuario:servidor.org).",
+    "invalidCredentials": "Nombre de usuario o contraseña incorrectos.",
+    "userDeactivated": "Esta cuenta ha sido desactivada.",
+    "roomInUse": "Esa dirección de sala ya está en uso. Prueba otro nombre.",
+    "unsupportedByServer": "Tu servidor no admite esta función.",
+    "showDetails": "Detalles técnicos"
   }
 }

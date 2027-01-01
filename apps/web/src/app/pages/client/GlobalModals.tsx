@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ToastContainer } from '@/app/components/Toast';
 import { useOutboxGuard } from '@/app/features/timeline/composer/OutgoingMessages';
 import { ConfirmModal } from '@/app/components/ConfirmModal';
+import { ErrorDialog } from '@/app/components/ErrorDialog';
 import { PromptModal } from '@/app/components/PromptModal';
 import { ImageCropModal } from '@/app/components/ImageCropModal';
 import { CreateRoomModal, InviteModal } from '@/app/features/room';
@@ -81,6 +82,7 @@ export function GlobalModals() {
     <>
       <ToastContainer />
       <ConfirmModal />
+      <ErrorDialog />
       <PromptModal />
       <ImageCropModal />
       <CustomStatusDialog />

@@ -36,12 +36,12 @@ const pinPath = new URL('../../apps/desktop/cef-distribution.json', import.meta.
 const pin = loadPin(pinPath);
 const sb = pin.custom.sourceBuild;
 
-test('pin carries the exact CEF/Chromium revisions of the 152.0.6 build', () => {
-  assert.equal(sb.commit, '708dc140cbc3286826a8abef89dc23a44ff9ea72');
-  assert.equal(sb.branch, '7977');
-  assert.equal(sb.chromiumCheckout, 'refs/tags/152.0.7977.83');
-  assert.equal(sb.chromiumCommit, '79460ebecaa5625e57a5fb679a735659e73dc687');
-  assert.equal(pin.cefBinaryVersion, '152.0.6+g708dc14+chromium-152.0.7977.83');
+test('pin carries the exact CEF/Chromium revisions of the 158.0.7 build', () => {
+  assert.equal(sb.commit, '89004482e7003e635a6178275ac8c294c1512103');
+  assert.equal(sb.branch, '8127');
+  assert.equal(sb.chromiumCheckout, 'refs/tags/158.0.8127.108');
+  assert.equal(sb.chromiumCommit, '5ff9b21a37fbc784561076fb23670ae4694bb605');
+  assert.equal(pin.cefBinaryVersion, '158.0.7+g8900448+chromium-158.0.8127.108');
   assert.deepEqual(sb.runnerLabels, ['self-hosted', 'linux', 'mudrix-cef-source-build']);
   // Build-wrapper capability for the next rebuild; the hosted archive pinned
   // alongside it is the pre-patch build until a rebuilt one is published.
