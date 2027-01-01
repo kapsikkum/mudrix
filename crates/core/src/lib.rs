@@ -45,6 +45,7 @@ mod media_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod member_profile;
+mod message_search;
 mod net;
 mod persona;
 mod personas;
@@ -129,6 +130,7 @@ pub use media_preview::MediaPreviewConfig;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;
+pub use message_search::{MessageSearch, SearchReach};
 pub use persona::PersonaView;
 pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{

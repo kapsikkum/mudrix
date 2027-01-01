@@ -1798,6 +1798,22 @@ public enum MessageKind: String, Codable, Hashable, Sendable, CaseIterable {
     case notice = "notice"
 }
 
+/// What a message search has found so far
+public struct MessageSearch: Codable, Hashable, Sendable {
+    /// Newest first, each message once
+    public var hits: [SearchHit]
+    /// There are more than `limit`: search again with a higher one
+    public var more: Bool
+    /// How far back the search went, once it is over
+    public var reach: SearchReach?
+
+    public init(hits: [SearchHit], more: Bool, reach: SearchReach? = nil) {
+        self.hits = hits
+        self.more = more
+        self.reach = reach
+    }
+}
+
 /// Something that should notify the user, decided by their push rules
 public struct Notification: Codable, Hashable, Sendable {
     public var roomId: String
@@ -2883,20 +2899,51 @@ public enum SearchDirection: String, Codable, Hashable, Sendable, CaseIterable {
 /// A message found by search
 public struct SearchHit: Codable, Hashable, Sendable {
     public var roomId: String
+    /// Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+    /// filled in by `watchMessageSearch`
+    public var roomName: String?
     public var eventId: String
+    /// The first message of the thread this one is in
+    public var threadRoot: String?
     public var sender: String
+    public var senderName: String?
+    public var senderAvatar: String?
     /// Per-message profile (MSC4144) the message was sent with
     public var persona: PersonaView?
     public var body: String
     public var timestamp: Int
 
-    public init(roomId: String, eventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int) {
+    public init(roomId: String, roomName: String? = nil, eventId: String, threadRoot: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, body: String, timestamp: Int) {
         self.roomId = roomId
+        self.roomName = roomName
         self.eventId = eventId
+        self.threadRoot = threadRoot
         self.sender = sender
+        self.senderName = senderName
+        self.senderAvatar = senderAvatar
         self.persona = persona
         self.body = body
         self.timestamp = timestamp
+    }
+}
+
+/// What a finished search could not look at, so "nothing found" isn't taken for "doesn't exist"
+public struct SearchReach: Codable, Hashable, Sendable {
+    /// Rooms with older messages that aren't on this device, so they weren't searched
+    public var partialRooms: Int
+    /// Everything since this time was searched, in every room. Missing without partial rooms, or
+    /// when one of them has no messages on this device at all
+    public var since: Int?
+    /// Messages this device has but can't decrypt
+    public var undecryptable: Int
+    /// The server didn't answer, so unencrypted rooms were searched only on this device
+    public var serverFailed: Bool
+
+    public init(partialRooms: Int, since: Int? = nil, undecryptable: Int, serverFailed: Bool) {
+        self.partialRooms = partialRooms
+        self.since = since
+        self.undecryptable = undecryptable
+        self.serverFailed = serverFailed
     }
 }
 
@@ -4744,6 +4791,20 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         watch("MudrixClient.watchOwnDevices", [.listener(Empty.self) { _ in listener() }])
     }
 
+    /// Searches one room's messages, or every joined room's, for the newest `limit` with all the
+    /// words of `term`: those stored on this device, also in encrypted rooms, and for
+    /// unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+    @discardableResult
+    public func watchMessageSearch(term: String, roomId: String?, limit: Int, listener: @escaping @Sendable (MessageSearch) -> Void) -> Subscription {
+        watch("MudrixClient.watchMessageSearch", [.value(term), .value(roomId), .value(limit), .listener(MessageSearch.self, listener)])
+    }
+
+    /// Loads a page of messages older than those stored on this device, for searching further
+    /// back; whether the start of the room is reached.
+    public func loadOlderMessages(roomId: String) async throws -> Bool {
+        try await call("MudrixClient.loadOlderMessages", [.value(roomId)])
+    }
+
     /// Searches messages on the server (not possible for encrypted rooms).
     public func searchMessages(term: String, roomId: String? = nil) async throws -> [SearchHit] {
         try await call("MudrixClient.searchMessages", [.value(term), .value(roomId)])
@@ -5973,6 +6034,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Shows the first message that was unread when the room was opened, and returns its ID.
     public func showUnread() async throws -> String? {
         try await call("RoomTimeline.showUnread", [])
+    }
+
+    /// Shows the part of the room with this message, however old it is (`Unread` timelines
+    /// only); whether it is there.
+    public func showEvent(eventId: String) async throws -> Bool {
+        try await call("RoomTimeline.showEvent", [.value(eventId)])
     }
 
     /// Loads a thread's older replies until `eventId` shows; resolves `false` when the message

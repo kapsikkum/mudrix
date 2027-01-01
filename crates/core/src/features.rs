@@ -44,8 +44,15 @@ use crate::{rooms::parse_room_id, Error, MudrixClient, Result};
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub room_id: String,
+    /// Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+    /// filled in by `watchMessageSearch`
+    pub room_name: Option<String>,
     pub event_id: String,
+    /// The first message of the thread this one is in
+    pub thread_root: Option<String>,
     pub sender: String,
+    pub sender_name: Option<String>,
+    pub sender_avatar: Option<String>,
     /// Per-message profile (MSC4144) the message was sent with
     pub persona: Option<crate::PersonaView>,
     pub body: String,
@@ -343,19 +350,7 @@ impl MudrixClient {
             .into_iter()
             .filter_map(|result| {
                 let event: Value = result.result?.deserialize_as().ok()?;
-                let content = event.get("content")?;
-                let persona = crate::persona::persona_in(Some(content));
-                Some(SearchHit {
-                    room_id: event.get("room_id")?.as_str()?.to_owned(),
-                    event_id: event.get("event_id")?.as_str()?.to_owned(),
-                    sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: crate::content::preview_body(
-                        content,
-                        persona.as_ref().and_then(crate::PersonaView::fallback_name),
-                    )?,
-                    persona,
-                    timestamp: event.get("origin_server_ts")?.as_u64()?,
-                })
+                crate::message_search::hit(event.get("room_id")?.as_str()?, &event, None)
             })
             .collect();
         Ok(SearchResults {

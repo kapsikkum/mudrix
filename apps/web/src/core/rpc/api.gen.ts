@@ -977,6 +977,24 @@ export type MentionsView = { userIds: Array<string>; room: boolean };
 export type MessageKind = 'text' | 'emote' | 'notice';
 
 /**
+ * What a message search has found so far
+ */
+export type MessageSearch = {
+  /**
+   * Newest first, each message once
+   */
+  hits: Array<SearchHit>;
+  /**
+   * There are more than `limit`: search again with a higher one
+   */
+  more: boolean;
+  /**
+   * How far back the search went, once it is over
+   */
+  reach: SearchReach | null;
+};
+
+/**
  * Something that should notify the user, decided by their push rules
  */
 export type Notification = {
@@ -1621,14 +1639,48 @@ export type SearchDirection = 'forward' | 'backward';
  */
 export type SearchHit = {
   roomId: string;
+  /**
+   * Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+   * filled in by `watchMessageSearch`
+   */
+  roomName: string | null;
   eventId: string;
+  /**
+   * The first message of the thread this one is in
+   */
+  threadRoot: string | null;
   sender: string;
+  senderName: string | null;
+  senderAvatar: string | null;
   /**
    * Per-message profile (MSC4144) the message was sent with
    */
   persona: PersonaView | null;
   body: string;
   timestamp: number;
+};
+
+/**
+ * What a finished search could not look at, so "nothing found" isn't taken for "doesn't exist"
+ */
+export type SearchReach = {
+  /**
+   * Rooms with older messages that aren't on this device, so they weren't searched
+   */
+  partialRooms: number;
+  /**
+   * Everything since this time was searched, in every room. Missing without partial rooms, or
+   * when one of them has no messages on this device at all
+   */
+  since: number | null;
+  /**
+   * Messages this device has but can't decrypt
+   */
+  undecryptable: number;
+  /**
+   * The server didn't answer, so unencrypted rooms were searched only on this device
+   */
+  serverFailed: boolean;
 };
 
 /**
@@ -3114,6 +3166,33 @@ export class MudrixClient extends Remote {
   /** Calls `listener` whenever the account's own devices change. */
   watchOwnDevices(listener: () => void): Subscription {
     return runtime.watch('MudrixClient.watchOwnDevices', this, [listener], Subscription);
+  }
+
+  /**
+   * Searches one room's messages, or every joined room's, for the newest `limit` with all the
+   * words of `term`: those stored on this device, also in encrypted rooms, and for
+   * unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+   */
+  watchMessageSearch(
+    term: string,
+    roomId: string | null | undefined,
+    limit: number,
+    listener: (value: MessageSearch) => void
+  ): Subscription {
+    return runtime.watch(
+      'MudrixClient.watchMessageSearch',
+      this,
+      [term, roomId, limit, listener],
+      Subscription
+    );
+  }
+
+  /**
+   * Loads a page of messages older than those stored on this device, for searching further
+   * back; whether the start of the room is reached.
+   */
+  loadOlderMessages(roomId: string): Promise<boolean> {
+    return runtime.call('MudrixClient.loadOlderMessages', this, [roomId]) as Promise<boolean>;
   }
 
   /** Searches messages on the server (not possible for encrypted rooms). */
@@ -4877,6 +4956,14 @@ export class RoomTimeline extends Remote {
   /** Shows the first message that was unread when the room was opened, and returns its ID. */
   showUnread(): Promise<string | null> {
     return runtime.call('RoomTimeline.showUnread', this, []) as Promise<string | null>;
+  }
+
+  /**
+   * Shows the part of the room with this message, however old it is (`Unread` timelines
+   * only); whether it is there.
+   */
+  showEvent(eventId: string): Promise<boolean> {
+    return runtime.call('RoomTimeline.showEvent', this, [eventId]) as Promise<boolean>;
   }
 
   /**

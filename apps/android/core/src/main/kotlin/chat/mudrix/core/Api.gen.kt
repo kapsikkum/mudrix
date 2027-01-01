@@ -1213,6 +1213,17 @@ enum class MessageKind {
     @SerialName("notice") notice,
 }
 
+/** What a message search has found so far */
+@Serializable
+data class MessageSearch(
+    /** Newest first, each message once */
+    val hits: List<SearchHit>,
+    /** There are more than `limit`: search again with a higher one */
+    val more: Boolean,
+    /** How far back the search went, once it is over */
+    val reach: SearchReach? = null,
+)
+
 /** Something that should notify the user, decided by their push rules */
 @Serializable
 data class Notification(
@@ -1919,12 +1930,37 @@ enum class SearchDirection {
 @Serializable
 data class SearchHit(
     val roomId: String,
+    /**
+     * Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+     * filled in by `watchMessageSearch`
+     */
+    val roomName: String? = null,
     val eventId: String,
+    /** The first message of the thread this one is in */
+    val threadRoot: String? = null,
     val sender: String,
+    val senderName: String? = null,
+    val senderAvatar: String? = null,
     /** Per-message profile (MSC4144) the message was sent with */
     val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
+)
+
+/** What a finished search could not look at, so "nothing found" isn't taken for "doesn't exist" */
+@Serializable
+data class SearchReach(
+    /** Rooms with older messages that aren't on this device, so they weren't searched */
+    val partialRooms: Long,
+    /**
+     * Everything since this time was searched, in every room. Missing without partial rooms, or
+     * when one of them has no messages on this device at all
+     */
+    val since: Long? = null,
+    /** Messages this device has but can't decrypt */
+    val undecryptable: Long,
+    /** The server didn't answer, so unencrypted rooms were searched only on this device */
+    val serverFailed: Boolean,
 )
 
 /** One page of server-side search results */
@@ -3367,6 +3403,21 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchOwnDevices(listener: () -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchOwnDevices", handle, listOf(Arg.listener<Empty> { listener() }), ::Subscription)
 
+    /**
+     * Searches one room's messages, or every joined room's, for the newest `limit` with all the
+     * words of `term`: those stored on this device, also in encrypted rooms, and for
+     * unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+     */
+    fun watchMessageSearch(term: String, roomId: String?, limit: Long, listener: (MessageSearch) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchMessageSearch", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId), Arg.value<Long>(limit), Arg.listener<MessageSearch>(listener)), ::Subscription)
+
+    /**
+     * Loads a page of messages older than those stored on this device, for searching further
+     * back; whether the start of the room is reached.
+     */
+    suspend fun loadOlderMessages(roomId: String): Boolean =
+        Runtime.call("MudrixClient.loadOlderMessages", handle, listOf(Arg.value<String>(roomId)))
+
     /** Searches messages on the server (not possible for encrypted rooms). */
     suspend fun searchMessages(term: String, roomId: String? = null): List<SearchHit> =
         Runtime.call("MudrixClient.searchMessages", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId)))
@@ -4485,6 +4536,13 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Shows the first message that was unread when the room was opened, and returns its ID. */
     suspend fun showUnread(): String? =
         Runtime.call("RoomTimeline.showUnread", handle, listOf())
+
+    /**
+     * Shows the part of the room with this message, however old it is (`Unread` timelines
+     * only); whether it is there.
+     */
+    suspend fun showEvent(eventId: String): Boolean =
+        Runtime.call("RoomTimeline.showEvent", handle, listOf(Arg.value<String>(eventId)))
 
     /**
      * Loads a thread's older replies until `eventId` shows; resolves `false` when the message

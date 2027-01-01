@@ -1797,7 +1797,7 @@ impl MudrixClient {
 
     /// The ignored users from this device's synced ignore list (local state only,
     /// one store read for the whole set — the publish path's suppression check).
-    async fn ignored_user_set(&self) -> HashSet<String> {
+    pub(crate) async fn ignored_user_set(&self) -> HashSet<String> {
         let content = self
             .cached_account_data(IGNORED_USER_LIST_TYPE)
             .await
