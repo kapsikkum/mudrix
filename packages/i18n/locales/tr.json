@@ -1215,6 +1215,7 @@
       "permissionDenied": "Mikrofon erişimi reddedildi. Tarayıcı izinlerinizi kontrol edin.",
       "unsupported": "Bu tarayıcıda sesli mesajlar desteklenmiyor.",
       "failed": "Kayıt başlatılamadı",
+      "tooShort": "Kayıt çok kısaydı",
       "retry": "Yeniden dene",
       "pause": "Kaydı duraklat",
       "resume": "Kaydı sürdür",

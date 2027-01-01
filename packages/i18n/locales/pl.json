@@ -1247,6 +1247,7 @@
       "permissionDenied": "Odmówiono dostępu do mikrofonu. Sprawdź uprawnienia przeglądarki.",
       "unsupported": "Wiadomości głosowe nie są obsługiwane w tej przeglądarce.",
       "failed": "Nie udało się rozpocząć nagrywania",
+      "tooShort": "Nagranie było zbyt krótkie",
       "retry": "Spróbuj ponownie",
       "pause": "Wstrzymaj nagrywanie",
       "resume": "Wznów nagrywanie",
