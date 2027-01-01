@@ -10,6 +10,11 @@ enum TimeAgo: Equatable {
     case old
 }
 
+/// How a room row's time is written: the clock time, "Yesterday", the weekday or a short date
+enum RecentDay {
+    case today, yesterday, thisWeek, older
+}
+
 /// The numeric date forms of the date format setting; the same as `formatNumericDate` of the web's `util/format.ts`
 enum DisplayFormats {
     /// Under a minute is "now", then minutes, hours and days; a week or more is a date. A timestamp in the
@@ -24,6 +29,24 @@ enum DisplayFormats {
         if hours < 24 { return .hours(hours) }
         if days < 7 { return .days(days) }
         return .old
+    }
+
+    /// Counted in calendar days, not in steps of 24 hours. A weekday only names the six days before today, as the
+    /// seventh has today's name. A sender's clock that is ahead can put a message on tomorrow, which counts as today.
+    static func recentDay(_ date: Date, now: Date, calendar: Calendar = .current) -> RecentDay {
+        // From noon to noon, as a day whose clocks change at midnight starts at 01:00
+        func noon(_ date: Date) -> DateComponents {
+            var parts = calendar.dateComponents([.era, .year, .month, .day], from: date)
+            parts.hour = 12
+            return parts
+        }
+        let days = calendar.dateComponents([.day], from: noon(date), to: noon(now)).day ?? 0
+        switch days {
+        case -1...0: return .today
+        case 1: return .yesterday
+        case 2...6: return .thisWeek
+        default: return .older
+        }
     }
 
     /// `07/03/2026`, `03/07/2026` or `2026-03-07`; nil for the localised long form
@@ -97,6 +120,16 @@ enum Formats {
         case let .hours(value): return L10n.plural("time.hoursAgo", count: value, value)
         case let .days(value): return L10n.plural("time.daysAgo", count: value, value)
         case .old: return abbreviatedDate(Date(timeIntervalSince1970: Double(milliseconds) / 1000), style)
+        }
+    }
+
+    /// When a room's latest message was sent: the time today, "Yesterday", the weekday within a week, else the date
+    static func recent(_ date: Date, _ day: RecentDay, _ style: DateFormatStyle, _ timeFormat: TimeFormat) -> String {
+        switch day {
+        case .today: return time(date, timeFormat)
+        case .yesterday: return String(localized: "timeline.dateYesterday")
+        case .thisWeek: return formatter(template: "EEEE").string(from: date)
+        case .older: return numericText(date, style) ?? formatter(template: "yyMMdd").string(from: date)
         }
     }
 

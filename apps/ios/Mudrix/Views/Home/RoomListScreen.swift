@@ -833,6 +833,7 @@ struct RoomRow: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var partnerPresence: Presence?
     @State private var partnerStatusMode: StatusMode?
 
@@ -896,6 +897,13 @@ struct RoomRow: View {
         .accessibilityLabel(String(localized: "call.inProgress"))
     }
 
+    @ViewBuilder
+    private var time: some View {
+        if !voice, let last = room.lastActivity {
+            RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+        }
+    }
+
     /// The other person's nameplate, when they have one, is the row's whole background behind the avatar and text
     private var rowContent: some View {
         HStack(spacing: WZ.Space.space5) {
@@ -920,17 +928,24 @@ struct RoomRow: View {
                     }
             }
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                HStack(spacing: WZ.Space.space2) {
-                    Text(room.title)
-                        .italic(room.isEmpty)
-                        .font(.wizard(WZ.FontSize.md, dmRow || hasUnread ? .semibold : .regular))
-                        .foregroundStyle(dmRow || hasUnread ? theme.textPrimary : theme.textSecondary)
-                        .lineLimit(1)
-                        .modifier(NameplateTextHalo())
-                    if dmRow && !room.callParticipants.isEmpty {
-                        nameBadge
+                HStack(spacing: WZ.Space.space4) {
+                    HStack(spacing: WZ.Space.space2) {
+                        Text(room.title)
+                            .italic(room.isEmpty)
+                            .font(.wizard(WZ.FontSize.md, dmRow || hasUnread ? .semibold : .regular))
+                            .foregroundStyle(dmRow || hasUnread ? theme.textPrimary : theme.textSecondary)
+                            .lineLimit(1)
+                            .modifier(NameplateTextHalo())
+                        if dmRow && !room.callParticipants.isEmpty {
+                            nameBadge
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Beside the name, so the preview keeps the row's whole width
+                    if !typeSize.isAccessibilitySize { time }
                 }
+                // At the largest text sizes it would leave no room for the name
+                if typeSize.isAccessibilitySize { time }
                 if let preview {
                     Text(preview)
                         .font(.wizard(WZ.FontSize.sm, hasUnread ? .medium : .regular))
@@ -944,7 +959,7 @@ struct RoomRow: View {
                     RoomCallTimer(roomId: room.id)
                 }
             }
-            Spacer(minLength: 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if muted {
                 Image("ph-bell-slash-regular")
                     .font(.system(size: WZ.SizeIcon.sm))
@@ -975,6 +990,28 @@ struct RoomRow: View {
             }
             partnerStatusMode = await StatusFields.read(client: client, userId: partnerId)
         }
+    }
+}
+
+/// When the room's latest message was sent
+private struct RoomTime: View {
+    let date: Date
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.theme) private var theme
+    @Environment(\.onNameplate) private var onNameplate
+
+    var body: some View {
+        let day = DisplayFormats.recentDay(date, now: DayClock.shared.now)
+        let text = Formats.recent(date, day, prefs.dateFormat, prefs.timeFormat)
+        Text(verbatim: text)
+            .font(.wizard(WZ.FontSize.sm))
+            // The time sits on the art itself, whatever the theme
+            .foregroundStyle(onNameplate ? Color.white : theme.textMuted)
+            .shadow(color: onNameplate ? Color.black.opacity(0.8) : .clear, radius: 2, x: 0, y: 1)
+            .lineLimit(1)
+            .fixedSize()
+            // Digits and slashes read badly, so VoiceOver gets the date in words
+            .accessibilityLabel(day == .older ? Formats.longDate(date, prefs.dateFormat) : text)
     }
 }
 
