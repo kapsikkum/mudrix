@@ -875,7 +875,7 @@ final class TimelineModel: ObservableObject {
             } catch is CancellationError {
                 self.uploads.removeAll { $0.id == id }
             } catch {
-                self.keepFailedUpload(id, failed, message: self.readableError(error))
+                self.keepFailedUpload(id, failed, message: readableError(error))
             }
         }
     }
@@ -1006,7 +1006,7 @@ final class TimelineModel: ObservableObject {
                         pending[idx].id,
                         FailedUpload(url: files[idx].url, preview: files[idx].preview, preuploadId: files[idx].id,
                                      caption: text, replyTo: reply, spoiler: spoiler, prep: prep, extraContent: nil, ready: file),
-                        sendError ?? String(localized: "timeline.sendFailedGeneric")
+                        message: sendError ?? String(localized: "timeline.sendFailedGeneric")
                     )
                 }
             } else if !ready.isEmpty {
@@ -1022,7 +1022,7 @@ final class TimelineModel: ObservableObject {
                             FailedUpload(url: files[idx].url, preview: files[idx].preview, preuploadId: files[idx].id,
                                          caption: pos == 0 ? text : nil, replyTo: pos == 0 ? reply : nil,
                                          spoiler: spoiler, prep: prep, extraContent: nil, ready: entry.file),
-                            message
+                            message: message
                         )
                     }
                 }
@@ -1059,7 +1059,7 @@ final class TimelineModel: ObservableObject {
                 if !ok {
                     var saved = failed
                     saved.ready = uploaded
-                    self.keepFailedUpload(item.id, saved, self.sendError ?? String(localized: "timeline.sendFailedGeneric"))
+                    self.keepFailedUpload(item.id, saved, message: self.sendError ?? String(localized: "timeline.sendFailedGeneric"))
                 }
                 return ok
             }
@@ -1116,7 +1116,7 @@ final class TimelineModel: ObservableObject {
                 try await self.uploaded(original, as: id, in: timeline, prep: prep, preuploadId: preuploadId)
             }
             guard let ready else {
-                keepFailedUpload(id, failed, sendError ?? String(localized: "timeline.sendFailedGeneric"))
+                keepFailedUpload(id, failed, message: sendError ?? String(localized: "timeline.sendFailedGeneric"))
                 return false
             }
             if let index = uploads.firstIndex(where: { $0.id == id }) {
@@ -1130,7 +1130,7 @@ final class TimelineModel: ObservableObject {
             return false
         } catch {
             let ok = await report { throw error }
-            keepFailedUpload(id, failed, readableError(error))
+            keepFailedUpload(id, failed, message: readableError(error))
             return ok
         }
     }
