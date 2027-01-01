@@ -31,7 +31,8 @@ import {
 import { useAllRooms, useMembers, useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
-import { getErrorMessage } from '@/util/error';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
+import { type ErrorContext, getErrorMessage } from '@/util/error';
 import { replaceEmoticonsInValue } from '@/util/emoticons';
 import { formatFileSize } from '@/util/format';
 import { Editor, Transforms, type Descendant } from 'slate';
@@ -185,6 +186,7 @@ export function useComposer({
   const [mentionInsert, setMentionInsert] = useAtom(mentionInsertAtom);
   const setEditMessage = useSetAtom(editMessageAtom);
   const confirmDialog = useConfirm();
+  const { showErrorFrom } = useErrorDialog();
   const toast = useToast();
   const commandActions = useAtomValue(commandActionsAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -574,7 +576,19 @@ export function useComposer({
             } catch (cmdErr) {
               restoreDraft();
               editorCleared = false;
-              toast.error(getErrorMessage(cmdErr));
+              const cmdContext: ErrorContext =
+                parsed.command === 'invite'
+                  ? 'invite'
+                  : parsed.command === 'kick'
+                    ? 'kick'
+                    : parsed.command === 'ban'
+                      ? 'ban'
+                      : 'generic';
+              void showErrorFrom(cmdErr, {
+                title:
+                  cmdContext === 'invite' ? t('errors.inviteTitle') : t('errors.actionFailedTitle'),
+                context: cmdContext,
+              });
             }
             if (replyTo) onClearReply();
             return;
@@ -635,7 +649,7 @@ export function useComposer({
         onSent?.();
       } catch (err) {
         if (editorCleared) restoreDraft();
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err, 'post') }));
       }
     } finally {
       sendingRef.current = false;
@@ -666,6 +680,7 @@ export function useComposer({
     t,
     toast,
     confirmDialog,
+    showErrorFrom,
     commandActions,
     callUi,
     navigate,

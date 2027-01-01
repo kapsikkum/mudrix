@@ -1358,6 +1358,20 @@ mod tests {
     }
 
     #[test]
+    fn formulas_keep_their_source_and_nothing_else() {
+        let clean = |html: &str| sanitized(Some(&FormattedBody::html(html))).unwrap();
+        let formula = r#"<span data-mx-maths="\href{javascript:a}{&lt;b&gt;}">x</span>"#;
+        assert_eq!(clean(formula), formula);
+        assert_eq!(
+            clean(
+                r#"<div data-mx-maths="x" class="katex" style="position:fixed" onclick="a()">x</div>"#
+            ),
+            r#"<div data-mx-maths="x">x</div>"#
+        );
+        assert_eq!(clean(r#"<p data-mx-maths="x">x</p>"#), "<p>x</p>");
+    }
+
+    #[test]
     fn plain_text_has_no_html() {
         let content = message_content(
             &MessageType::Text(TextMessageEventContent::plain("hey")),
