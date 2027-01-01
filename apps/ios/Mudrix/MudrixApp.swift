@@ -87,6 +87,10 @@ struct MudrixApp: App {
             // A sign-in finished in the browser comes back on the scheme ASWebAuthenticationSession
             // watches; the core checks the nonce in the query, so the URL is passed on whole
             .onOpenURL { url in
+                if url.scheme?.lowercased() == "matrix" {
+                    notifier.linkToOpen = url.absoluteString
+                    return
+                }
                 guard url.scheme == MatrixSession.callbackScheme else { return }
                 Task { try? await session.finishBrowserLogin(callbackUrl: url) }
             }

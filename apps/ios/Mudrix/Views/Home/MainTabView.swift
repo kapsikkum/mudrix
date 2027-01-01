@@ -23,6 +23,7 @@ struct MainTabView: View {
     @State private var inboxInvite: String?
     /// The sender whose profile a tapped friend-request notification opens
     @State private var friendRequestProfile: IdentifiedString?
+    @State private var linkedUser: IdentifiedString?
     @State private var showExplore = false
     @State private var showAccounts = false
     @State private var showSettings = false
@@ -177,6 +178,8 @@ struct MainTabView: View {
             .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
             .onChange(of: notifier.profileToOpen) { _, _ in openFriendRequestProfile() }
             .onChange(of: notifier.spaceToOpen) { _, _ in openNotificationSpace() }
+            .onChange(of: notifier.linkToOpen, initial: true) { _, _ in openLink() }
+            .onChange(of: roomList.isLoaded) { _, _ in openLink() }
             .onAppear(perform: opened)
             .onChange(of: roomList.isLoaded) { _, _ in opened() }
             .sheet(item: $whatsNew) { entry in
@@ -188,6 +191,7 @@ struct MainTabView: View {
             .sheet(item: $friendRequestProfile) { item in
                 UserProfileSheet(userId: item.id)
             }
+            .sheet(item: $linkedUser) { UserProfileSheet(userId: $0.id) }
             .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
                 InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenMessage: { roomId, eventId in
                     notifier.eventToFocus = (roomId, eventId)
@@ -522,6 +526,7 @@ struct MainTabView: View {
         guard roomList.isLoaded, let userId = session.userId, Self.startedUserId != userId else { return }
         Self.startedUserId = userId
         guard prefs.openLastChat, notifier.roomToOpen == nil, notifier.profileToOpen == nil, notifier.accountToOpen == nil,
+              notifier.linkToOpen == nil,
               rail.topRoute == nil, tab == .home, paths[.home, default: []].isEmpty,
               let id = LastChat.toOpen(prefs.lastChat(of: userId), joined: roomList.joinedRooms) else { return }
         var transaction = Transaction()
@@ -583,6 +588,24 @@ struct MainTabView: View {
         Self.startedUserId = session.userId
         showInbox = false; showCreateSpace = false; showExplore = false; preview = nil
         showSpace(spaceId)
+    }
+
+    private func openLink() {
+        guard let link = notifier.linkToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
+        notifier.linkToOpen = nil
+        Self.startedUserId = session.userId
+        let covered = showCreateSpace || showExplore || showInbox || preview != nil || voiceSheet != nil || linkedUser != nil
+        showCreateSpace = false; showExplore = false; showInbox = false; preview = nil; voiceSheet = nil; linkedUser = nil
+        Task {
+            // A sheet can't appear while another one is still sliding away
+            if covered { try? await Task.sleep(for: .milliseconds(600)) }
+            if let userId = RoomLinks.userId(link) {
+                linkedUser = IdentifiedString(id: userId)
+            } else {
+                RoomLinks.open(link, roomList: roomList, opener: RoomOpener(open: open(_:isSpace:)),
+                               preview: RoomPreviewAction { preview = $0 }) { notifier.eventToFocus = ($0, $1) }
+            }
+        }
     }
 }
 

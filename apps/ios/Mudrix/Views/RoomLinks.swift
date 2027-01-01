@@ -49,6 +49,14 @@ enum RoomLinks {
         return parts[1].hasPrefix("$") ? Permalink(id: id, eventId: parts[1]) : nil
     }
 
+    static func userId(_ link: String) -> String? {
+        let url = matrixTo(link) ?? link
+        guard url.hasPrefix(prefix + "@") else { return nil }
+        let raw = String(url.dropFirst(prefix.count).prefix { $0 != "?" && $0 != "/" })
+        let id = raw.removingPercentEncoding ?? raw
+        return id.contains(":") ? id : nil
+    }
+
     /// The room or space a link points at, when it isn't a link to a message
     static func target(_ link: String) -> String? {
         guard let permalink = permalink(link), permalink.eventId == nil else { return nil }

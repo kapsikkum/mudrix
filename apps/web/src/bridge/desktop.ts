@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
-import { parseMatrixToUrl } from '@/util/matrixTo';
+import { PENDING_LINK_EVENT, STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
+import { matrixUriToMatrixTo, parseMatrixToUrl } from '@/util/matrixTo';
 import { externalLinkHref } from '@/util/linkContextMenu';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 import { installPermissionGate } from './permissions';
@@ -125,9 +126,16 @@ function isAppUrl(url: string): boolean {
   }
 }
 
-/** Opens an `chat.mudrix.desktop://` link the app was opened with */
+/** Opens a `chat.mudrix.desktop://` or `matrix:` link the app was opened with */
 function openDeepLink() {
   void invoke<string | null>('take_deep_link').then((path) => {
+    if (path && /^matrix:/i.test(path)) {
+      const link = matrixUriToMatrixTo(path);
+      if (!link) return;
+      sessionStorage.setItem(STORAGE_KEY_PENDING_LINK, new URL(link).hash);
+      dispatchEvent(new Event(PENDING_LINK_EVENT));
+      return;
+    }
     if (!path || path === location.pathname + location.search + location.hash) return;
     history.pushState(null, '', path);
     dispatchEvent(new PopStateEvent('popstate'));

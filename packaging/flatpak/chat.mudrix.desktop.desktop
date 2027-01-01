@@ -8,5 +8,5 @@ Icon=chat.mudrix.desktop
 Terminal=false
 StartupWMClass=Mudrix
 Categories=Network;InstantMessaging;
-MimeType=x-scheme-handler/chat.mudrix.desktop;
+MimeType=x-scheme-handler/chat.mudrix.desktop;x-scheme-handler/matrix;
 Keywords=matrix;chat;messaging;encryption;

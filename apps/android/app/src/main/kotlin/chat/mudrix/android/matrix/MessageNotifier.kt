@@ -73,6 +73,7 @@ class MessageNotifier {
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
+    var linkToOpen by mutableStateOf<String?>(null)
     /** The message a tapped notification was for, until it is in its room */
     private var arriving: Arriving? = null
     private var tapped: Tapped? = null

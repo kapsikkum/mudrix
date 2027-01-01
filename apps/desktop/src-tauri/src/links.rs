@@ -1,5 +1,5 @@
-//! What brings the user to a place in the app from outside: `chat.mudrix.desktop://` links and
-//! clicks on notifications. The target waits here until the web app takes it, so it isn't lost
+//! What brings the user to a place in the app from outside: `chat.mudrix.desktop://` and `matrix:`
+//! links and clicks on notifications. The target waits here until the web app takes it, so it isn't lost
 //! while the app is still loading.
 
 use std::collections::HashMap;
@@ -98,8 +98,11 @@ fn is_notification_route(path: &str) -> bool {
 }
 
 /// The app path of a link: `chat.mudrix.desktop://app/r/...` and `chat.mudrix.desktop:/r/...` open
-/// `/r/...`; a link to any other route is ignored.
+/// `/r/...`; a link to any other route is ignored. `matrix:` links stay as they are.
 fn app_path(url: &Url) -> Option<String> {
+    if url.scheme() == "matrix" {
+        return Some(url.to_string());
+    }
     if url.scheme() != SCHEME {
         return None;
     }
@@ -139,9 +142,11 @@ pub(crate) fn open_room<R: Runtime>(app: &AppHandle<R>, room: String) {
 
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     let deep_link = app.deep_link();
-    // Installers register the scheme; this also covers AppImages and development builds
+    // Installers register the scheme; this also covers AppImages and development builds. Not
+    // `matrix`, as this makes the app the default on every start, even when the user prefers
+    // another Matrix client.
     #[cfg(any(windows, target_os = "linux"))]
-    let _ = deep_link.register_all();
+    let _ = deep_link.register(SCHEME);
     let handle = app.clone();
     deep_link.on_open_url(move |event| {
         for url in event.urls() {
@@ -718,6 +723,18 @@ mod route_tests {
         // Only notifications may open the root friend-request route; a deep link to it is dropped.
         assert_eq!(open("chat.mudrix.desktop://app/?friendRequest=@a:x"), None);
         assert!(!is_app_route("/?friendRequest=@a:x"));
+    }
+
+    #[test]
+    fn matrix_links_pass_through_without_relaxing_app_routes() {
+        for uri in [
+            "matrix:u/@alice:example.org",
+            "matrix:r/general:example.org",
+            "matrix:roomid/!room:example.org/e/$event?via=example.org",
+        ] {
+            assert_eq!(open(uri).as_deref(), Some(uri));
+            assert!(!is_app_route(uri));
+        }
     }
 
     #[test]

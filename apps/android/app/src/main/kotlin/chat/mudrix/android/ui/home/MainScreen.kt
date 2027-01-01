@@ -104,6 +104,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.UnreadDot
+import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.RoomScreen
 import chat.mudrix.android.ui.settings.AccountSwitchSheet
 import chat.mudrix.android.ui.settings.SettingsScreen
@@ -375,6 +376,21 @@ fun MainScreen(roomList: RoomListModel) {
         startupChat = null
         profileUserId = sender
     }
+    LaunchedEffect(notifier.linkToOpen, notifier.accountToOpen, roomList.isLoaded) {
+        val link = notifier.linkToOpen ?: return@LaunchedEffect
+        if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
+        notifier.linkToOpen = null
+        startupChat = null
+        startupHandled = true
+        showCreateSpace = false
+        showExplore = false
+        showInbox = false
+        ownProfile = false
+        preview = null
+        voiceSheet = null
+        profileUserId = RoomLinks.userId(link)
+        if (profileUserId == null) RoomLinks.open(link, roomList, navigator)
+    }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }
@@ -393,7 +409,7 @@ fun MainScreen(roomList: RoomListModel) {
             if (!roomList.spacesLoaded) return@LaunchedEffect
             val chat = LastChat.toOpen(startupChat, roomList.joinedRooms)
             startupChat = null
-            val opening = notifier.roomToOpen != null || notifier.profileToOpen != null || notifier.accountToOpen != null
+            val opening = notifier.roomToOpen != null || notifier.profileToOpen != null || notifier.accountToOpen != null || notifier.linkToOpen != null
             // Something was opened while the spaces loaded
             val moved = tab != Tab.home || !paths[Tab.home].isNullOrEmpty()
             if (moved || (chat != null && !opening)) {

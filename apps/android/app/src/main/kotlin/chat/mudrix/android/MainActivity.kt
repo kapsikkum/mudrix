@@ -86,7 +86,9 @@ class MainActivity : AppCompatActivity() {
         pipEnabled = pipPrefs.getBoolean(PIP_PREF, false)
         pipPrefs.registerOnSharedPreferenceChangeListener(pipListener)
         enableEdgeToEdge()
-        handle(intent)
+        // A recreated activity, or one opened from the recent apps, gets its old intent again
+        val replayed = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed) handle(intent)
         followReducedMotion()
         // Before the first frame, so neither it nor the recents thumbnail can be captured
         applyCaptureBlock(app.prefs.blockScreenCapture)
@@ -218,6 +220,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun handle(intent: Intent?) {
         val uri = intent?.data ?: return
+        if (uri.scheme?.equals("matrix", ignoreCase = true) == true) {
+            MessageNotifier.shared.linkToOpen = uri.toString()
+            return
+        }
         // Only the server's sign-in redirect may reach the pending login. Room, space and user
         // permalinks are known routes too, but they have no navigator at the activity level yet;
         // everything else (including unknown paths on a callback scheme) is dropped.

@@ -19,6 +19,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     /// `roomToOpen` comes from a message's notification: its chat opens, also in a voice room
     var opensChat = false
     @Published var accountToOpen: String?
+    @Published var linkToOpen: String?
     /// The message a tapped notification was for, until it is in its room
     private var arriving: (userId: String?, roomId: String, eventId: String)?
     private var tapped: (roomId: String, at: Date, focuses: Bool)?

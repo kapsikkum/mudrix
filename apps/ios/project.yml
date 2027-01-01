@@ -64,12 +64,13 @@ targets:
         WZPushGateway: $(WZ_PUSH_GATEWAY_URL)
         # The full version, suffix included; scripts/set-version.sh overwrites the placeholder
         WZFullVersion: $(MARKETING_VERSION)
-        # Opened by the share extension and by sign-in redirects. Links from other apps use mudrix
-        # and chat.mudrix; org.wizardchat is the one ASWebAuthenticationSession watches (and what
-        # client registrations made before the rename redirect on).
+        # Opened by the share extension, sign-in redirects, and matrix: links from other apps.
+        # Links from other apps use mudrix, chat.mudrix and matrix; org.wizardchat is the one
+        # ASWebAuthenticationSession watches (and what client registrations made before the rename
+        # redirect on).
         CFBundleURLTypes:
           - CFBundleURLName: chat.mudrix.mobile
-            CFBundleURLSchemes: [mudrix, chat.mudrix, org.wizardchat]
+            CFBundleURLSchemes: [mudrix, chat.mudrix, org.wizardchat, matrix]
         # Calls show in the Dynamic Island and on the lock screen
         NSSupportsLiveActivities: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
