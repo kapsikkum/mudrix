@@ -40,6 +40,7 @@
     "voiceNotification": "Sent a voice message",
     "fileNotification": "Sent a file",
     "locationNotification": "Shared a location",
+    "liveLocationNotification": "Shared live location",
     "pollNotification": "Poll: {{question}}",
     "inviteNotification": "{{name}} invited you",
     "friendRequestNotification": "{{name}} sent you a friend request",
@@ -318,7 +319,8 @@
       "file": "File",
       "sticker": "Sticker",
       "poll": "Poll",
-      "call": "Call"
+      "call": "Call",
+      "liveLocation": "Live location"
     }
   },
   "room": {
@@ -1347,6 +1349,15 @@
     "locationShared": "Shared a location",
     "audioFile": "Audio file",
     "openInOpenStreetMap": "View in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live location",
+      "until": "Live until {{time}}",
+      "updated": "Updated {{time}}",
+      "waiting": "Waiting for the first location…",
+      "ended": "Live location ended",
+      "stop": "Stop sharing",
+      "stopFailed": "Couldn't stop sharing your location: {{error}}"
+    },
     "couldNotDecrypt": "Couldn't decrypt this message on this device",
     "mediaLoadFailed": "Couldn't load this file",
     "mediaDecryptFailed": "Couldn't decrypt this file",

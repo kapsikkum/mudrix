@@ -40,6 +40,7 @@
     "voiceNotification": "A envoyé un message vocal",
     "fileNotification": "A envoyé un fichier",
     "locationNotification": "A partagé une position",
+    "liveLocationNotification": "A partagé sa position en direct",
     "pollNotification": "Sondage : {{question}}",
     "inviteNotification": "{{name}} vous a invité",
     "friendRequestNotification": "{{name}} vous a envoyé une demande d'ami",
@@ -318,7 +319,8 @@
       "file": "Fichier",
       "sticker": "Autocollant",
       "poll": "Sondage",
-      "call": "Appel"
+      "call": "Appel",
+      "liveLocation": "Position en direct"
     }
   },
   "room": {
@@ -1347,6 +1349,15 @@
     "locationShared": "A partagé une position",
     "audioFile": "Fichier audio",
     "openInOpenStreetMap": "Voir sur OpenStreetMap",
+    "liveLocation": {
+      "title": "Position en direct",
+      "until": "En direct jusqu'à {{time}}",
+      "updated": "Mise à jour {{time}}",
+      "waiting": "En attente de la première position…",
+      "ended": "Position en direct terminée",
+      "stop": "Arrêter le partage",
+      "stopFailed": "Impossible d'arrêter le partage de votre position : {{error}}"
+    },
     "couldNotDecrypt": "Impossible de déchiffrer ce message sur cet appareil",
     "mediaLoadFailed": "Impossible de charger ce fichier",
     "mediaDecryptFailed": "Impossible de déchiffrer ce fichier",

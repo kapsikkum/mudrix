@@ -40,6 +40,7 @@
     "voiceNotification": "Ha enviado un mensaje de voz",
     "fileNotification": "Ha enviado un archivo",
     "locationNotification": "Ha compartido una ubicación",
+    "liveLocationNotification": "Ha compartido su ubicación en tiempo real",
     "pollNotification": "Encuesta: {{question}}",
     "inviteNotification": "{{name}} te ha invitado",
     "friendRequestNotification": "{{name}} te ha enviado una solicitud de amistad",
@@ -318,7 +319,8 @@
       "file": "Archivo",
       "sticker": "Sticker",
       "poll": "Encuesta",
-      "call": "Llamada"
+      "call": "Llamada",
+      "liveLocation": "Ubicación en tiempo real"
     }
   },
   "room": {
@@ -1347,6 +1349,15 @@
     "locationShared": "Ha compartido una ubicación",
     "audioFile": "Archivo de audio",
     "openInOpenStreetMap": "Ver en OpenStreetMap",
+    "liveLocation": {
+      "title": "Ubicación en tiempo real",
+      "until": "En tiempo real hasta: {{time}}",
+      "updated": "Actualizada {{time}}",
+      "waiting": "Esperando la primera ubicación…",
+      "ended": "La ubicación en tiempo real ha terminado",
+      "stop": "Dejar de compartir",
+      "stopFailed": "No se ha podido dejar de compartir tu ubicación: {{error}}"
+    },
     "couldNotDecrypt": "No se pudo descifrar este mensaje en este dispositivo",
     "mediaLoadFailed": "No se pudo cargar este archivo",
     "mediaDecryptFailed": "No se pudo descifrar este archivo",

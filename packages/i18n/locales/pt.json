@@ -40,6 +40,7 @@
     "voiceNotification": "Enviou uma mensagem de voz",
     "fileNotification": "Enviou um arquivo",
     "locationNotification": "Compartilhou uma localização",
+    "liveLocationNotification": "Compartilhou a localização em tempo real",
     "pollNotification": "Enquete: {{question}}",
     "inviteNotification": "{{name}} convidou você",
     "friendRequestNotification": "{{name}} enviou a você um pedido de amizade",
@@ -318,7 +319,8 @@
       "file": "Arquivo",
       "sticker": "Figurinha",
       "poll": "Enquete",
-      "call": "Chamada"
+      "call": "Chamada",
+      "liveLocation": "Localização em tempo real"
     }
   },
   "room": {
@@ -1347,6 +1349,15 @@
     "locationShared": "Compartilhou uma localização",
     "audioFile": "Arquivo de áudio",
     "openInOpenStreetMap": "Ver no OpenStreetMap",
+    "liveLocation": {
+      "title": "Localização em tempo real",
+      "until": "Em tempo real até {{time}}",
+      "updated": "Atualizada {{time}}",
+      "waiting": "Aguardando a primeira localização…",
+      "ended": "Localização em tempo real encerrada",
+      "stop": "Parar de compartilhar",
+      "stopFailed": "Não foi possível parar de compartilhar sua localização: {{error}}"
+    },
     "couldNotDecrypt": "Não foi possível descriptografar esta mensagem neste dispositivo",
     "mediaLoadFailed": "Não foi possível carregar este arquivo",
     "mediaDecryptFailed": "Não foi possível descriptografar este arquivo",

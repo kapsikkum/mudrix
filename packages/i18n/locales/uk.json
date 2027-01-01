@@ -40,6 +40,7 @@
     "voiceNotification": "Надіслано голосове повідомлення",
     "fileNotification": "Надіслано файл",
     "locationNotification": "Надіслано місцеперебування",
+    "liveLocationNotification": "Надіслано місцеперебування наживо",
     "pollNotification": "Опитування: {{question}}",
     "inviteNotification": "{{name}} запрошує вас",
     "friendRequestNotification": "Запит у друзі від {{name}}",
@@ -320,7 +321,8 @@
       "file": "Файл",
       "sticker": "Наліпка",
       "poll": "Опитування",
-      "call": "Дзвінок"
+      "call": "Дзвінок",
+      "liveLocation": "Місцеперебування наживо"
     }
   },
   "room": {
@@ -1379,6 +1381,15 @@
     "locationShared": "Надіслано місцеперебування",
     "audioFile": "Аудіофайл",
     "openInOpenStreetMap": "Переглянути в OpenStreetMap",
+    "liveLocation": {
+      "title": "Місцеперебування наживо",
+      "until": "Наживо до {{time}}",
+      "updated": "Оновлено: {{time}}",
+      "waiting": "Очікування першого місцеперебування…",
+      "ended": "Показ місцеперебування наживо завершено",
+      "stop": "Припинити показ",
+      "stopFailed": "Не вдалося припинити показ місцеперебування: {{error}}"
+    },
     "couldNotDecrypt": "Не вдалося розшифрувати це повідомлення на цьому пристрої",
     "mediaLoadFailed": "Не вдалося завантажити цей файл",
     "mediaDecryptFailed": "Не вдалося розшифрувати цей файл",
