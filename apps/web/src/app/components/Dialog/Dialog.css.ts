@@ -180,4 +180,5 @@ export const dialogMessage = style({
   color: vars.color.textMuted,
   fontSize: fontSize.rem95,
   margin: 0,
+  whiteSpace: 'pre-line',
 });

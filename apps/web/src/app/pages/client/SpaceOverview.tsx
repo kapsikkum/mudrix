@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAtom, useSetAtom, useStore } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { useTranslation } from 'react-i18next';
 import {
@@ -22,6 +22,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
 import {
   currentRoomIdAtom,
+  currentSpaceIdAtom,
   createRoomOpenAtom,
   createSpaceOpenAtom,
   addRoomToSpaceAtom,
@@ -49,13 +50,16 @@ import {
   loadSpaceHierarchy,
   type RoomSummary,
 } from '@/app/features/space/spaceHierarchy';
+import { SpaceUpgradeNotice } from '@/app/features/space/upgrade/SpaceUpgradeNotice';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SpaceSection } from '@/app/features/room/useSpaceRoomsGrouped';
 import { useRoomActions } from './hooks/useRoomActions';
 import { useToast } from '@/app/hooks/useToast';
+import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
 import { useContextMenuTrigger } from '@/app/hooks/useContextMenuTrigger';
 import { useThrottle } from '@/app/hooks/useThrottle';
+import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { Tooltip } from '@/app/components/Tooltip';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import type { SpaceRoomEntry } from '@/app/features/room/useSpaceRoomsGrouped';
@@ -581,6 +585,10 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
     t('common.unknown')
   );
   const [, setCurrentRoomId] = useAtom(currentRoomIdAtom);
+  // The room list shows what an upgrade left to do; not where it is a closed drawer, or is another
+  // space's
+  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
+  const listHidden = useMediaQuery(PANEL_OVERLAY_QUERY);
   const setCreateRoomOpen = useSetAtom(createRoomOpenAtom);
   const setCreateSpaceOpen = useSetAtom(createSpaceOpenAtom);
   const setAddRoomToSpace = useSetAtom(addRoomToSpaceAtom);
@@ -1020,6 +1028,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
 
   return (
     <div className={css.container}>
+      {(listHidden || currentSpaceId !== spaceId) && <SpaceUpgradeNotice spaceId={spaceId} />}
       <div className={css.pageScroll}>
         <div className={css.pageContent}>
           <div className={css.spaceHeader}>

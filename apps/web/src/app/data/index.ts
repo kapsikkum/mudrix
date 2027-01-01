@@ -164,6 +164,8 @@ export const queryKeys = {
   banner: (userId: string) => ['banner', userId] as const,
   spaceChildren: (spaceId: string) => ['spaceChildren', spaceId] as const,
   widgets: (roomId: string) => ['widgets', roomId] as const,
+  /** Every space: an upgrade changes the old space and the new one */
+  spaceUpgrade: () => ['spaceUpgrade'] as const,
 };
 
 function useCoreQuery<T>(
@@ -296,6 +298,16 @@ export function useProfiles(userIds: string[]) {
 
 export function useServerCapabilities() {
   return useCoreQuery(queryKeys.capabilities(), (c) => c.serverCapabilities(), true, 10 * 60_000);
+}
+
+/** What a space's settings say about upgrading it, asked again when its upgrade gets somewhere */
+export function useSpaceUpgradeInfo(spaceId: string) {
+  const state = useAllJoinedSpaces().find((space) => space.id === spaceId)?.upgrade ?? null;
+  return useCoreQuery(
+    [...queryKeys.spaceUpgrade(), spaceId, state],
+    (c) => c.spaceUpgradeInfo(spaceId),
+    useSyncReady()
+  );
 }
 
 /** An account data event's content, live */
