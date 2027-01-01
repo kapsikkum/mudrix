@@ -40,6 +40,7 @@
     "voiceNotification": "Wysłano wiadomość głosową",
     "fileNotification": "Wysłano plik",
     "locationNotification": "Udostępniono lokalizację",
+    "liveLocationNotification": "Udostępniono lokalizację na żywo",
     "pollNotification": "Ankieta: {{question}}",
     "inviteNotification": "{{name}} zaprasza cię",
     "friendRequestNotification": "Zaproszenie do znajomych od {{name}}",
@@ -320,7 +321,8 @@
       "file": "Plik",
       "sticker": "Naklejka",
       "poll": "Ankieta",
-      "call": "Połączenie"
+      "call": "Połączenie",
+      "liveLocation": "Lokalizacja na żywo"
     }
   },
   "room": {
@@ -1377,6 +1379,15 @@
     "locationShared": "Udostępniono lokalizację",
     "audioFile": "Plik audio",
     "openInOpenStreetMap": "Zobacz w OpenStreetMap",
+    "liveLocation": {
+      "title": "Lokalizacja na żywo",
+      "until": "Na żywo do {{time}}",
+      "updated": "Zaktualizowano {{time}}",
+      "waiting": "Oczekiwanie na pierwszą lokalizację…",
+      "ended": "Udostępnianie lokalizacji na żywo zakończone",
+      "stop": "Zakończ udostępnianie",
+      "stopFailed": "Nie udało się zakończyć udostępniania lokalizacji: {{error}}"
+    },
     "couldNotDecrypt": "Nie udało się odszyfrować tej wiadomości na tym urządzeniu",
     "mediaLoadFailed": "Nie udało się wczytać tego pliku",
     "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",

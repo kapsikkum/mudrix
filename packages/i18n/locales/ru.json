@@ -40,6 +40,7 @@
     "voiceNotification": "Отправлено голосовое сообщение",
     "fileNotification": "Отправлен файл",
     "locationNotification": "Отправлено местоположение",
+    "liveLocationNotification": "Начата трансляция геопозиции",
     "pollNotification": "Опрос: {{question}}",
     "inviteNotification": "{{name}} приглашает вас",
     "friendRequestNotification": "Запрос в друзья от {{name}}",
@@ -320,7 +321,8 @@
       "file": "Файл",
       "sticker": "Стикер",
       "poll": "Опрос",
-      "call": "Звонок"
+      "call": "Звонок",
+      "liveLocation": "Геопозиция в реальном времени"
     }
   },
   "room": {
@@ -1377,6 +1379,15 @@
     "locationShared": "Поделился местоположением",
     "audioFile": "Аудиофайл",
     "openInOpenStreetMap": "Открыть в OpenStreetMap",
+    "liveLocation": {
+      "title": "Геопозиция в реальном времени",
+      "until": "Транслируется до {{time}}",
+      "updated": "Обновлено: {{time}}",
+      "waiting": "Ожидание первой геопозиции…",
+      "ended": "Трансляция геопозиции завершена",
+      "stop": "Прекратить трансляцию",
+      "stopFailed": "Не удалось прекратить трансляцию геопозиции: {{error}}"
+    },
     "couldNotDecrypt": "Не удалось расшифровать это сообщение на этом устройстве",
     "mediaLoadFailed": "Не удалось загрузить этот файл",
     "mediaDecryptFailed": "Не удалось расшифровать этот файл",

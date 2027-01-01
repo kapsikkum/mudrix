@@ -40,6 +40,7 @@
     "voiceNotification": "Bir sesli mesaj gönderdi",
     "fileNotification": "Bir dosya gönderdi",
     "locationNotification": "Bir konum paylaştı",
+    "liveLocationNotification": "Canlı konum paylaştı",
     "pollNotification": "Anket: {{question}}",
     "inviteNotification": "{{name}} seni davet etti",
     "friendRequestNotification": "{{name}} sana bir arkadaşlık isteği gönderdi",
@@ -318,7 +319,8 @@
       "file": "Dosya",
       "sticker": "Çıkartma",
       "poll": "Anket",
-      "call": "Arama"
+      "call": "Arama",
+      "liveLocation": "Canlı konum"
     }
   },
   "room": {
@@ -1345,6 +1347,15 @@
     "locationShared": "Bir konum paylaştı",
     "audioFile": "Ses dosyası",
     "openInOpenStreetMap": "OpenStreetMap'te görüntüle",
+    "liveLocation": {
+      "title": "Canlı konum",
+      "until": "Bitiş: {{time}}",
+      "updated": "Güncellendi: {{time}}",
+      "waiting": "İlk konum bekleniyor…",
+      "ended": "Canlı konum sona erdi",
+      "stop": "Paylaşımı durdur",
+      "stopFailed": "Konum paylaşımı durdurulamadı: {{error}}"
+    },
     "couldNotDecrypt": "Bu mesajın şifresi bu cihazda çözülemedi",
     "mediaLoadFailed": "Bu dosya yüklenemedi",
     "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",

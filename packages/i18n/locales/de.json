@@ -40,6 +40,7 @@
     "voiceNotification": "Hat eine Sprachnachricht gesendet",
     "fileNotification": "Hat eine Datei gesendet",
     "locationNotification": "Hat einen Standort geteilt",
+    "liveLocationNotification": "Hat den Live-Standort geteilt",
     "pollNotification": "Umfrage: {{question}}",
     "inviteNotification": "{{name}} hat dich eingeladen",
     "friendRequestNotification": "{{name}} hat dir eine Freundschaftsanfrage gesendet",
@@ -318,7 +319,8 @@
       "file": "Datei",
       "sticker": "Sticker",
       "poll": "Umfrage",
-      "call": "Anruf"
+      "call": "Anruf",
+      "liveLocation": "Live-Standort"
     }
   },
   "room": {
@@ -1345,6 +1347,15 @@
     "locationShared": "Standort geteilt",
     "audioFile": "Audiodatei",
     "openInOpenStreetMap": "In OpenStreetMap ansehen",
+    "liveLocation": {
+      "title": "Live-Standort",
+      "until": "Live bis {{time}}",
+      "updated": "Aktualisiert {{time}}",
+      "waiting": "Warten auf den ersten Standort…",
+      "ended": "Live-Standort beendet",
+      "stop": "Teilen beenden",
+      "stopFailed": "Standortfreigabe konnte nicht beendet werden: {{error}}"
+    },
     "couldNotDecrypt": "Konnte diese Nachricht auf diesem Gerät nicht entschlüsseln",
     "mediaLoadFailed": "Diese Datei konnte nicht geladen werden",
     "mediaDecryptFailed": "Diese Datei konnte nicht entschlüsselt werden",

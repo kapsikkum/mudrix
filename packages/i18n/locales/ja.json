@@ -40,6 +40,7 @@
     "voiceNotification": "ボイスメッセージを送信しました",
     "fileNotification": "ファイルを送信しました",
     "locationNotification": "位置情報を共有しました",
+    "liveLocationNotification": "現在地のライブ共有を開始しました",
     "pollNotification": "アンケート: {{question}}",
     "inviteNotification": "{{name}}さんから招待されました",
     "friendRequestNotification": "{{name}}さんから友達リクエストが届きました",
@@ -318,7 +319,8 @@
       "file": "ファイル",
       "sticker": "スタンプ",
       "poll": "投票",
-      "call": "通話"
+      "call": "通話",
+      "liveLocation": "現在地のライブ共有"
     }
   },
   "room": {
@@ -1345,6 +1347,15 @@
     "locationShared": "位置情報を共有しました",
     "audioFile": "音声ファイル",
     "openInOpenStreetMap": "OpenStreetMapで表示",
+    "liveLocation": {
+      "title": "現在地のライブ共有",
+      "until": "{{time}}まで共有中",
+      "updated": "更新: {{time}}",
+      "waiting": "最初の位置情報を待っています…",
+      "ended": "現在地のライブ共有は終了しました",
+      "stop": "共有を停止",
+      "stopFailed": "位置情報の共有を停止できませんでした: {{error}}"
+    },
     "couldNotDecrypt": "このデバイスではこのメッセージを復号できませんでした",
     "mediaLoadFailed": "このファイルを読み込めませんでした",
     "mediaDecryptFailed": "このファイルを復号できませんでした",

@@ -40,6 +40,7 @@
     "voiceNotification": "Heeft een spraakbericht gestuurd",
     "fileNotification": "Heeft een bestand gestuurd",
     "locationNotification": "Heeft een locatie gedeeld",
+    "liveLocationNotification": "Heeft de live locatie gedeeld",
     "pollNotification": "Peiling: {{question}}",
     "inviteNotification": "{{name}} heeft je uitgenodigd",
     "friendRequestNotification": "{{name}} heeft je een vriendschapsverzoek gestuurd",
@@ -318,7 +319,8 @@
       "file": "Bestand",
       "sticker": "Sticker",
       "poll": "Peiling",
-      "call": "Oproep"
+      "call": "Oproep",
+      "liveLocation": "Live locatie"
     }
   },
   "room": {
@@ -1345,6 +1347,15 @@
     "locationShared": "Heeft een locatie gedeeld",
     "audioFile": "Audiobestand",
     "openInOpenStreetMap": "Bekijken in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live locatie",
+      "until": "Live tot {{time}}",
+      "updated": "Bijgewerkt: {{time}}",
+      "waiting": "Wachten op de eerste locatie…",
+      "ended": "Live locatie beëindigd",
+      "stop": "Stoppen met delen",
+      "stopFailed": "Kan het delen van je locatie niet stoppen: {{error}}"
+    },
     "couldNotDecrypt": "Dit bericht kon op dit apparaat niet worden ontsleuteld",
     "mediaLoadFailed": "Kan dit bestand niet laden",
     "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
