@@ -9,6 +9,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import chat.mudrix.core.MediaPreviewConfig
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.SyncedSettings
@@ -61,11 +64,16 @@ class SettingsSyncer(
 
     /** Nothing is saved for this account yet, so the first save sends every setting */
     private var isNew = false
+    private var syncedLoaded = false
+    private var mediaPreviewMigrated = false
+    private var latestMediaPreview: MediaPreviewConfig? = null
     private var subscription: Subscription? = null
+    private var mediaPreviewSubscription: Subscription? = null
     private var pushJob: Job? = null
 
     fun start() {
         subscription = client.watchSyncedSettings { settings -> scope.launch { received(settings) } }
+        mediaPreviewSubscription = client.watchMediaPreviewConfig { config -> scope.launch { mediaPreviewReceived(config) } }
         prefs.onSyncedSettingsChange = { schedulePush() }
     }
 
@@ -74,6 +82,8 @@ class SettingsSyncer(
         pushJob?.cancel()
         subscription?.cancel()
         subscription = null
+        mediaPreviewSubscription?.cancel()
+        mediaPreviewSubscription = null
     }
 
     private fun received(update: SyncedSettings) {
@@ -81,8 +91,45 @@ class SettingsSyncer(
         val now = prefs.sanitizeSettings(update.settings as? JsonObject ?: JsonObject(emptyMap()))
         saved = now
         isNew = !update.saved
+        syncedLoaded = true
         prefs.applySettings(SettingsSync.changed(before, now))
+        maybeMigrateMediaPreview()
         schedulePush()
+    }
+
+    private fun mediaPreviewReceived(config: MediaPreviewConfig) {
+        latestMediaPreview = config
+        val patch = buildJsonObject {
+            put(
+                "preferences",
+                buildJsonObject {
+                    config.mediaPreviews?.takeIf { it in MEDIA_VISIBILITY_VALUES }?.let { put("mediaVisibility", it) }
+                    config.inviteAvatars?.let { put("inviteAvatars", it) }
+                },
+            )
+        }
+        if ((patch["preferences"] as? JsonObject)?.isNotEmpty() == true) {
+            prefs.applySettings(patch)
+        }
+        maybeMigrateMediaPreview()
+    }
+
+    private fun maybeMigrateMediaPreview() {
+        if (mediaPreviewMigrated || !syncedLoaded) return
+        val config = latestMediaPreview ?: return
+        mediaPreviewMigrated = true
+        if (config.mediaPreviews != null || config.inviteAvatars != null) return
+        val savedPrefs = saved?.get("preferences") as? JsonObject
+        val visibility = (savedPrefs?.get("mediaVisibility") as? JsonPrimitive)
+            ?.takeIf { it.isString && it.content in MEDIA_VISIBILITY_VALUES }
+            ?.content ?: prefs.mediaVisibility.name
+        val showInviteAvatars = (savedPrefs?.get("inviteAvatars") as? JsonPrimitive)
+            ?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull() ?: prefs.inviteAvatars
+        scope.launch {
+            if (runCatching { client.settingsSyncEnabled() }.getOrDefault(false)) {
+                runCatching { client.setMediaPreviewConfig(visibility, showInviteAvatars) }
+            }
+        }
     }
 
     private fun schedulePush() {
@@ -112,5 +159,6 @@ class SettingsSyncer(
 
     private companion object {
         const val PUSH_DELAY_MS = 500L
+        val MEDIA_VISIBILITY_VALUES = setOf("always", "private", "never")
     }
 }

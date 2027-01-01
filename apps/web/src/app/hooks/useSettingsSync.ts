@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
-import type { MudrixClient as MatrixClient } from '@mudrix/core';
+import { useQueryClient } from '@tanstack/react-query';
+import type { MediaPreviewConfig, MudrixClient as MatrixClient } from '@mudrix/core';
 import {
   themeAtom,
   customThemesAtom,
@@ -68,6 +69,9 @@ export function useSettingsSync(client: MatrixClient | null): void {
   const [keybinds] = useAtom(keybindsAtom);
   const syncReady = useSyncReady();
   const applyRemote = useApplySettings();
+  const queryClient = useQueryClient();
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
   /** The settings as saved, with the ones on their way */
   const savedRef = useRef<Partial<SyncedSettings>>({});
   /** Nothing is saved for this account yet, so the first save sends every setting */
@@ -80,16 +84,63 @@ export function useSettingsSync(client: MatrixClient | null): void {
     setRevision(null);
     savedRef.current = {};
     if (!client || !syncReady) return;
+    let cancelled = false;
+    let syncedLoaded = false;
+    let migrated = false;
+    let latestMediaPreview: MediaPreviewConfig | null = null;
+    const maybeMigrate = () => {
+      if (migrated || !syncedLoaded || !latestMediaPreview) return;
+      migrated = true;
+      if (latestMediaPreview.mediaPreviews !== null || latestMediaPreview.inviteAvatars !== null) {
+        return;
+      }
+      const savedPrefs = savedRef.current.preferences;
+      const localPrefs = preferencesRef.current;
+      const mediaVisibility = savedPrefs?.mediaVisibility ?? localPrefs.mediaVisibility ?? 'always';
+      const inviteAvatars = savedPrefs?.inviteAvatars ?? localPrefs.inviteAvatars ?? true;
+      void client
+        .settingsSyncEnabled()
+        .then((enabled) => {
+          if (!enabled || cancelled) return undefined;
+          return client.setMediaPreviewConfig(mediaVisibility, inviteAvatars);
+        })
+        .catch(() => {});
+    };
     const subscription = client.watchSyncedSettings(({ settings, saved }) => {
       const before = savedRef.current;
       savedRef.current = parseSettings(settings);
       isNewRef.current = !saved;
+      syncedLoaded = true;
       const changed = changedSettings(before, savedRef.current);
       if (Object.keys(changed).length > 0) applyRemote(changed);
       setRevision((r) => (r ?? 0) + 1);
+      maybeMigrate();
     });
-    return () => subscription.cancel();
-  }, [client, syncReady, applyRemote]);
+    const mediaPreviewSub = client.watchMediaPreviewConfig((config) => {
+      latestMediaPreview = config;
+      const prefsPatch: Partial<SyncedSettings['preferences']> = {};
+      if (
+        config.mediaPreviews === 'always' ||
+        config.mediaPreviews === 'private' ||
+        config.mediaPreviews === 'never'
+      ) {
+        prefsPatch.mediaVisibility = config.mediaPreviews;
+      }
+      if (config.inviteAvatars !== null) {
+        prefsPatch.inviteAvatars = config.inviteAvatars;
+      }
+      if (Object.keys(prefsPatch).length > 0) {
+        applyRemote({ preferences: prefsPatch });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['room-media-preview-config'] });
+      maybeMigrate();
+    });
+    return () => {
+      cancelled = true;
+      subscription.cancel();
+      mediaPreviewSub.cancel();
+    };
+  }, [client, syncReady, applyRemote, queryClient]);
 
   // Push: local -> core, only the keys that changed
   useEffect(() => {

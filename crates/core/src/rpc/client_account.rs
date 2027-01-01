@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    EmojiPack, MentionRule, MudrixClient, NotificationMode, NotificationPrefs, Presence,
-    PresenceInfo, SearchHit, UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate,
+    EmojiPack, MediaPreviewConfig, MentionRule, MudrixClient, NotificationMode, NotificationPrefs,
+    Presence, PresenceInfo, SearchHit, UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate,
 };
 
 rpc_methods! {
@@ -110,6 +110,38 @@ rpc_methods! {
 
         call fn setAccountData(event_type: String, content: Value) -> () {
             this.set_account_data(&event_type, content).await
+        }
+
+        /// Reads global `m.media_preview_config` (falling back to `io.element.msc4278.media_preview_config`).
+        call fn mediaPreviewConfig() -> MediaPreviewConfig {
+            this.media_preview_config().await
+        }
+
+        /// Reads a room's effective media preview config (room account data over global).
+        call fn roomMediaPreviewConfig(room_id: String) -> MediaPreviewConfig {
+            this.room_media_preview_config(&room_id).await
+        }
+
+        /// Updates `m.media_preview_config` and `io.element.msc4278.media_preview_config` while
+        /// preserving unknown fields (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+        call fn setMediaPreviewConfig(
+            media_previews: Option<String>,
+            invite_avatars: Option<bool>,
+        ) -> () {
+            this.set_media_preview_config(media_previews.as_deref(), invite_avatars)
+                .await
+        }
+
+        /// Calls `listener` with global `m.media_preview_config` once known and on every change.
+        watch fn watchMediaPreviewConfig(listener: Listener<MediaPreviewConfig>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this
+                    .watch_media_preview_config(|cfg| listener.emit(&cfg))
+                    .await
+                {
+                    tracing::error!("media preview config stream failed: {error}");
+                }
+            }))
         }
 
         /// Every global account data type the account has (asks the server).

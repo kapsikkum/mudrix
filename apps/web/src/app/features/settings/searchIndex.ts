@@ -44,6 +44,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['privacy', 'settings.privacy.sendReadReceipts', 'settings.privacy.sendReadReceiptsNote'],
   ['privacy', 'settings.privacy.linkPreviews', 'settings.privacy.linkPreviewsNote'],
   ['privacy', 'settings.privacy.mediaVisibility'],
+  ['media', 'settings.privacy.inviteAvatars', 'settings.privacy.inviteAvatarsNote'],
   ['privacy', 'settings.privacy.syncSettings', 'settings.privacy.syncSettingsNote'],
   ['privacy', 'settings.privacy.blockInvites', 'settings.privacy.blockInvitesNote'],
   ['privacy', 'settings.privacy.friendRequests', 'settings.privacy.friendRequestsNote'],

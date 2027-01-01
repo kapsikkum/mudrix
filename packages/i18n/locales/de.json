@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Immer anzeigen",
       "mediaVisibilityPrivate": "Nur in privaten Räumen",
       "mediaVisibilityNever": "Immer ausblenden",
+      "inviteAvatars": "Bilder in Einladungen anzeigen",
+      "inviteAvatarsNote": "Blendet Raum- und Einladerbilder in Einladungen aus, bis du beitrittst.",
       "other": "Andere",
       "blockInvites": "Alle Einladungen blockieren",
       "blockInvitesNote": "Niemand kann dich in Räume einladen oder DMs mit dir starten. Dein Homeserver lehnt die Einladungen ab.",

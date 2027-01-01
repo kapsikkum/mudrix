@@ -296,6 +296,7 @@ pub struct MudrixClient {
     /// Rooms joined on this device whose state hasn't synced yet
     pub(crate) joined_here: crate::joining::JoinedHereState,
     pub(crate) settings_sync: crate::settings_sync::SettingsSyncState,
+    pub(crate) media_preview: crate::media_preview::MediaPreviewState,
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
     pub(crate) server_previews: crate::link_previews::ServerPreviews,
     /// `in.cinny.room.power_level_tags` contents by room, kept current by sync
@@ -415,6 +416,7 @@ impl MudrixClient {
             avatar_colors: Mutex::new(HashMap::new()),
             joined_here: Default::default(),
             settings_sync: Default::default(),
+            media_preview: Default::default(),
             room_link_names: Default::default(),
             server_previews: Default::default(),
             role_tags,

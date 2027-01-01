@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Sempre mostrar",
       "mediaVisibilityPrivate": "Somente em salas privadas",
       "mediaVisibilityNever": "Sempre ocultar",
+      "inviteAvatars": "Mostrar imagens nos convites",
+      "inviteAvatarsNote": "Oculta as imagens da sala e de quem convidou até você entrar.",
       "other": "Outros",
       "blockInvites": "Bloquear todos os convites",
       "blockInvitesNote": "Ninguém pode te convidar para salas nem iniciar conversas diretas com você. Seu homeserver rejeita os convites.",

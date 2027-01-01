@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Altijd tonen",
       "mediaVisibilityPrivate": "Alleen in privékamers",
       "mediaVisibilityNever": "Altijd verbergen",
+      "inviteAvatars": "Afbeeldingen in uitnodigingen tonen",
+      "inviteAvatarsNote": "Verbergt kamer- en uitnodigersafbeeldingen in uitnodigingen totdat je lid wordt.",
       "other": "Overig",
       "blockInvites": "Alle uitnodigingen blokkeren",
       "blockInvitesNote": "Niemand kan je uitnodigen voor kamers of een DM met je starten. Je homeserver weigert de uitnodigingen.",

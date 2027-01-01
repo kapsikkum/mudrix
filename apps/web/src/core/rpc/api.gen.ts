@@ -888,6 +888,12 @@ export type MediaInfo = {
 };
 
 /**
+ * Decoded `m.media_preview_config` values (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+ * Absent fields stay `None` when no event exists; unknown values fail closed to hidden.
+ */
+export type MediaPreviewConfig = { mediaPreviews: string | null; inviteAvatars: boolean | null };
+
+/**
  * Where media lives: a plain `mxc://` URL, or an encrypted file
  */
 export type MediaSource = { url: string } | { file: unknown };
@@ -3009,6 +3015,37 @@ export class MudrixClient extends Remote {
 
   setAccountData(eventType: string, content: JsonValue): Promise<void> {
     return runtime.call('MudrixClient.setAccountData', this, [eventType, content]) as Promise<void>;
+  }
+
+  /** Reads global `m.media_preview_config` (falling back to `io.element.msc4278.media_preview_config`). */
+  mediaPreviewConfig(): Promise<MediaPreviewConfig> {
+    return runtime.call('MudrixClient.mediaPreviewConfig', this, []) as Promise<MediaPreviewConfig>;
+  }
+
+  /** Reads a room's effective media preview config (room account data over global). */
+  roomMediaPreviewConfig(roomId: string): Promise<MediaPreviewConfig> {
+    return runtime.call('MudrixClient.roomMediaPreviewConfig', this, [
+      roomId,
+    ]) as Promise<MediaPreviewConfig>;
+  }
+
+  /**
+   * Updates `m.media_preview_config` and `io.element.msc4278.media_preview_config` while
+   * preserving unknown fields (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+   */
+  setMediaPreviewConfig(
+    mediaPreviews?: string | null,
+    inviteAvatars?: boolean | null
+  ): Promise<void> {
+    return runtime.call('MudrixClient.setMediaPreviewConfig', this, [
+      mediaPreviews,
+      inviteAvatars,
+    ]) as Promise<void>;
+  }
+
+  /** Calls `listener` with global `m.media_preview_config` once known and on every change. */
+  watchMediaPreviewConfig(listener: (value: MediaPreviewConfig) => void): Subscription {
+    return runtime.watch('MudrixClient.watchMediaPreviewConfig', this, [listener], Subscription);
   }
 
   /** Every global account data type the account has (asks the server). */

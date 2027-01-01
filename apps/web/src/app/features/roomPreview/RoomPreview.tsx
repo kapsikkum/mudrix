@@ -9,7 +9,12 @@ import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Spinner } from '@/app/components/Spinner';
 import { Toggle } from '@/app/components/Toggle';
 import { ProfileNameLink } from '@/app/features/timeline/message/systemMessages';
-import { confirmModalAtom, reportMessageAtom, userProfileAtom } from '@/app/store/atoms';
+import {
+  confirmModalAtom,
+  inviteAvatarsAtom,
+  reportMessageAtom,
+  userProfileAtom,
+} from '@/app/store/atoms';
 import { roomPreviewAtom, type RoomPreviewRequest } from './roomPreviewAtom';
 import { useRoomPreview, type PreviewFinish, type RoomPreviewState } from './useRoomPreview';
 import * as css from './RoomPreview.css';
@@ -27,9 +32,11 @@ const NAME_SLOT = '\u0000';
 function InviterLine({
   state,
   inviter,
+  hideAvatar,
 }: {
   state: RoomPreviewState;
   inviter: NonNullable<RoomPreviewState['inviter']>;
+  hideAvatar: boolean;
 }) {
   const { t } = useTranslation();
   const showId = inviter.name !== inviter.id;
@@ -41,7 +48,7 @@ function InviterLine({
         userId={inviter.id}
         roomId={null}
         client={state.client ?? undefined}
-        avatarUrl={inviter.avatarUrl}
+        avatarUrl={hideAvatar ? null : inviter.avatarUrl}
         showAvatar
       >
         {inviter.name}
@@ -54,6 +61,7 @@ function InviterLine({
 
 function PreviewBody({ state }: { state: RoomPreviewState }) {
   const { t } = useTranslation();
+  const inviteAvatars = useAtomValue(inviteAvatarsAtom);
   if (state.loading) {
     return (
       <div className={css.loading}>
@@ -61,6 +69,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
       </div>
     );
   }
+  const hideInviteAvatars = state.membership === 'invited' && !inviteAvatars;
   const joinRuleKey = state.joinRule ? JOIN_RULE_KEY[state.joinRule] : undefined;
   return (
     <>
@@ -68,7 +77,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
         <Avatar
           name={state.name}
           id={state.idOrAlias}
-          mxcUrl={state.avatarUrl}
+          mxcUrl={hideInviteAvatars ? null : state.avatarUrl}
           client={state.client ?? undefined}
           size="xl"
         />
@@ -83,7 +92,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
                 {t('room.settings.membersCount', { count: state.memberCount })}
               </div>
             )}
-            <InviterLine state={state} inviter={state.inviter} />
+            <InviterLine state={state} inviter={state.inviter} hideAvatar={hideInviteAvatars} />
             {state.noMutualRooms && (
               <div className={css.noMutualRooms}>
                 <WarningIcon size={14} weight="bold" aria-hidden />
@@ -139,7 +148,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
                   <Avatar
                     name={child.name}
                     id={child.id}
-                    mxcUrl={child.avatarUrl}
+                    mxcUrl={hideInviteAvatars ? null : child.avatarUrl}
                     client={state.client ?? undefined}
                     size="sm"
                   />

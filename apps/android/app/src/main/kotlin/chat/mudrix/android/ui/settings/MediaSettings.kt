@@ -3,6 +3,8 @@ package chat.mudrix.android.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.MediaVisibility
@@ -29,6 +31,8 @@ private val EXAMPLE_MINUTES = listOf(1, 5, 20)
 @Composable
 internal fun MediaSettings(onBack: () -> Unit) {
     val prefs = LocalPrefs.current
+    val client = LocalSession.current.client
+    val scope = rememberCoroutineScope()
     SettingsPage(tr("settings.media.title"), onBack) {
         SettingsSection(tr("settings.media.viewing")) {
             PickerRow(
@@ -39,7 +43,20 @@ internal fun MediaSettings(onBack: () -> Unit) {
                     MediaVisibility.private to tr("settings.privacy.mediaVisibilityPrivate"),
                     MediaVisibility.never to tr("settings.privacy.mediaVisibilityNever"),
                 ),
-                { prefs.mediaVisibility = it },
+                { next ->
+                    prefs.mediaVisibility = next
+                    if (client != null) scope.launch { runCatching { client.setMediaPreviewConfig(next.name, null) } }
+                },
+            )
+            SettingsDivider()
+            ToggleRow(
+                tr("settings.privacy.inviteAvatars"),
+                prefs.inviteAvatars,
+                { next ->
+                    prefs.inviteAvatars = next
+                    if (client != null) scope.launch { runCatching { client.setMediaPreviewConfig(null, next) } }
+                },
+                note = tr("settings.privacy.inviteAvatarsNote"),
             )
         }
         LinkEmbedSettings()

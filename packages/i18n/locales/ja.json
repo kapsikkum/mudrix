@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "常に表示",
       "mediaVisibilityPrivate": "プライベートなルームのみ",
       "mediaVisibilityNever": "常に非表示",
+      "inviteAvatars": "招待に画像を表示",
+      "inviteAvatarsNote": "参加するまで、招待内のルームと招待者の画像を非表示にします。",
       "other": "その他",
       "blockInvites": "すべての招待をブロック",
       "blockInvitesNote": "誰もあなたをルームに招待したり、ダイレクトメッセージを始めたりできなくなります。ホームサーバーが招待を拒否します。",

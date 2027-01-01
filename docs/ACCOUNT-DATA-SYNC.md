@@ -67,6 +67,9 @@ data below is not affected.
 
 - Recent emoji: `m.recent_emoji`, shared with other Matrix clients (the web also keeps `io.element.recent_emoji` in
   step).
+- Media visibility and invite pictures (MSC4278): `m.media_preview_config` and `io.element.msc4278.media_preview_config`,
+  read with fallback from stable to unstable (and room account data over global for `media_previews`), written under both
+  while preserving unknown keys. Unknown values fail closed to hidden.
 - GIF favourites have their own event and never go in the settings events: an encrypted favourite carries its
   decryption key.
 

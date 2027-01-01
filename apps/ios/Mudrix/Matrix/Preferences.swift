@@ -185,6 +185,7 @@ final class AppPreferences: ObservableObject {
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
+    @Published var inviteAvatars: Bool { didSet { save("inviteAvatars", inviteAvatars); syncIfNeeded() } }
     @Published var linkPreviews: LinkPreviews { didSet { save("linkPreviews", linkPreviews.rawValue); syncIfNeeded() } }
 
     @Published var videoUploadMode: VideoUploadMode { didSet { save("videoUploadMode", videoUploadMode.rawValue); syncIfNeeded() } }
@@ -358,6 +359,7 @@ final class AppPreferences: ObservableObject {
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
         sendReadReceipts = d.object(forKey: "sendReadReceipts") as? Bool ?? true
         mediaVisibility = Self.stored(d, "mediaVisibility", .always)
+        inviteAvatars = d.object(forKey: "inviteAvatars") as? Bool ?? true
         linkPreviews = Self.stored(d, "linkPreviews", .unencrypted)
 
         videoUploadMode = Self.stored(d, "videoUploadMode", .original)
@@ -542,6 +544,7 @@ final class AppPreferences: ObservableObject {
             boolKey("typingIndicators", \.typingIndicators),
             boolKey("sendReadReceipts", \.sendReadReceipts),
             enumKey("mediaVisibility", \.mediaVisibility),
+            boolKey("inviteAvatars", \.inviteAvatars),
             enumKey("linkPreviews", \.linkPreviews),
             enumKey("videoUploadMode", \.videoUploadMode),
             enumKey("videoUploadHeight", \.videoUploadHeight),

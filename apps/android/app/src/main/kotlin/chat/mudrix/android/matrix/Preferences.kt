@@ -232,6 +232,9 @@ class AppPreferences(context: Context) {
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), enumCodec<MediaVisibility>("mediaVisibility")) {
         putString("mediaVisibility", it.name)
     }
+    var inviteAvatars by pref(defaults.getBoolean("inviteAvatars", true), boolCodec("inviteAvatars")) {
+        putBoolean("inviteAvatars", it)
+    }
     var linkPreviews by pref(enumPref("linkPreviews", LinkPreviews.unencrypted), enumCodec<LinkPreviews>("linkPreviews")) {
         putString("linkPreviews", it.name)
     }

@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Her zaman göster",
       "mediaVisibilityPrivate": "Yalnızca özel odalarda",
       "mediaVisibilityNever": "Her zaman gizle",
+      "inviteAvatars": "Davetlerde resimleri göster",
+      "inviteAvatarsNote": "Katılana kadar davetlerde oda ve davet eden kişinin resimlerini gizler.",
       "other": "Diğer",
       "blockInvites": "Tüm davetleri engelle",
       "blockInvitesNote": "Kimse sizi odalara davet edemez veya sizinle DM başlatamaz. Ana sunucunuz davetleri reddeder.",

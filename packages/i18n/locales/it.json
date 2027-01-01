@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Mostra sempre",
       "mediaVisibilityPrivate": "Solo nelle stanze private",
       "mediaVisibilityNever": "Nascondi sempre",
+      "inviteAvatars": "Mostra immagini negli inviti",
+      "inviteAvatarsNote": "Nasconde le immagini della stanza e di chi ti invita finché non ti unisci.",
       "other": "Altro",
       "blockInvites": "Blocca tutti gli inviti",
       "blockInvitesNote": "Nessuno può invitarti nelle stanze o avviare messaggi diretti con te. Il tuo homeserver rifiuta gli inviti.",

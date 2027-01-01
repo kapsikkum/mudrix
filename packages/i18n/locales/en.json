@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Always show",
       "mediaVisibilityPrivate": "Only in private rooms",
       "mediaVisibilityNever": "Always hide",
+      "inviteAvatars": "Show pictures in invites",
+      "inviteAvatarsNote": "Hides room and inviter pictures in invites until you join.",
       "other": "Other",
       "blockInvites": "Block all invites",
       "blockInvitesNote": "Nobody can invite you to rooms or start DMs with you. Your homeserver rejects the invites.",

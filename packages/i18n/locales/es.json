@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Mostrar siempre",
       "mediaVisibilityPrivate": "Solo en salas privadas",
       "mediaVisibilityNever": "Ocultar siempre",
+      "inviteAvatars": "Mostrar imágenes en las invitaciones",
+      "inviteAvatarsNote": "Oculta las imágenes de la sala y de quien te invita hasta que te unas.",
       "other": "Otros",
       "blockInvites": "Bloquear todas las invitaciones",
       "blockInvitesNote": "Nadie puede invitarte a salas ni iniciar mensajes directos contigo. Tu servidor doméstico rechaza las invitaciones.",

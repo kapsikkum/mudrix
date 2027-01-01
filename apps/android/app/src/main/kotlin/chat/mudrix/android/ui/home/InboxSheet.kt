@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
+import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SavedMessages
@@ -317,13 +318,14 @@ private fun Empty(text: String, icon: String) {
 
 /** The room's avatar with the same type badge the room list shows */
 @Composable
-private fun RoomAvatar(room: RoomSummary) {
+private fun RoomAvatar(room: RoomSummary, hideAvatar: Boolean = false) {
+    val avatarUrl = if (hideAvatar) null else room.avatarUrl
     @Composable
     fun Picture() {
-        if (room.dmUserId != null) {
+        if (!hideAvatar && room.dmUserId != null) {
             Box {
                 val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(room.dmUserId)
-                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
+                Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
                 chat.mudrix.android.ui.cosmetics.DecorationOverlay(cosmetics?.decoration, WZ.SizeAvatar.md)
                 chat.mudrix.android.ui.cosmetics.CosmeticStatusDot(
                     cosmetics?.status,
@@ -333,7 +335,7 @@ private fun RoomAvatar(room: RoomSummary) {
             }
         } else {
             // Spaces have rounded square avatars, rooms round ones
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (room.isSpace) WZ.Radius.md else null, initial = !room.isDirect, id = room.avatarId)
+            Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (room.isSpace) WZ.Radius.md else null, initial = !room.isDirect, id = room.avatarId)
         }
     }
     if (room.isDirect) {
@@ -387,7 +389,7 @@ private fun InviteRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
-            RoomAvatar(invite)
+            RoomAvatar(invite, hideAvatar = !LocalPrefs.current.inviteAvatars)
             Column(Modifier.weight(1f)) {
                 Text(
                     invite.displayName,

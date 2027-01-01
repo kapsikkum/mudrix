@@ -1096,6 +1096,16 @@ data class MediaInfo(
     val captionEditable: String? = null,
 )
 
+/**
+ * Decoded `m.media_preview_config` values (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+ * Absent fields stay `None` when no event exists; unknown values fail closed to hidden.
+ */
+@Serializable
+data class MediaPreviewConfig(
+    val mediaPreviews: String? = null,
+    val inviteAvatars: Boolean? = null,
+)
+
 /** Where media lives: a plain `mxc://` URL, or an encrypted file */
 typealias MediaSource = JsonElement
 
@@ -3298,6 +3308,26 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun setAccountData(eventType: String, content: JsonElement) {
         Runtime.callUnit("MudrixClient.setAccountData", handle, listOf(Arg.value<String>(eventType), Arg.value<JsonElement>(content)))
     }
+
+    /** Reads global `m.media_preview_config` (falling back to `io.element.msc4278.media_preview_config`). */
+    suspend fun mediaPreviewConfig(): MediaPreviewConfig =
+        Runtime.call("MudrixClient.mediaPreviewConfig", handle, listOf())
+
+    /** Reads a room's effective media preview config (room account data over global). */
+    suspend fun roomMediaPreviewConfig(roomId: String): MediaPreviewConfig =
+        Runtime.call("MudrixClient.roomMediaPreviewConfig", handle, listOf(Arg.value<String>(roomId)))
+
+    /**
+     * Updates `m.media_preview_config` and `io.element.msc4278.media_preview_config` while
+     * preserving unknown fields (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+     */
+    suspend fun setMediaPreviewConfig(mediaPreviews: String? = null, inviteAvatars: Boolean? = null) {
+        Runtime.callUnit("MudrixClient.setMediaPreviewConfig", handle, listOf(Arg.value<String?>(mediaPreviews), Arg.value<Boolean?>(inviteAvatars)))
+    }
+
+    /** Calls `listener` with global `m.media_preview_config` once known and on every change. */
+    fun watchMediaPreviewConfig(listener: (MediaPreviewConfig) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchMediaPreviewConfig", handle, listOf(Arg.listener<MediaPreviewConfig>(listener)), ::Subscription)
 
     /** Every global account data type the account has (asks the server). */
     suspend fun accountDataTypes(): List<String> =

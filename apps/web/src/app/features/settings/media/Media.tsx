@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
+  inviteAvatarsAtom,
   mediaVisibilityAtom,
   photoStripMetadataAtom,
   photoUploadSizeAtom,
@@ -23,6 +25,7 @@ import { formatFileSize } from '@/util/format';
 import { probeVideoCompression } from '@/util/videoCompress';
 import { planCompression, smartMaxBytes, type CompressTarget } from '@/util/videoPlan';
 import { useVideoUploadPrefs } from '@/app/features/timeline/composer/videoUpload';
+import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { LinkEmbedSettings } from './LinkEmbedSettings';
 import * as css from '../Settings.css';
 
@@ -300,7 +303,25 @@ function PhotoUploadSettings() {
 
 function ViewingSettings() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [mediaVisibility, setMediaVisibility] = useAtom(mediaVisibilityAtom);
+  const [inviteAvatars, setInviteAvatars] = useAtom(inviteAvatarsAtom);
+
+  const updateMediaVisibility = (next: MediaVisibility) => {
+    setMediaVisibility(next);
+    void getMatrixClientOrNull()
+      ?.setMediaPreviewConfig(next, null)
+      .then(() => queryClient.invalidateQueries({ queryKey: ['room-media-preview-config'] }))
+      .catch(() => {});
+  };
+
+  const updateInviteAvatars = (next: boolean) => {
+    setInviteAvatars(next);
+    void getMatrixClientOrNull()
+      ?.setMediaPreviewConfig(null, next)
+      .then(() => queryClient.invalidateQueries({ queryKey: ['room-media-preview-config'] }))
+      .catch(() => {});
+  };
 
   return (
     <div className={css.section}>
@@ -319,9 +340,16 @@ function ViewingSettings() {
             value: option,
             label: t(labelKey),
           }))}
-          onChange={(v) => setMediaVisibility(v as MediaVisibility)}
+          onChange={(v) => updateMediaVisibility(v as MediaVisibility)}
         />
       </div>
+
+      <ToggleRow
+        label={t('settings.privacy.inviteAvatars')}
+        description={t('settings.privacy.inviteAvatarsNote')}
+        checked={inviteAvatars}
+        onChange={updateInviteAvatars}
+      />
     </div>
   );
 }

@@ -122,6 +122,8 @@ export interface Preferences {
   /** Send pictures and videos picked together as one gallery message (MSC4274). */
   sendAsGallery: boolean;
   mediaVisibility: MediaVisibility;
+  /** Show room and inviter pictures on invites before joining (MSC4278 `invite_avatars`). */
+  inviteAvatars: boolean;
   videoUploadMode: VideoUploadMode;
   videoUploadHeight: VideoUploadHeight;
   videoUploadTarget: VideoUploadTarget;
@@ -265,6 +267,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   groupImages: true,
   sendAsGallery: false,
   mediaVisibility: 'always',
+  inviteAvatars: true,
   videoUploadMode: 'original',
   videoUploadHeight: '720',
   videoUploadTarget: '50',
@@ -411,6 +414,7 @@ export const autoplayGifsAtom = preferenceFieldAtom('autoplayGifs');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');
 export const sendAsGalleryAtom = preferenceFieldAtom('sendAsGallery');
 export const mediaVisibilityAtom = preferenceFieldAtom('mediaVisibility');
+export const inviteAvatarsAtom = preferenceFieldAtom('inviteAvatars');
 export const videoUploadModeAtom = preferenceFieldAtom('videoUploadMode');
 export const videoUploadHeightAtom = preferenceFieldAtom('videoUploadHeight');
 export const videoUploadTargetAtom = preferenceFieldAtom('videoUploadTarget');

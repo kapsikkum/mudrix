@@ -1637,6 +1637,18 @@ public struct MediaInfo: Codable, Hashable, Sendable {
     }
 }
 
+/// Decoded `m.media_preview_config` values (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+/// Absent fields stay `None` when no event exists; unknown values fail closed to hidden.
+public struct MediaPreviewConfig: Codable, Hashable, Sendable {
+    public var mediaPreviews: String?
+    public var inviteAvatars: Bool?
+
+    public init(mediaPreviews: String? = nil, inviteAvatars: Bool? = nil) {
+        self.mediaPreviews = mediaPreviews
+        self.inviteAvatars = inviteAvatars
+    }
+}
+
 /// Where media lives: a plain `mxc://` URL, or an encrypted file
 public typealias MediaSource = JSONValue
 
@@ -4662,6 +4674,28 @@ public final class MudrixClient: Remote, @unchecked Sendable {
 
     public func setAccountData(eventType: String, content: JSONValue) async throws {
         _ = try await call("MudrixClient.setAccountData", [.value(eventType), .value(content)]) as Empty
+    }
+
+    /// Reads global `m.media_preview_config` (falling back to `io.element.msc4278.media_preview_config`).
+    public func mediaPreviewConfig() async throws -> MediaPreviewConfig {
+        try await call("MudrixClient.mediaPreviewConfig", [])
+    }
+
+    /// Reads a room's effective media preview config (room account data over global).
+    public func roomMediaPreviewConfig(roomId: String) async throws -> MediaPreviewConfig {
+        try await call("MudrixClient.roomMediaPreviewConfig", [.value(roomId)])
+    }
+
+    /// Updates `m.media_preview_config` and `io.element.msc4278.media_preview_config` while
+    /// preserving unknown fields (`mediaPreviews`: `"always"`, `"private"`, or `"never"`).
+    public func setMediaPreviewConfig(mediaPreviews: String? = nil, inviteAvatars: Bool? = nil) async throws {
+        _ = try await call("MudrixClient.setMediaPreviewConfig", [.value(mediaPreviews), .value(inviteAvatars)]) as Empty
+    }
+
+    /// Calls `listener` with global `m.media_preview_config` once known and on every change.
+    @discardableResult
+    public func watchMediaPreviewConfig(listener: @escaping @Sendable (MediaPreviewConfig) -> Void) -> Subscription {
+        watch("MudrixClient.watchMediaPreviewConfig", [.listener(MediaPreviewConfig.self, listener)])
     }
 
     /// Every global account data type the account has (asks the server).

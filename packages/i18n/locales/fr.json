@@ -2665,6 +2665,8 @@
       "mediaVisibilityAlways": "Toujours afficher",
       "mediaVisibilityPrivate": "Uniquement dans les salons privés",
       "mediaVisibilityNever": "Toujours masquer",
+      "inviteAvatars": "Afficher les images dans les invitations",
+      "inviteAvatarsNote": "Masque les images du salon et de la personne qui vous invite jusqu’à ce que vous rejoigniez.",
       "other": "Autres",
       "blockInvites": "Bloquer toutes les invitations",
       "blockInvitesNote": "Personne ne peut vous inviter dans des salons ni démarrer de messages privés avec vous. Votre serveur d'accueil rejette les invitations.",

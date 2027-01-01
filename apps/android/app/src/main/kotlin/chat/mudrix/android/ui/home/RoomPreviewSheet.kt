@@ -47,6 +47,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
+import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.displayName
@@ -255,8 +256,9 @@ fun RoomPreviewSheet(
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
                 val shown = room
+                val hideInviteAvatars = membership == "invited" && !LocalPrefs.current.inviteAvatars
                 when {
-                    shown != null -> Header(shown, inviteInfo.takeIf { membership == "invited" }, noMutualRooms) { profileUserId = it }
+                    shown != null -> Header(shown, inviteInfo.takeIf { membership == "invited" }, noMutualRooms, hideInviteAvatars) { profileUserId = it }
                     loading -> Box(Modifier.padding(WZ.Space.space10), contentAlignment = Alignment.Center) { Spinner() }
                     else -> {
                         Text(
@@ -276,7 +278,7 @@ fun RoomPreviewSheet(
                     }
                 }
                 if (isSpace) {
-                    children?.let { SpaceRooms(it) } ?: run {
+                    children?.let { SpaceRooms(it, hideAvatars = membership == "invited" && !LocalPrefs.current.inviteAvatars) } ?: run {
                         if (!childrenLoaded) Box(Modifier.fillMaxWidth().padding(WZ.Space.space5), contentAlignment = Alignment.Center) { Spinner() }
                     }
                 }
@@ -328,9 +330,9 @@ fun RoomPreviewSheet(
 }
 
 @Composable
-private fun Header(room: PublicRoom, invite: InviteInfo?, noMutualRooms: Boolean, openProfile: (String) -> Unit) {
+private fun Header(room: PublicRoom, invite: InviteInfo?, noMutualRooms: Boolean, hideAvatars: Boolean, openProfile: (String) -> Unit) {
     val name = room.name ?: room.alias ?: room.id
-    Avatar(name, room.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = if (room.isSpace) WZ.Radius.lg else null, initial = true, id = room.id)
+    Avatar(name, if (hideAvatars) null else room.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = if (room.isSpace) WZ.Radius.lg else null, initial = true, id = room.id)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -342,7 +344,7 @@ private fun Header(room: PublicRoom, invite: InviteInfo?, noMutualRooms: Boolean
         }
     }
     if (invite != null) {
-        InviteSummary(room, invite, noMutualRooms, openProfile)
+        InviteSummary(room, invite, noMutualRooms, hideAvatars, openProfile)
     } else {
         Row(
             Modifier.padding(horizontal = WZ.Space.space6),
@@ -363,7 +365,7 @@ private fun Header(room: PublicRoom, invite: InviteInfo?, noMutualRooms: Boolean
 }
 
 @Composable
-private fun InviteSummary(room: PublicRoom, invite: InviteInfo, noMutualRooms: Boolean, openProfile: (String) -> Unit) {
+private fun InviteSummary(room: PublicRoom, invite: InviteInfo, noMutualRooms: Boolean, hideAvatars: Boolean, openProfile: (String) -> Unit) {
     Column(
         Modifier.padding(horizontal = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -373,7 +375,7 @@ private fun InviteSummary(room: PublicRoom, invite: InviteInfo, noMutualRooms: B
             val count = room.memberCount.toInt()
             Text(L10n.plural("room.settings.membersCount", count, count), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
         }
-        InviterLine(invite, openProfile)
+        InviterLine(invite, hideAvatars, openProfile)
         if (noMutualRooms) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 PhIcon("warning", size = WZ.SizeIcon.xs, tint = theme.warningColor)
@@ -387,7 +389,7 @@ private const val INVITER_AVATAR = "inviterAvatar"
 
 /** "Invited by <avatar> Name (@id)", where the name opens the inviter's profile */
 @Composable
-private fun InviterLine(invite: InviteInfo, openProfile: (String) -> Unit) {
+private fun InviterLine(invite: InviteInfo, hideAvatars: Boolean, openProfile: (String) -> Unit) {
     val name = invite.inviterName ?: invite.inviterId
     val showId = name != invite.inviterId
     val primary = theme.textPrimary
@@ -411,7 +413,7 @@ private fun InviterLine(invite: InviteInfo, openProfile: (String) -> Unit) {
     val avatarSize = with(LocalDensity.current) { (wizardFont(WZ.FontSize.sm).fontSize * 1.25f).toDp() }
     val avatar = mapOf(
         INVITER_AVATAR to InlineTextContent(Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.TextCenter)) {
-            Avatar(name, invite.inviterAvatar, avatarSize, modifier = Modifier.clickable { openProfile(invite.inviterId) }, id = invite.inviterId)
+            Avatar(name, if (hideAvatars) null else invite.inviterAvatar, avatarSize, modifier = Modifier.clickable { openProfile(invite.inviterId) }, id = invite.inviterId)
         },
     )
     Text(text, style = wizardFont(WZ.FontSize.sm), color = primary, textAlign = TextAlign.Center, inlineContent = avatar)
@@ -455,7 +457,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun SpaceRooms(children: List<SpaceChild>) {
+private fun SpaceRooms(children: List<SpaceChild>, hideAvatars: Boolean = false) {
     GroupedSection(tr("roomPreview.spaceRooms")) {
         if (children.isEmpty()) {
             Text(
@@ -472,7 +474,7 @@ private fun SpaceRooms(children: List<SpaceChild>) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
-                Avatar(child.name, child.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (child.isSpace) WZ.Radius.md else null, initial = true, id = child.id)
+                Avatar(child.name, if (hideAvatars) null else child.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (child.isSpace) WZ.Radius.md else null, initial = true, id = child.id)
                 Column(Modifier.weight(1f)) {
                     Text(child.name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(memberCountText(child.memberCount), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)

@@ -75,6 +75,7 @@ struct RoomPreviewView: View {
     let onOpen: (String, Bool) -> Void
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.mediaLoader) private var mediaLoader
@@ -174,9 +175,11 @@ struct RoomPreviewView: View {
         }
     }
 
+    private var hideInviteAvatars: Bool { action == .invite && !prefs.inviteAvatars }
+
     private var details: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: name, url: room?.avatarUrl, id: room?.id, size: WZ.SizeAvatar.xl,
+            AvatarView(name: name, url: hideInviteAvatars ? nil : room?.avatarUrl, id: room?.id, size: WZ.SizeAvatar.xl,
                        cornerRadius: isSpace ? MudrixTheme.radiusMd : nil, initial: true)
             VStack(spacing: WZ.Space.space1) {
                 Text(name)
@@ -275,7 +278,7 @@ struct RoomPreviewView: View {
         // Read so the text is drawn again once the picture has loaded into the cache
         _ = inviterAvatar
         let size = ceil(Font.wizardUIFont(WZ.FontSize.sm).lineHeight)
-        let renderer = ImageRenderer(content: AvatarView(name: inviterName(info), url: info.inviterAvatar, id: info.inviterId, size: size)
+        let renderer = ImageRenderer(content: AvatarView(name: inviterName(info), url: hideInviteAvatars ? nil : info.inviterAvatar, id: info.inviterId, size: size)
             .environment(\.mediaLoader, mediaLoader)
             .environment(\.theme, theme)
             .environment(\.avatarPlaceholder, avatarPlaceholder))
@@ -341,7 +344,7 @@ struct RoomPreviewView: View {
             }
             ForEach(children, id: \.id) { child in
                 HStack(spacing: WZ.Space.space4) {
-                    AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
+                    AvatarView(name: child.name, url: hideInviteAvatars ? nil : child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
                                cornerRadius: MudrixTheme.radiusSm, initial: true)
                     VStack(alignment: .leading, spacing: WZ.Space.space0) {
                         Text(child.name)
@@ -414,7 +417,7 @@ struct RoomPreviewView: View {
         }
         if action == .invite, let info = try? await client.inviteInfo(roomId: roomId) {
             inviteInfo = info
-            if let url = info.inviterAvatar, let mediaLoader {
+            if !hideInviteAvatars, let url = info.inviterAvatar, let mediaLoader {
                 let size = ceil(Font.wizardUIFont(WZ.FontSize.sm).lineHeight)
                 inviterAvatar = await mediaLoader.thumbnail(url, size: Int(size * 3))
             }

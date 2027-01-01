@@ -41,6 +41,7 @@ mod link_label;
 mod link_previews;
 pub mod logging;
 mod media_download;
+mod media_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod member_profile;
@@ -123,6 +124,7 @@ pub use link_embed::{
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
 pub use media_download::{DownloadProgress, MediaDownloadRequest};
+pub use media_preview::MediaPreviewConfig;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;

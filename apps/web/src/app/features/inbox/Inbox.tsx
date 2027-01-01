@@ -22,7 +22,7 @@ import {
   openRoomThreadAtom,
   type InboxTab,
 } from '@/app/store/atoms';
-import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
+import { inviteAvatarsAtom, sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
@@ -74,6 +74,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     setInitialTab(null);
   }, [setInitialTab]);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const inviteAvatars = useAtomValue(inviteAvatarsAtom);
 
   const invites = useInvites();
   const friends = useFriends(client);
@@ -429,7 +430,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                   <Avatar
                     name={invite.name}
                     id={invite.roomId}
-                    mxcUrl={invite.avatarMxc}
+                    mxcUrl={inviteAvatars ? invite.avatarMxc : null}
                     client={client ?? undefined}
                     size="sm"
                     square={invite.kind === 'space'}

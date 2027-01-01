@@ -2777,6 +2777,8 @@
       "mediaVisibilityAlways": "Zawsze pokazuj",
       "mediaVisibilityPrivate": "Tylko w pokojach prywatnych",
       "mediaVisibilityNever": "Zawsze ukrywaj",
+      "inviteAvatars": "Pokazuj zdjęcia w zaproszeniach",
+      "inviteAvatarsNote": "Ukrywa zdjęcia pokoju i zapraszającej osoby w zaproszeniach, dopóki nie dołączysz.",
       "other": "Inne",
       "blockInvites": "Blokuj wszystkie zaproszenia",
       "blockInvitesNote": "Nikt nie może zapraszać cię do pokojów ani zaczynać z tobą wiadomości prywatnych. Twój serwer domowy odrzuca zaproszenia.",

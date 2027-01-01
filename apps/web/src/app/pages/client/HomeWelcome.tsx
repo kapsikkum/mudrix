@@ -28,7 +28,7 @@ import {
   verifySkippedDeviceAtom,
   type SettingsPage,
 } from '@/app/store/atoms';
-import { showLastMessageAtom } from '@/app/store/atoms/settings';
+import { inviteAvatarsAtom, showLastMessageAtom } from '@/app/store/atoms/settings';
 import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
 import {
@@ -178,6 +178,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const entries = useRoomEntries();
   const roomsById = useAtomValue(roomsByIdAtom);
   const showLastMessage = useAtomValue(showLastMessageAtom);
+  const inviteAvatars = useAtomValue(inviteAvatarsAtom);
   const presence = useVisiblePresence();
   const dms = useDms();
   const spaces = useAllJoinedSpaces();
@@ -427,7 +428,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                         <Avatar
                           name={name}
                           id={row.invite.roomId}
-                          mxcUrl={row.invite.avatarMxc}
+                          mxcUrl={inviteAvatars ? row.invite.avatarMxc : null}
                           client={client}
                           square={row.invite.kind === 'space'}
                         />

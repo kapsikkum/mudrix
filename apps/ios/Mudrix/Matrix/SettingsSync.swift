@@ -64,6 +64,7 @@ final class SettingsSyncer {
     private let client: MudrixClient
     private let prefs: AppPreferences
     private var subscription: Subscription?
+    private var mediaPreviewSubscription: Subscription?
     private var pushTask: Task<Void, Never>?
 
     /// The settings as saved, with the ones on their way; nil until they are known
@@ -71,6 +72,9 @@ final class SettingsSyncer {
 
     /// Nothing is saved for this account yet, so the first save sends every setting
     private var isNew = false
+    private var syncedLoaded = false
+    private var mediaPreviewMigrated = false
+    private var latestMediaPreview: MediaPreviewConfig?
 
     /// Counts what `saved` was set to, so a failed save only undoes its own
     private var revision = 0
@@ -84,6 +88,9 @@ final class SettingsSyncer {
         subscription = client.watchSyncedSettings { [weak self] settings in
             MainActor.assumeIsolated { self?.received(settings) }
         }
+        mediaPreviewSubscription = client.watchMediaPreviewConfig { [weak self] config in
+            MainActor.assumeIsolated { self?.mediaPreviewReceived(config) }
+        }
         prefs.onSyncedSettingsChange = { [weak self] in self?.schedulePush() }
     }
 
@@ -93,6 +100,8 @@ final class SettingsSyncer {
         pushTask = nil
         subscription?.cancel()
         subscription = nil
+        mediaPreviewSubscription?.cancel()
+        mediaPreviewSubscription = nil
     }
 
     private func received(_ update: SyncedSettings) {
@@ -100,9 +109,49 @@ final class SettingsSyncer {
         let now = prefs.sanitizeSettings(SettingsSync.object(update.settings) ?? [:])
         saved = now
         isNew = !update.saved
+        syncedLoaded = true
         revision += 1
         prefs.applySettings(SettingsSync.changed(before: before, after: now))
+        maybeMigrateMediaPreview()
         schedulePush()
+    }
+
+    private func mediaPreviewReceived(_ config: MediaPreviewConfig) {
+        latestMediaPreview = config
+        var patch: [String: JSONValue] = [:]
+        if let visibility = config.mediaPreviews, MediaVisibility(rawValue: visibility) != nil {
+            patch["mediaVisibility"] = .string(visibility)
+        }
+        if let show = config.inviteAvatars {
+            patch["inviteAvatars"] = .bool(show)
+        }
+        if !patch.isEmpty {
+            prefs.applySettings(["preferences": .object(patch)])
+        }
+        maybeMigrateMediaPreview()
+    }
+
+    private func maybeMigrateMediaPreview() {
+        guard !mediaPreviewMigrated, syncedLoaded, let config = latestMediaPreview else { return }
+        mediaPreviewMigrated = true
+        guard config.mediaPreviews == nil, config.inviteAvatars == nil else { return }
+        let savedPrefs = SettingsSync.object(saved?["preferences"])
+        let visibility: String
+        if case .string(let value)? = savedPrefs?["mediaVisibility"], MediaVisibility(rawValue: value) != nil {
+            visibility = value
+        } else {
+            visibility = prefs.mediaVisibility.rawValue
+        }
+        let showInviteAvatars: Bool
+        if case .bool(let flag)? = savedPrefs?["inviteAvatars"] {
+            showInviteAvatars = flag
+        } else {
+            showInviteAvatars = prefs.inviteAvatars
+        }
+        Task { [client] in
+            guard (try? await client.settingsSyncEnabled()) == true else { return }
+            try? await client.setMediaPreviewConfig(mediaPreviews: visibility, inviteAvatars: showInviteAvatars)
+        }
     }
 
     private func schedulePush() {

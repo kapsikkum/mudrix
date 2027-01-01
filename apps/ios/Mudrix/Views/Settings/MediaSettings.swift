@@ -17,11 +17,33 @@ struct MediaSettings: View {
         sizeText(Int64(megabytes) * 1024 * 1024)
     }
 
+    private var mediaVisibilityBinding: Binding<MediaVisibility> {
+        Binding(
+            get: { prefs.mediaVisibility },
+            set: { next in
+                prefs.mediaVisibility = next
+                let client = session.client
+                Task { try? await client?.setMediaPreviewConfig(mediaPreviews: next.rawValue, inviteAvatars: nil) }
+            })
+    }
+
+    private var inviteAvatarsBinding: Binding<Bool> {
+        Binding(
+            get: { prefs.inviteAvatars },
+            set: { next in
+                prefs.inviteAvatars = next
+                let client = session.client
+                Task { try? await client?.setMediaPreviewConfig(mediaPreviews: nil, inviteAvatars: next) }
+            })
+    }
+
     var body: some View {
         SettingsPage(title: "settings.media.title") {
             SettingsSection(title: "settings.media.viewing") {
-                PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
+                PickerRow(label: "settings.privacy.mediaVisibility", selection: mediaVisibilityBinding,
                           options: [(.always, "settings.privacy.mediaVisibilityAlways"), (.private, "settings.privacy.mediaVisibilityPrivate"), (.never, "settings.privacy.mediaVisibilityNever")])
+                ToggleRow(label: "settings.privacy.inviteAvatars", note: "settings.privacy.inviteAvatarsNote",
+                          isOn: inviteAvatarsBinding)
             }
             linkEmbedsSections
             SettingsSection(title: "settings.media.photoUpload.title") {

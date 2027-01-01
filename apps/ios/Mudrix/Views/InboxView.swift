@@ -177,10 +177,18 @@ struct InboxView: View {
     }
 
     /// The room's avatar with the same type badge the room list shows (a direct chat shows the other person's decoration)
-    private func avatar(_ room: RoomSummary) -> some View {
-        CosmeticAvatar(userId: room.dmUserId ?? "", name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.md,
-                       cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.isDirect, colorId: room.avatarId)
-            .typeBadge(room.isDirect ? nil : room.isSpace ? "stack" : room.isVoice ? "speaker-high" : "hash-straight",
+    @ViewBuilder
+    private func avatar(_ room: RoomSummary, hideAvatar: Bool = false) -> some View {
+        let base = Group {
+            if hideAvatar {
+                AvatarView(name: room.displayName, url: nil, id: room.avatarId, size: WZ.SizeAvatar.md,
+                           cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.isDirect)
+            } else {
+                CosmeticAvatar(userId: room.dmUserId ?? "", name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.md,
+                               cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.isDirect, colorId: room.avatarId)
+            }
+        }
+        base.typeBadge(room.isDirect ? nil : room.isSpace ? "stack" : room.isVoice ? "speaker-high" : "hash-straight",
                        room.isVoice ? .regular : .bold)
     }
 
@@ -206,7 +214,7 @@ struct InboxView: View {
 
     private func inviteRow(_ invite: RoomSummary) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            avatar(invite)
+            avatar(invite, hideAvatar: !prefs.inviteAvatars)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(invite.displayName)
                     .font(.wizard(WZ.FontSize.md, .semibold))
