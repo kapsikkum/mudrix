@@ -11,7 +11,16 @@
   } catch {
     // Storage is blocked
   }
-  const text = texts[language.slice(0, 2)] || texts.en;
+  // zh-CN and zh read the zh-Hans texts
+  const withScript = () => {
+    try {
+      const locale = new Intl.Locale(language).maximize();
+      return `${locale.language}-${locale.script}`;
+    } catch {
+      return '';
+    }
+  };
+  const text = texts[language.slice(0, 2)] || texts[withScript()] || texts.en;
   let reason = '';
   let panel = null;
   let emptyTimer;

@@ -15,6 +15,18 @@ typealias ImagePack = EmojiPack
 val PackImage.key: String get() = "$url|$shortcode"
 val PackImage.text: String get() = body ?: shortcode
 
+/**
+ * The language of emoji names for [locale]. The Chinese ones are Simplified, so Traditional Chinese
+ * keeps the English names.
+ */
+internal fun emojiLanguage(locale: Locale): String {
+    val traditional = when (locale.script) {
+        "" -> locale.country in setOf("TW", "HK", "MO")
+        else -> locale.script == "Hant"
+    }
+    return if (locale.language == "zh" && traditional) "en" else locale.language
+}
+
 /** Custom emoji and sticker packs per room, cached between pickers */
 object ImagePacks {
     private val cache = HashMap<String, List<ImagePack>>()
@@ -76,7 +88,7 @@ data class Emoji(
     private data class File(val groups: List<Group>, val emoji: List<Emoji>)
 
     companion object {
-        private val language get() = Locale.getDefault().language
+        private val language get() = emojiLanguage(Locale.getDefault())
 
         private val file: File? by lazy {
             runCatching {

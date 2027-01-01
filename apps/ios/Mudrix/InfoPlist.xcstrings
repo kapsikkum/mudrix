@@ -45,6 +45,12 @@
             "state" : "translated",
             "value" : "Mudrix використовує камеру для відеодзвінків і сканування QR-кодів під час входу."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudrix 需要使用摄像头进行视频通话，以及在登录时扫描二维码。"
+          }
         }
       }
     },
@@ -68,6 +74,12 @@
             "state" : "translated",
             "value" : "Mudrix використовує ваше місцеперебування, лише коли ви ділитеся ним у чаті."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅当你在聊天中分享位置时，Mudrix 才会使用你的位置。"
+          }
         }
       }
     },
@@ -90,6 +102,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mudrix використовує мікрофон для дзвінків, голосових кімнат і голосових повідомлень."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudrix 需要使用麦克风进行通话、加入语音房间和录制语音消息。"
           }
         }
       }

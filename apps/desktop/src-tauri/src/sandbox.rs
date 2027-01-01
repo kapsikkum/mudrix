@@ -80,7 +80,7 @@ fn text<'a>(blocked: Blocked, languages: impl Iterator<Item = &'a str>) -> (Stri
     let mut all: HashMap<String, Messages> =
         serde_json::from_str(MESSAGES).expect("build.rs wrote sandbox-messages.json");
     let language = languages
-        .filter_map(|name| name.split(['_', '.', '@']).next())
+        .filter_map(translation)
         .find(|language| all.contains_key(*language))
         .unwrap_or(FALLBACK_LANGUAGE);
     let messages = all.remove(language).expect("English is always there");
@@ -89,6 +89,15 @@ fn text<'a>(blocked: Blocked, languages: impl Iterator<Item = &'a str>) -> (Stri
         Blocked::System => messages.system,
     };
     (messages.title, body)
+}
+
+/// The translation a locale name asks for. The list also has a plain "zh" after zh_TW, so only the
+/// regions that write Simplified Chinese get it.
+fn translation(locale: &str) -> Option<&str> {
+    match locale.split(['.', '@']).next()? {
+        "zh_CN" | "zh_SG" => Some("zh-Hans"),
+        name => name.split('_').next(),
+    }
 }
 
 /// The check Chromium makes before it picks its sandbox (`Credentials::CanCreateProcessInNewUserNS`
@@ -153,6 +162,13 @@ mod tests {
         assert_eq!(title(&["xx_YY", "fr_CA", "C"]), title(&["fr"]));
         assert_eq!(title(&["C"]), title(&["en"]));
         assert_ne!(title(&["de"]), title(&["en"]));
+    }
+
+    #[test]
+    fn tells_simplified_from_traditional_chinese() {
+        let title = |names: &[&str]| text(Blocked::System, names.iter().copied()).0;
+        assert_ne!(title(&["zh_CN.UTF-8", "zh_CN", "zh", "C"]), title(&["en"]));
+        assert_eq!(title(&["zh_TW.UTF-8", "zh_TW", "zh", "C"]), title(&["en"]));
     }
 
     #[test]

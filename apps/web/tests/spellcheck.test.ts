@@ -111,6 +111,7 @@ test('app locales map to dictionaries', () => {
   assert.equal(dictionaryForLocale('tr'), 'tr');
   assert.equal(dictionaryForLocale('ja'), null);
   assert.equal(dictionaryForLocale('ja-JP'), null);
+  assert.equal(dictionaryForLocale('zh-Hans'), null);
   assert.equal(dictionaryForLocale('xx'), null);
   assert.equal(dictionaryForLocale(''), null);
   assert.equal(isSpellcheckAvailable('en'), true);
