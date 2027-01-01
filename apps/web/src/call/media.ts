@@ -519,10 +519,16 @@ export class CallMedia {
     return Promise.all(
       [...this.connections.values()].map(async (c) => {
         const manager = c.room.engine?.pcManager;
+        const publisher = await toEntries(manager?.publisher);
+        const rawSubscriber = await toEntries(manager?.subscriber);
+        // Under singlePeerConnection mode inbound-rtp reports live on the publisher transport.
+        const subscriber = rawSubscriber.some((entry) => entry.type === 'inbound-rtp')
+          ? rawSubscriber
+          : publisher.filter((entry) => entry.type === 'inbound-rtp');
         return {
           server: c.sfuUrl,
-          publisher: await toEntries(manager?.publisher),
-          subscriber: await toEntries(manager?.subscriber),
+          publisher,
+          subscriber,
         };
       })
     );

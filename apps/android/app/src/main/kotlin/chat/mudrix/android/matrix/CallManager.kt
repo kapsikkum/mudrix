@@ -802,7 +802,13 @@ class CallManager {
         val room = publisher ?: connections.values.firstOrNull() ?: return null
         if (room.state != LiveKitRoom.State.CONNECTED) return null
         val sent = runCatching { withTimeout(STATS_TIMEOUT_MILLIS) { rtcStats { room.getPublisherRTCStats(it) } } }.getOrDefault(emptyList())
-        val received = runCatching { withTimeout(STATS_TIMEOUT_MILLIS) { rtcStats { room.getSubscriberRTCStats(it) } } }.getOrDefault(emptyList())
+        val rawReceived = runCatching { withTimeout(STATS_TIMEOUT_MILLIS) { rtcStats { room.getSubscriberRTCStats(it) } } }.getOrDefault(emptyList())
+        // Under singlePeerConnection mode inbound-rtp reports live on the publisher transport.
+        val received = if (rawReceived.any { it["type"] == "inbound-rtp" }) {
+            rawReceived
+        } else {
+            sent.filter { it["type"] == "inbound-rtp" }
+        }
         if (sent.isEmpty() && received.isEmpty()) return null
         val server = connectionRooms[room]?.substringBefore('|')?.let { url -> runCatching { java.net.URI(url).host }.getOrNull() }
         return ConnectionStats.Sample(System.currentTimeMillis(), server, sent, received)

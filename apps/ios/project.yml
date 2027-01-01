@@ -10,7 +10,7 @@ packages:
     path: MudrixCore
   LiveKit:
     url: https://github.com/livekit/client-sdk-swift
-    exactVersion: 2.19.0
+    exactVersion: 2.21.0
 
 # Team, bundle IDs and the app group come from Config/Signing.xcconfig (overridable per developer)
 configFiles:
