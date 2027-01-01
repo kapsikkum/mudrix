@@ -51,6 +51,7 @@ mod personas;
 mod profile;
 mod push;
 mod qr_login;
+mod readers;
 mod rich_text;
 mod role_tags;
 mod room_admin;
