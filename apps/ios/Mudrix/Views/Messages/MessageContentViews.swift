@@ -670,6 +670,13 @@ struct WaveformView: View {
     }
 }
 
+@MainActor
+func openInMaps(_ coordinate: CLLocationCoordinate2D, name: String?) {
+    let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+    item.name = name
+    item.openInMaps()
+}
+
 struct LocationMessageView: View {
     let geoUri: String
     let description: String?
@@ -705,11 +712,7 @@ struct LocationMessageView: View {
                 .background(theme.fill)
             }
             .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-            .onTapGesture {
-                let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
-                item.name = description
-                item.openInMaps()
-            }
+            .onTapGesture { openInMaps(coordinate, name: description) }
         } else {
             Label(description ?? geoUri, image: "ph-map-pin-regular")
                 .foregroundStyle(theme.textPrimary)
