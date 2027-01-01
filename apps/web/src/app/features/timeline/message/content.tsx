@@ -21,10 +21,9 @@ import {
 } from '@phosphor-icons/react';
 import { FileCard } from './FileCard';
 import { CopyButton } from '@/app/components/Button';
-import { highlightQuery } from '@/app/hooks/useSearch';
 import { isDesktop, videoControlsList } from '@/bridge/desktop';
 import { isRtl } from '@/i18n/direction';
-import { htmlDirection, textDirection } from '@/util/textDirection';
+import { htmlDirection } from '@/util/textDirection';
 import { useRoom } from '@/app/data';
 import {
   renderTextContent,
@@ -62,7 +61,6 @@ import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { mediaLabel, type EventEntry } from './entry';
 import { blurhashDataUrl } from '@/util/blurhash';
 import * as css from '../Timeline.css';
-import * as headerCss from '../RoomHeader.css';
 
 function blurBackground(url: string): CSSProperties {
   return { backgroundImage: `url(${url})`, backgroundSize: '100% 100%' };
@@ -471,7 +469,6 @@ interface MessageContentProps {
   isRedacted: boolean;
   isEventDecrypting: boolean;
   isUndecryptable: boolean;
-  searchQuery: string;
   myId: string;
   senderName: string;
   /** Unencrypted media by its mxc URL: cached blob URL, or null while it loads (into `mediaSrc`). */
@@ -500,7 +497,6 @@ export function MessageContent({
   isRedacted,
   isEventDecrypting,
   isUndecryptable,
-  searchQuery,
   myId,
   senderName,
   loadPlainMedia,
@@ -1000,7 +996,6 @@ export function MessageContent({
               isRedacted={false}
               isEventDecrypting={false}
               isUndecryptable={false}
-              searchQuery={searchQuery}
               myId={myId}
               senderName={senderName}
               roomId={roomId}
@@ -1064,24 +1059,6 @@ export function MessageContent({
   }
 
   const masked = optimisticBody === null ? content.masked : null;
-  const body = masked ?? textBody;
-  if (searchQuery && body) {
-    const parts = highlightQuery(body, searchQuery);
-    return (
-      <span dir="auto" className={bidiTextClass(textDirection(body))}>
-        {parts.map((p, i) =>
-          p.highlighted ? (
-            <mark key={i} className={headerCss.searchHighlight}>
-              {p.text}
-            </mark>
-          ) : (
-            <span key={i}>{p.text}</span>
-          )
-        )}
-      </span>
-    );
-  }
-
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
   // A link inside a spoiler gets no card: it would give the hidden text away
   const urls = masked !== null ? extractUrls(masked) : extractUrls(textBody, textHtml ?? undefined);
@@ -1102,7 +1079,7 @@ export function MessageContent({
 
   return (
     <div style={{ display: 'block', minWidth: 0 }}>
-      <GifLinkEmbed body={body} client={client}>
+      <GifLinkEmbed body={masked ?? textBody} client={client}>
         <RichHtml
           html={html}
           client={client}

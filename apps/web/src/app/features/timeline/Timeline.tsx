@@ -8,7 +8,7 @@ import {
   type ComponentProps,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MudrixClient } from '@mudrix/core';
+import type { MudrixClient, SearchHit } from '@mudrix/core';
 import {
   ArrowUpIcon,
   CaretDownIcon,
@@ -38,9 +38,9 @@ import {
   callActionsAtom,
   isInCallAtom,
   roomSearchAtom,
-  roomSearchResultsAtom,
   roomMessageSearcherAtom,
   globalSearchOpenAtom,
+  openRoomThreadAtom,
   pendingEventJumpAtom,
   composerDraftKey,
 } from '@/app/store/atoms';
@@ -59,7 +59,7 @@ import { isServerEventId, roomHasUnread } from './readReceipt';
 import { useDividerLeaves } from './useDividerLeaves';
 import { useTimelineReadReceipts } from './useTimelineReadReceipts';
 import { isAppVisible } from '@/bridge/windowActivity';
-import { itemMatchesQuery, useSearch } from '@/app/hooks/useSearch';
+import { itemMatchesQuery } from '@/app/hooks/useSearch';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useWidgets } from '@/app/hooks/useWidgets';
@@ -68,8 +68,7 @@ import { MessageSkeletonList } from './MessageSkeleton';
 import { ROW_KEY_ATTR, useTimelineScrollAnchor } from './useTimelineScrollAnchor';
 import { TimelinePinState } from './scrollPin';
 import { SearchResults } from './SearchResults';
-import { useRoomServerSearch } from '@/app/hooks/useRoomServerSearch';
-import * as searchCss from './SearchResults.css';
+import { useRoomMessageSearch } from '@/app/hooks/useMessageSearch';
 import {
   UndecryptableCollapse,
   UndecryptableFold,
@@ -390,27 +389,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     roomId,
     buildContext,
   ]);
-  const roomSearchOpen = useAtomValue(roomSearchAtom)?.roomId === roomId;
-  const searchItems = useMemo(
-    () => (roomSearchOpen ? getSearchItems() : EMPTY_SEARCH_ITEMS),
-    [roomSearchOpen, getSearchItems]
+  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
+  const searchQuery = roomSearch?.roomId === roomId ? roomSearch.query.trim() : '';
+  const isSearching = !!searchQuery;
+  const messageSearch = useRoomMessageSearch(client, roomId, searchQuery, (err) =>
+    toast.error(getErrorMessage(err))
   );
-
-  const {
-    search,
-    filteredItems,
-    activeItemIndex,
-    setQuery,
-    goToNext,
-    goToPrev,
-    clear: clearSearch,
-    isSearching,
-  } = useSearch(searchItems);
-
-  // Unencrypted rooms are searched on the homeserver, which can page through every message;
-  // encrypted ones can only be matched against what this device has loaded.
-  const serverSearchEnabled = isSearching && room?.isEncrypted === false;
-  const serverSearch = useRoomServerSearch(client, roomId, search.query, serverSearchEnabled);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -422,8 +406,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   handlePaginateRef.current = handlePaginate;
 
   const reserveRef = useRef<HTMLDivElement>(null);
-  const showHistoryNotice = !isSearching && backfillPaused && canPaginateBack && rangeAtStart;
-  const hasOlder = !isSearching && !showHistoryNotice && (canPaginateBack || !rangeAtStart);
+  const showHistoryNotice = backfillPaused && canPaginateBack && rangeAtStart;
+  const hasOlder = !showHistoryNotice && (canPaginateBack || !rangeAtStart);
 
   // Keeps the view steady while messages load and row heights settle after first paint (images and
   // previews loading, replies fetched, decryption finishing). The container turns native scroll
@@ -609,19 +593,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   );
 
   const [pendingJump, setPendingJump] = useAtom(pendingEventJumpAtom);
-  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
 
-  /** From the list of matches it goes back to the whole chat first */
+  /** From the search results it goes back to the chat under them */
   const handleJumpToEvent = useCallback(
     async (eventId: string, flash?: boolean) => {
-      if (isSearching) {
-        setRoomSearch(null);
-        setPendingJump({ roomId, eventId });
-        return;
-      }
+      setRoomSearch((prev) => (prev?.roomId === roomId ? null : prev));
       await jumpInTimeline(eventId, flash);
     },
-    [isSearching, setRoomSearch, setPendingJump, roomId, jumpInTimeline]
+    [setRoomSearch, roomId, jumpInTimeline]
   );
 
   useEffect(() => {
@@ -681,61 +660,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     forceScrollToBottomRef.current.smooth = false;
   }, [setInitialTimeline]);
 
-  const handleSearchClose = useCallback(() => {
-    clearSearch();
-    handleJumpToLatest();
-  }, [clearSearch, handleJumpToLatest]);
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const handleSearchResultJump = (hit: SearchHit) => {
+    // The thread opens beside the results, or over them
+    if (hit.threadRoot) openRoomThread({ roomId, rootEventId: hit.threadRoot });
+    else void handleJumpToEvent(hit.eventId);
+  };
 
-  const handleSearchResultJump = useCallback(
-    (result: { eventId: string }) => {
-      clearSearch();
-      // Let the regular timeline render again before scrolling/loading around the event.
-      setTimeout(() => void jumpInTimeline(result.eventId), 50);
-    },
-    [clearSearch, jumpInTimeline]
-  );
-
-  const setRoomSearchResults = useSetAtom(roomSearchResultsAtom);
   const setGlobalSearchOpen = useSetAtom(globalSearchOpenAtom);
-  const searchQueryForRoom = roomSearch?.roomId === roomId ? roomSearch.query : null;
-  const searchOpenRef = useRef(false);
-  useEffect(() => {
-    if (searchQueryForRoom !== null) {
-      searchOpenRef.current = true;
-      setQuery(searchQueryForRoom);
-    } else if (searchOpenRef.current) {
-      searchOpenRef.current = false;
-      handleSearchClose();
-    }
-  }, [searchQueryForRoom, setQuery, handleSearchClose]);
-
-  useEffect(() => {
-    if (searchQueryForRoom === null) return;
-    setRoomSearchResults({
-      roomId,
-      matchCount: serverSearchEnabled
-        ? serverSearch.hits.length
-        : isSearching
-          ? search.matchIndices.length
-          : 0,
-      activeMatch: serverSearchEnabled ? 0 : search.activeMatch,
-      next: goToNext,
-      prev: goToPrev,
-      showNav: !serverSearchEnabled,
-    });
-  }, [
-    searchQueryForRoom,
-    roomId,
-    isSearching,
-    serverSearchEnabled,
-    serverSearch.hits.length,
-    search.matchIndices.length,
-    search.activeMatch,
-    goToNext,
-    goToPrev,
-    setRoomSearchResults,
-  ]);
-
   const setMessageSearcher = useSetAtom(roomMessageSearcherAtom);
   useEffect(() => {
     setMessageSearcher({
@@ -773,9 +705,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   useEffect(
     () => () => {
       setRoomSearch((prev) => (prev?.roomId === roomId ? null : prev));
-      setRoomSearchResults((prev) => (prev?.roomId === roomId ? null : prev));
     },
-    [roomId, setRoomSearch, setRoomSearchResults]
+    [roomId, setRoomSearch]
   );
 
   const epoch = timelineResetEpoch;
@@ -1171,7 +1102,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   // say so once at the top instead of a skeleton that keeps fetching.
   // First load of a room: nothing to show yet, so reserve a realistic conversation instead of a
   // blank list.
-  const showInitialSkeleton = !isSearching && eventsLength === 0 && isPaginating;
+  const showInitialSkeleton = eventsLength === 0 && isPaginating;
   const historyNoticeReason = useMemo(() => {
     const first = events.find((e) => e.content.type === 'unableToDecrypt');
     return first?.content.type === 'unableToDecrypt' ? first.content.reason : null;
@@ -1257,18 +1188,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const renderMessage = (timelineItem: TimelineItem, opts: { index?: number } = {}) => {
     const eventId = timelineItem.eventId;
-    const isActiveMatch =
-      isSearching && activeItemIndex !== null && searchItems[activeItemIndex]?.eventId === eventId;
     const showUnreadDivider =
-      !isSearching && !!firstUnreadEventId && itemContainsEvent(timelineItem, firstUnreadEventId);
-    const run = isSearching ? undefined : undecryptableRuns.get(eventId);
+      !!firstUnreadEventId && itemContainsEvent(timelineItem, firstUnreadEventId);
+    const run = undecryptableRuns.get(eventId);
     const inLongRun = !!run && run.count >= UNDECRYPTABLE_RUN_THRESHOLD;
     const foldedRun = inLongRun && !showAllUndecryptable ? run : undefined;
     const unfoldedRun = inLongRun && showAllUndecryptable ? run : undefined;
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
     const isFlashing = flashEventId !== null && itemContainsEvent(timelineItem, flashEventId);
     const memberSummary =
-      !isSearching && timelineItem.event.memberGroup === timelineItem.event.id
+      timelineItem.event.memberGroup === timelineItem.event.id
         ? timelineItem.event.memberSummary
         : null;
     const memberGroupExpanded = expandedMemberGroups.has(timelineItem.event.id);
@@ -1277,7 +1206,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const receiptUsers = effectiveReceiptMap.get(eventId) ?? EMPTY_RECEIPTS;
 
     const animateIn = isLive && !timelineItem.isOwn;
-    const itemClass = isActiveMatch ? css.searchMatchActive : animateIn ? css.msgLive : undefined;
+    const itemClass = animateIn ? css.msgLive : undefined;
 
     const messageProps = {
       event: timelineItem.event,
@@ -1288,7 +1217,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       senderName: timelineItem.senderName,
       senderAvatar: timelineItem.senderAvatar,
       personaAccountName: timelineItem.personaAccountName,
-      isGrouped: isSearching || layout === 'compact' ? false : timelineItem.isGrouped,
+      isGrouped: layout === 'compact' ? false : timelineItem.isGrouped,
       isLastOwn: !!eventId && eventId === lastOwnEventId,
       variant: layout,
       isSystemMessage: timelineItem.isSystemMessage,
@@ -1308,7 +1237,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       optimisticBody: timelineItem.optimisticBody,
       galleryEvents: timelineItem.galleryEvents,
       client,
-      searchQuery: isSearching ? search.query : '',
       receiptUsers,
       reactionVersion: timelineItem.reactionVersion,
       isFlashing,
@@ -1335,7 +1263,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       >
         <div
           className={css.dateSeparator}
-          style={{ display: timelineItem.showDateSep || isSearching ? undefined : 'none' }}
+          style={{ display: timelineItem.showDateSep ? undefined : 'none' }}
         >
           {timelineItem.dateSepLabel}
         </div>
@@ -1398,16 +1326,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (!timelineItem || timelineItem.event !== evt) return null;
     return renderMessage(timelineItem, { index: item });
   };
-
-  // Scroll to the active search match.
-  useEffect(() => {
-    if (!isSearching || activeItemIndex === null) return;
-    releasePin();
-    const activeId = searchItems[activeItemIndex]?.eventId;
-    if (!activeId) return;
-    const el = scrollRef.current?.querySelector(`[data-event-id="${activeId}"]`);
-    el?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-  }, [isSearching, activeItemIndex, searchItems, releasePin]);
 
   useEffect(
     () => () => {
@@ -1501,21 +1419,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 />
               )}
 
-              {isSearching && !serverSearchEnabled && filteredItems.length > 0 && (
-                <div className={css.searchBanner} role="status">
-                  {t('room.header.searchBanner', {
-                    count: filteredItems.length,
-                    query: search.query,
-                  })}
-                </div>
-              )}
-
-              {isSearching && room?.isEncrypted && (
-                <div className={searchCss.encryptedNote} role="status">
-                  {t('room.header.searchEncryptedNote')}
-                </div>
-              )}
-
               <div className={css.unreadBarAnchor}>
                 {showUnreadBar && (
                   <div className={css.unreadBar}>
@@ -1547,110 +1450,102 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 )}
               </div>
 
-              <div ref={scrollRef} className={css.timelineContainer}>
-                <div ref={bodyRef} className={css.timelineBody}>
-                  {!isSearching && !canPaginateBack && rangeAtStart && getItems().length > 0 && (
-                    <div className={css.timelineIntro}>
-                      {predecessorRoomId && (
-                        <div className={css.predecessorNotice}>
-                          <span>{t('timeline.roomUpgradedFrom')}</span>
-                          <button
-                            type="button"
-                            className={css.predecessorNoticeBtn}
-                            onClick={handleOpenPredecessor}
-                          >
-                            {t('timeline.viewOldRoom')}
-                          </button>
+              <div className={css.timelineStack}>
+                <div ref={scrollRef} className={css.timelineContainer} inert={isSearching}>
+                  <div ref={bodyRef} className={css.timelineBody}>
+                    {!canPaginateBack && rangeAtStart && getItems().length > 0 && (
+                      <div className={css.timelineIntro}>
+                        {predecessorRoomId && (
+                          <div className={css.predecessorNotice}>
+                            <span>{t('timeline.roomUpgradedFrom')}</span>
+                            <button
+                              type="button"
+                              className={css.predecessorNoticeBtn}
+                              onClick={handleOpenPredecessor}
+                            >
+                              {t('timeline.viewOldRoom')}
+                            </button>
+                          </div>
+                        )}
+                        <div className={css.timelineStart}>
+                          <div className={css.timelineStartIcon}>
+                            <ChatTeardropTextIcon size={22} weight="duotone" />
+                          </div>
+                          <span className={css.timelineStartTitle}>
+                            {isDm && dmPartnerName
+                              ? t('timeline.startOfDm', { name: dmPartnerName })
+                              : t('timeline.startOfConversation')}
+                          </span>
                         </div>
-                      )}
-                      <div className={css.timelineStart}>
-                        <div className={css.timelineStartIcon}>
-                          <ChatTeardropTextIcon size={22} weight="duotone" />
-                        </div>
-                        <span className={css.timelineStartTitle}>
-                          {isDm && dmPartnerName
-                            ? t('timeline.startOfDm', { name: dmPartnerName })
-                            : t('timeline.startOfConversation')}
-                        </span>
                       </div>
-                    </div>
-                  )}
-
-                  {showHistoryNotice && (
-                    <UndecryptableHistoryNotice
-                      client={client}
-                      roomId={roomId}
-                      reason={historyNoticeReason}
-                      loading={isPaginating}
-                      onLoadOlder={loadOlderManually}
-                    />
-                  )}
-
-                  {hasOlder && (
-                    <div
-                      ref={observeBackAnchor}
-                      className={`${css.timelinePlaceholder} ${showInitialSkeleton ? css.timelinePlaceholderInitial : ''}`}
-                    >
-                      {showInitialSkeleton ? (
-                        <MessageSkeletonList
-                          count={INITIAL_SKELETON_ROWS}
-                          label={t('common.loading')}
-                          initial
-                        />
-                      ) : (
-                        <MessageSkeletonList count={BACK_SKELETON_ROWS} startGroup={3} still />
-                      )}
-                    </div>
-                  )}
-
-                  <AudioPlaybacksContext.Provider value={audioPlaybacks}>
-                    {serverSearchEnabled ? (
-                      <SearchResults
-                        roomId={roomId}
-                        query={search.query}
-                        status={serverSearch.status}
-                        results={serverSearch.hits}
-                        loadingMore={serverSearch.loadingMore}
-                        next={serverSearch.next}
-                        error={serverSearch.error}
-                        onLoadMore={serverSearch.loadMore}
-                        onJump={handleSearchResultJump}
-                      />
-                    ) : isSearching ? (
-                      filteredItems.map((timelineItem) => renderMessage(timelineItem))
-                    ) : (
-                      getItems().map(eventRenderer)
                     )}
-                  </AudioPlaybacksContext.Provider>
 
-                  {!isSearching && liveTimelineLinked && rangeAtEnd && (
-                    <OutgoingMessages
-                      messages={outgoing}
-                      after={items.at(-1)}
-                      client={client}
-                      roomId={roomId}
-                    />
-                  )}
+                    {showHistoryNotice && (
+                      <UndecryptableHistoryNotice
+                        client={client}
+                        roomId={roomId}
+                        reason={historyNoticeReason}
+                        loading={isPaginating}
+                        onLoadOlder={loadOlderManually}
+                      />
+                    )}
 
-                  {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
-                    // Without the rows, once the newest message is loaded, it still leads back to live
-                    <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>
-                      {(canPaginateForward || !rangeAtEnd) && (
-                        <MessageSkeletonList count={FRONT_SKELETON_ROWS} still />
-                      )}
-                    </div>
-                  )}
+                    {hasOlder && (
+                      <div
+                        ref={observeBackAnchor}
+                        className={`${css.timelinePlaceholder} ${showInitialSkeleton ? css.timelinePlaceholderInitial : ''}`}
+                      >
+                        {showInitialSkeleton ? (
+                          <MessageSkeletonList
+                            count={INITIAL_SKELETON_ROWS}
+                            label={t('common.loading')}
+                            initial
+                          />
+                        ) : (
+                          <MessageSkeletonList count={BACK_SKELETON_ROWS} startGroup={3} still />
+                        )}
+                      </div>
+                    )}
 
-                  <span ref={atBottomAnchorRef} />
+                    <AudioPlaybacksContext.Provider value={audioPlaybacks}>
+                      {getItems().map(eventRenderer)}
+                    </AudioPlaybacksContext.Provider>
+
+                    {liveTimelineLinked && rangeAtEnd && (
+                      <OutgoingMessages
+                        messages={outgoing}
+                        after={items.at(-1)}
+                        client={client}
+                        roomId={roomId}
+                      />
+                    )}
+
+                    {(!liveTimelineLinked || !rangeAtEnd) && (
+                      // Without the rows, once the newest message is loaded, it still leads back to live
+                      <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>
+                        {(canPaginateForward || !rangeAtEnd) && (
+                          <MessageSkeletonList count={FRONT_SKELETON_ROWS} still />
+                        )}
+                      </div>
+                    )}
+
+                    <span ref={atBottomAnchorRef} />
+                  </div>
+                  <div ref={reserveRef} className={css.timelineReserve} aria-hidden="true" />
                 </div>
-                <div ref={reserveRef} className={css.timelineReserve} aria-hidden="true" />
+                {isSearching && (
+                  <SearchResults
+                    key={searchQuery}
+                    query={searchQuery}
+                    found={messageSearch.found}
+                    searching={messageSearch.searching}
+                    loadingOlder={messageSearch.loadingOlder}
+                    onLoadMore={messageSearch.loadMore}
+                    onLoadOlder={() => void messageSearch.loadOlder()}
+                    onJump={handleSearchResultJump}
+                  />
+                )}
               </div>
-
-              {isSearching && !serverSearchEnabled && filteredItems.length === 0 && (
-                <div className={css.searchEmpty}>
-                  {t('room.header.searchEmpty', { query: search.query })}
-                </div>
-              )}
 
               <div className={css.scrollToBottomAnchor}>
                 {showScrollBtn && (

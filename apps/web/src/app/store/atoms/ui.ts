@@ -225,16 +225,6 @@ export interface RoomSearchRequest {
 }
 export const roomSearchAtom = atom<RoomSearchRequest | null>(null);
 
-export interface RoomSearchResults {
-  roomId: string;
-  matchCount: number;
-  activeMatch: number;
-  next: () => void;
-  prev: () => void;
-  /** False while the homeserver's results are shown: there is no match to step through */
-  showNav?: boolean;
-}
-export const roomSearchResultsAtom = atom<RoomSearchResults | null>(null);
 export const exploreOpenAtom = atom(false);
 
 export const getAppsOpenAtom = atom(false);
