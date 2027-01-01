@@ -53,10 +53,9 @@ app (#478): it keeps a single top-level window (`src/wayland/mod.rs` rejects eve
 `CreateWindow`, and its popup delegate closes native popups), so secondary windows cannot
 open there at all — no call pop-out (the page hides the button), no screen-share bar (the
 shell skips it and logs once; stop sharing from the call window), and no share-picker
-window (the command fails and the web app falls back to its in-page picker,
-bringing the main window forward first so the picker is not hidden behind the
-app in front). Giving the
-runtime real multi-window support is an upstream-shaped redesign of its Wayland app (one
+window (the command shows the main window and requests focus, then the web app
+falls back to its in-page picker). Giving the runtime real multi-window support
+is an upstream-shaped redesign of its Wayland app (one
 `window` field drives all routing, closing and exit), not a build-time patch; until then
 `MUDRIX_WAYLAND=0` (with `DISPLAY` present) remains the escape to the X11 backend, which
 supports every window. The call pop-out on X11 goes through the runtime's popup policy
