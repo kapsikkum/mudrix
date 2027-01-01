@@ -320,7 +320,7 @@ async fn bind(
 
 /// Outside Flatpak the portals only know the app by the reverse-DNS desktop file shipped with the
 /// deb and rpm packages (linux/chat.mudrix.desktop.desktop)
-async fn register_with_portals() {
+pub(crate) async fn register_with_portals() {
     let registered = match ashpd::AppID::try_from("chat.mudrix.desktop") {
         Ok(id) => ashpd::register_host_app(id).await,
         Err(e) => Err(e),

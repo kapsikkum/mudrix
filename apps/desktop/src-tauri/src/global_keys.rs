@@ -16,7 +16,7 @@ use crate::rt::AppHandle;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[cfg(target_os = "linux")]
-mod portal;
+pub(crate) mod portal;
 
 const POLL: Duration = Duration::from_millis(15);
 const RELEASE_DELAY: Duration = Duration::from_millis(120);
@@ -595,7 +595,7 @@ fn watch_key_state(app: AppHandle, keys: &GlobalKeys, id: String, code: &str) ->
     "active"
 }
 
-fn wayland_session() -> bool {
+pub(crate) fn wayland_session() -> bool {
     cfg!(target_os = "linux")
         && (std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland")
             || std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty()))

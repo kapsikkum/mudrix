@@ -65,9 +65,12 @@ dispatch2 = "0.3"
 # CEF runtime, Linux only. Rev pinned exactly as upstream
 # (4b4829151..55003adc7 never bumped it); cef crate resolves to 152.3.0+152.0.6.
 tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }
+raw-window-handle = "0.6"
 # Second-launch hand-over to the running instance before CEF starts (src/lib.rs)
 zbus = "5"
-x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
+x11rb = { version = "0.13", features = ["randr", "screensaver", "shm", "xfixes", "xinput"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 rustix = { version = "1", features = ["mm", "param"] }
 # The name of the window's Chromium profile (src/cef_quiet.rs)
 sha2 = "0.10"
@@ -79,7 +82,7 @@ reqwest = { version = "0.13", default-features = false }
 # Flatpak's update monitor (src/flatpak_update.rs) through its own portal, Show in folder
 # (src/reveal.rs) through the OpenURI portal, and Flatpak notifications (src/links.rs) through
 # the Notification portal
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts", "flatpak", "open_uri", "notification"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts", "flatpak", "open_uri", "inhibit", "notification"] }
 # The version Tauri uses; the window frame is switched on the GTK window (src/shell.rs)
 gtk = "0.18"
 # The version wry uses; older WebKitGTK aborts the app when an element goes fullscreen
@@ -121,10 +124,13 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Xps",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_System_Variant",
   "Win32_System_WinRT_Direct3D11",
   "Win32_System_WinRT_Graphics_Capture",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }

@@ -58,6 +58,8 @@ finish-args:
   - --talk-name=org.mpris.MediaPlayer2.*
   # The tray icon registers with the StatusNotifier watcher.
   - --talk-name=org.kde.StatusNotifierWatcher
+  # Idle detection on GNOME, which lacks ext-idle-notify-v1.
+  - --talk-name=org.gnome.Mutter.IdleMonitor
 
 modules:
   # Tauri's tray backend dlopens libayatana-appindicator3 at startup and panics without it.

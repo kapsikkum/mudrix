@@ -32,10 +32,13 @@ mod screen_share;
 mod screenshare;
 mod settings;
 mod shell;
+mod system_idle;
 mod time_format;
 mod toast;
 mod tray;
 mod update;
+#[cfg(target_os = "linux")]
+mod window_visibility;
 
 use std::sync::Mutex;
 
@@ -432,7 +435,7 @@ fn start_cef() -> bool {
         // No custom media scheme: Mudrix serves timeline media over its loopback HTTP
         // server (media_server.rs), which Chromium plays as-is.
         custom_schemes: ["tauri", "ipc", "asset"].map(String::from).into(),
-        deep_link_schemes: vec![APP_ID.into()],
+        deep_link_schemes: vec![APP_ID.into(), "matrix".into()],
         command_line_args: chromium_args(),
         linux_windowing: if wayland {
             LinuxWindowing::Wayland
@@ -721,6 +724,8 @@ pub fn run() {
                 // screen share's loopback capture has to exclude it by its own ID
                 #[cfg(windows)]
                 screen_share::track_webview(&window);
+                #[cfg(target_os = "linux")]
+                window_visibility::follow(&window);
                 // No CEF equivalents are installed for the old WebKitGTK hooks:
                 // Chromium needs no WebRTC/fullscreen enablement, and the pinned
                 // runtime's render-process-terminated handler is wired only on
@@ -784,6 +789,7 @@ pub fn run() {
             global_keys::global_keys_permission,
             global_keys::system_shortcuts,
             keep_awake::keep_awake,
+            system_idle::watch_system_idle,
             time_format::system_uses_12_hour,
             popout::hide_call_popout,
             restart_app,

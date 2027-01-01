@@ -174,6 +174,7 @@ devices=dri;
 filesystems=xdg-download;xdg-documents;xdg-pictures;xdg-videos;
 [Session Bus Policy]
 org.kde.StatusNotifierWatcher=talk
+org.gnome.Mutter.IdleMonitor=talk
 org.mpris.MediaPlayer2.*=talk
 EOF
   MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop bash "$checker" "$candidate/files" "$candidate/metadata"
