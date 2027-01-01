@@ -13,6 +13,8 @@ use matrix_sdk::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::server_threads::{current_version, decrypt_edit};
+use crate::thread_title::thread_title;
 use crate::{timeline::parse_event_id, Error, MudrixClient, Reaction, Result};
 
 /// What the homeserver found at a link (OpenGraph)
@@ -215,16 +217,28 @@ impl MudrixClient {
             limit: Some(30u32.into()),
         };
         let page = room.list_threads(options).await?;
-        let threads = page
+        let mut roots: Vec<Value> = page
             .chunk
             .iter()
-            .filter_map(|event| {
-                let root: Value = event.raw().deserialize_as_unchecked().ok()?;
+            .filter_map(|event| event.raw().deserialize_as_unchecked().ok())
+            .collect();
+        for root in &mut roots {
+            if let Some(latest) = root.pointer_mut("/unsigned/m.relations/m.thread/latest_event") {
+                decrypt_edit(&room, latest).await;
+            }
+        }
+        let threads = roots
+            .iter()
+            .filter_map(|raw_root| {
+                let root = current_version(raw_root);
                 let summary = root.pointer("/unsigned/m.relations/m.thread");
-                let latest = summary.and_then(|s| s.get("latest_event"));
+                let latest = summary
+                    .and_then(|s| s.get("latest_event"))
+                    .map(current_version);
+                let latest = latest.as_deref();
                 let sender = text(&root, "/sender")?;
                 let body = crate::persona::authored_body(&root).unwrap_or_default();
-                let (title, preview) = crate::thread_title::thread_title(&body);
+                let (title, preview) = thread_title(&body);
                 let latest_body = latest.and_then(crate::persona::authored_body);
                 Some(ThreadInfo {
                     root_event_id: text(&root, "/event_id")?,
@@ -252,7 +266,7 @@ impl MudrixClient {
                         .and_then(|l| crate::persona::persona_in(l.get("content"))),
                     latest_title: latest_body
                         .as_deref()
-                        .map(|body| crate::thread_title::thread_title(body).0)
+                        .map(|body| thread_title(body).0)
                         .filter(|title| !title.is_empty()),
                     latest_body,
                     latest_timestamp: latest

@@ -862,8 +862,16 @@ impl MudrixClient {
         // Marking a whole space read can queue more rooms than the channel holds; after a lag
         // every room is woken, as `watch_read_receipts` does.
         let (row_sender, row_changes) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
-        let _row_changes =
-            watch_row_changes(self.sdk().clone(), self.row_changed.subscribe(), row_sender);
+        let _row_changes = watch_row_changes(
+            self.sdk().clone(),
+            self.row_changed.subscribe(),
+            row_sender.clone(),
+        );
+        let _thread_changes = watch_row_changes(
+            self.sdk().clone(),
+            self.server_threads.subscribe_found(),
+            row_sender,
+        );
         let row_changes = row_changes.map(Update::RowChanged);
         let updates = stream::select(
             stream::select(
@@ -2185,20 +2193,78 @@ impl ThreadScan {
     }
 }
 
-/// Walks the loaded thread replies and finds the threads with replies the user hasn't read: newer
-/// than the thread's own receipt, an unthreaded receipt ("mark as read" reads every thread) and
-/// the user's own latest reply in it. With `collect_replies` (the unread feed), every unread
-/// reply is kept beside the mentions; the counts only need the mentions.
-async fn scan_threads(room: &Room, collect_replies: bool) -> Vec<ThreadScan> {
+async fn receipt_time(
+    room: &Room,
+    thread: &matrix_sdk::ruma::events::receipt::ReceiptThread,
+) -> u64 {
+    use matrix_sdk::ruma::events::receipt::ReceiptType;
+    let own = room.own_user_id();
+    let cache = event_cache_of(room).await.ok().map(|(cache, _)| cache);
+    let mut newest = 0u64;
+    for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
+        if let Ok(Some((event_id, receipt))) =
+            room.load_user_receipt(receipt_type, thread, own).await
+        {
+            let target = match &cache {
+                Some(cache) => cache
+                    .find_event(&event_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|event| {
+                        event
+                            .raw()
+                            .get_field::<u64>("origin_server_ts")
+                            .ok()
+                            .flatten()
+                    }),
+                None => None,
+            };
+            newest = newest.max(
+                target
+                    .or_else(|| receipt.ts.map(|ts| u64::from(ts.0)))
+                    .unwrap_or(0),
+            );
+        }
+    }
+    newest
+}
+
+pub(crate) async fn thread_read_up_to(room: &Room, root: &matrix_sdk::ruma::EventId) -> u64 {
+    use matrix_sdk::ruma::events::receipt::ReceiptThread;
+    let unthreaded = receipt_time(room, &ReceiptThread::Unthreaded).await;
+    receipt_time(room, &ReceiptThread::Thread(root.to_owned()))
+        .await
+        .max(unthreaded)
+}
+
+/// Walks the loaded thread replies (plus any missed replies fetched from the server) and finds the
+/// threads with replies the user hasn't read: newer than the thread's own receipt, an unthreaded
+/// receipt ("mark as read" reads every thread) and the user's own latest reply in it. With
+/// `collect_replies` (the unread feed), every unread reply is kept beside the mentions; the counts
+/// only need the mentions.
+async fn scan_threads(
+    room: &Room,
+    missed: Vec<matrix_sdk::deserialized_responses::TimelineEvent>,
+    collect_replies: bool,
+) -> Vec<ThreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
     let Ok((cache, _handles)) = event_cache_of(room).await else {
         return Vec::new();
     };
-    let Ok(loaded) = cache.events().await else {
-        return Vec::new();
-    };
-    let events: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = loaded
+    let loaded = cache.events().await.unwrap_or_default();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut all = Vec::with_capacity(loaded.len() + missed.len());
+    for event in loaded.into_iter().chain(missed) {
+        if let Some(id) = event.event_id() {
+            if !seen.insert(id.as_str().to_owned()) {
+                continue;
+            }
+        }
+        all.push(event);
+    }
+    let events: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = all
         .iter()
         .filter_map(|event| {
             let actions = event.push_actions().map(<[_]>::to_vec);
@@ -2260,7 +2326,8 @@ async fn scan_threads(room: &Room, collect_replies: bool) -> Vec<ThreadScan> {
     }
 
     let mut found = Vec::new();
-    for (root, replies) in threads {
+    for (root, mut replies) in threads {
+        replies.sort_by_key(|&i| ts_of(&events[i].0));
         let Ok(root_id) = matrix_sdk::ruma::EventId::parse(&root) else {
             continue;
         };
@@ -3226,7 +3293,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
     }
     extras.dm_user_id = partner;
     let threads = if room.state() == RoomState::Joined {
-        scan_threads(room, false).await
+        scan_threads(room, client.server_threads.missed(room.room_id()), false).await
     } else {
         Vec::new()
     };
@@ -3419,7 +3486,7 @@ impl MudrixClient {
         let Some(scan) = scan_unread(&room, MAX_SCANNED_EVENTS, false).await else {
             return Ok(Vec::new());
         };
-        let threads = scan_threads(&room, false).await;
+        let threads = scan_threads(&room, self.server_threads.missed(room.room_id()), false).await;
         let found = merge_mention_events(scan.mentions, &threads, limit as usize);
         let mut mentions = Vec::with_capacity(found.len());
         for (event, timestamp) in found {
@@ -3480,15 +3547,20 @@ impl MudrixClient {
                     && !validated_friendships.contains(room.room_id().as_str())
             })
             .collect();
+        let server_threads = self.server_threads.clone();
         type RoomScan = (Room, Option<UnreadScan>, Vec<ThreadScan>, bool, bool);
         let scanned: Vec<RoomScan> = stream::iter(rooms)
-            .map(|room| async move {
-                let is_direct = !room.direct_targets().is_empty();
-                let muted = is_muted(&room);
-                // A muted DM surfaces only mentions, which the scan collects either way.
-                let main = scan_unread(&room, MAX_SCANNED_EVENTS, is_direct && !muted).await;
-                let threads = scan_threads(&room, true).await;
-                (room, main, threads, is_direct, muted)
+            .map(|room| {
+                let server_threads = server_threads.clone();
+                async move {
+                    let is_direct = !room.direct_targets().is_empty();
+                    let muted = is_muted(&room);
+                    // A muted DM surfaces only mentions, which the scan collects either way.
+                    let main = scan_unread(&room, MAX_SCANNED_EVENTS, is_direct && !muted).await;
+                    let threads =
+                        scan_threads(&room, server_threads.missed(room.room_id()), true).await;
+                    (room, main, threads, is_direct, muted)
+                }
             })
             .buffer_unordered(8)
             .collect()
@@ -3579,15 +3651,17 @@ impl MudrixClient {
         if room.state() != RoomState::Joined {
             return Ok(Vec::new());
         }
-        Ok(scan_threads(&room, false)
-            .await
-            .into_iter()
-            .map(|thread| ThreadUnread {
-                mentions: thread.mentions(),
-                root_event_id: thread.root,
-                unread: thread.unread,
-            })
-            .collect())
+        Ok(
+            scan_threads(&room, self.server_threads.missed(room.room_id()), false)
+                .await
+                .into_iter()
+                .map(|thread| ThreadUnread {
+                    mentions: thread.mentions(),
+                    root_event_id: thread.root,
+                    unread: thread.unread,
+                })
+                .collect(),
+        )
     }
 }
 

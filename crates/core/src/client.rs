@@ -291,6 +291,7 @@ pub struct MudrixClient {
     /// The last few threads' timelines, so reopening or prefetching one is instant
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
     pub(crate) room_timelines: crate::timeline::RoomTimelines,
+    pub(crate) server_threads: Arc<crate::server_threads::ServerThreads>,
     /// Avatar colours already worked out, by `mxc://` URL; `None` when it has none
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
     /// Rooms joined on this device whose state hasn't synced yet
@@ -413,6 +414,7 @@ impl MudrixClient {
             row_changed: tokio::sync::broadcast::channel(16).0,
             thread_timelines: Default::default(),
             room_timelines: Default::default(),
+            server_threads: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
             joined_here: Default::default(),
             settings_sync: Default::default(),
@@ -829,6 +831,7 @@ impl MudrixClient {
         if only_if_wanted && !self.sync_wanted.load(Ordering::SeqCst) {
             return Ok(());
         }
+        self.server_threads.start(&self.client);
         service.start().await;
         self.start_state_sync();
         Ok(())
@@ -868,6 +871,7 @@ impl MudrixClient {
         // `stop_sync_if_token_rejected`, which calls `service.stop()` directly): adopting
         // replacement tokens afterwards must not undo it.
         self.sync_wanted.store(false, Ordering::SeqCst);
+        self.server_threads.stop();
         self.stop_state_sync();
         let service = self.sync.lock().unwrap().clone();
         if let Some(service) = service {

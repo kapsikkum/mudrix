@@ -61,6 +61,7 @@ mod rooms;
 pub mod rpc;
 mod sections;
 mod send_recovery;
+mod server_threads;
 mod session;
 mod settings;
 mod settings_sync;

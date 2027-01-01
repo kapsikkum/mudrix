@@ -1273,6 +1273,8 @@ pub struct RoomTimeline {
     display: tokio::sync::watch::Sender<Option<TimelineDisplay>>,
     /// For a room opened with unread messages: the read marker then, and what followed it
     unread: Option<UnreadSince>,
+    /// Server-side thread counts and latest replies kept current across sync gaps
+    threads: Arc<crate::server_threads::RoomThreads>,
     /// Running file uploads keyed by caller-supplied cancel token
     uploads: Mutex<crate::media_download::Downloads>,
 }
@@ -1548,6 +1550,7 @@ impl MudrixClient {
             ),
         };
         let (focused, unread) = unread_at;
+        let threads = self.server_threads.of(room.room_id());
         Ok(RoomTimeline {
             current,
             paginating,
@@ -1561,6 +1564,7 @@ impl MudrixClient {
             server_previews: self.server_previews.clone(),
             display: tokio::sync::watch::Sender::new(None),
             unread,
+            threads,
             uploads: Mutex::default(),
         })
     }
@@ -2163,8 +2167,7 @@ const RECEIPTABLE_TYPES: [&str; 7] = [
 /// The event, when read receipts may point at it: messages and call rings, not joins or call
 /// state. Thread replies count too: an unthreaded receipt reads everything before it, threads
 /// included.
-fn receiptable(raw: &Raw<AnySyncTimelineEvent>) -> Option<OwnedEventId> {
-    let json: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
+fn receiptable_json(json: &serde_json::Value) -> Option<OwnedEventId> {
     let event_type = json.get("type")?.as_str()?;
     if !RECEIPTABLE_TYPES.contains(&event_type)
         || json.pointer("/unsigned/redacted_because").is_some()
@@ -2172,6 +2175,29 @@ fn receiptable(raw: &Raw<AnySyncTimelineEvent>) -> Option<OwnedEventId> {
         return None;
     }
     OwnedEventId::try_from(json.get("event_id")?.as_str()?).ok()
+}
+
+fn receiptable(raw: &Raw<AnySyncTimelineEvent>) -> Option<OwnedEventId> {
+    let json: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
+    receiptable_json(&json)
+}
+
+/// Asks the server for a thread's newest non-redacted receiptable reply when the cached tail was
+/// rejected (typically because it was deleted without this device seeing the redaction yet).
+async fn server_latest_receiptable(
+    room: &matrix_sdk::Room,
+    root: &EventId,
+) -> Option<OwnedEventId> {
+    let options = RelationsOptions {
+        limit: Some(matrix_sdk::ruma::uint!(20)),
+        include_relations: IncludeRelations::RelationsOfType(RelationType::Thread),
+        ..Default::default()
+    };
+    let page = room.relations(root.to_owned(), options).await.ok()?;
+    page.chunk.iter().find_map(|event| {
+        let json: serde_json::Value = event.raw().deserialize_as_unchecked().ok()?;
+        receiptable_json(&json)
+    })
 }
 
 fn rel_type(raw: &Raw<AnySyncTimelineEvent>) -> Option<String> {
@@ -3012,6 +3038,14 @@ impl RoomTimeline {
             TimelineKind::Main | TimelineKind::Unread | TimelineKind::Event { .. }
         );
         let mut display_changes = self.display.subscribe();
+        let mut server_thread_changes = self.threads.changes();
+        let _server_threads_guard = groupable.then(|| {
+            let threads = self.threads.clone();
+            let room = self.room.clone();
+            matrix_sdk::executor::AbortOnDrop::new(matrix_sdk::executor::spawn(async move {
+                threads.keep_up(&room).await;
+            }))
+        });
         let mut shaper = Shaper::new(groupable, display_changes.borrow_and_update().clone());
         let mut deleted_replies = DeletedReplies::default();
         let mut ends_without_updates = 0;
@@ -3118,7 +3152,7 @@ impl RoomTimeline {
                     own.cloned(),
                 ));
             }
-            let entries: Vec<TimelineEntry> = items
+            let mut entries: Vec<TimelineEntry> = items
                 .iter()
                 .map(|item| {
                     deleted_replies
@@ -3128,6 +3162,11 @@ impl RoomTimeline {
                 })
                 .collect();
             drop(personas);
+            if groupable {
+                for entry in &mut entries {
+                    self.threads.apply_entry(&self.room, entry).await;
+                }
+            }
             if let Some(root) = &self.thread_root {
                 shaper.deleted.update(&self.room, root, &entries).await;
             }
@@ -3145,6 +3184,7 @@ impl RoomTimeline {
                     Diffs(Option<Vec<VectorDiff<Arc<TimelineItem>>>>),
                     DisplayChanged,
                     ThreadCounts(Vec<(OwnedEventId, u32)>),
+                    ServerThreads,
                     PollUpdated(OwnedEventId, PollView),
                     PollEvent(OwnedEventId, serde_json::Value),
                 }
@@ -3155,6 +3195,12 @@ impl RoomTimeline {
                             Some(counts) => counts,
                             None => std::future::pending().await,
                         }
+                    });
+                    let server_threads = std::pin::pin!(async {
+                        if groupable && server_thread_changes.changed().await.is_ok() {
+                            return;
+                        }
+                        std::future::pending::<()>().await;
                     });
                     let poll_loaded = std::pin::pin!(async {
                         match poll_updates.next().await {
@@ -3171,7 +3217,7 @@ impl RoomTimeline {
                     match select(
                         stream.next(),
                         select(
-                            select(display_changed, counted),
+                            select(display_changed, select(counted, server_threads)),
                             select(poll_loaded, poll_arrived),
                         ),
                     )
@@ -3181,9 +3227,14 @@ impl RoomTimeline {
                         Either::Right((Either::Left((Either::Left(_), _)), _)) => {
                             Wake::DisplayChanged
                         }
-                        Either::Right((Either::Left((Either::Right((counts, _)), _)), _)) => {
-                            Wake::ThreadCounts(counts)
-                        }
+                        Either::Right((
+                            Either::Left((Either::Right((Either::Left((counts, _)), _)), _)),
+                            _,
+                        )) => Wake::ThreadCounts(counts),
+                        Either::Right((
+                            Either::Left((Either::Right((Either::Right(_), _)), _)),
+                            _,
+                        )) => Wake::ServerThreads,
                         Either::Right((
                             Either::Right((Either::Left(((poll_id, view), _)), _)),
                             _,
@@ -3215,14 +3266,37 @@ impl RoomTimeline {
                             };
                             let item = &shown[index];
                             let personas = persona_lookup(&shown, &outside);
-                            let update = shaper.apply(vec![ListDiff::Set {
-                                index,
-                                value: echoes
-                                    .entry(item, own, &personas)
-                                    .with_call(calls.get(item_id(item)))
-                                    .with_replies(threads.replies(item))
-                                    .with_poll(polls.poll_view(item)),
-                            }]);
+                            let mut value = echoes
+                                .entry(item, own, &personas)
+                                .with_call(calls.get(item_id(item)))
+                                .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item));
+                            if groupable {
+                                self.threads.apply_entry(&self.room, &mut value).await;
+                            }
+                            let update = shaper.apply(vec![ListDiff::Set { index, value }]);
+                            if !update.is_empty() {
+                                on_update(update);
+                            }
+                        }
+                        continue;
+                    }
+                    Wake::ServerThreads => {
+                        let mut updated = Vec::new();
+                        let personas = persona_lookup(&shown, &outside);
+                        for (index, item) in shown.iter().enumerate() {
+                            let id = item_id(item);
+                            let mut value = deleted_replies
+                                .hide(echoes.entry(item, own, &personas))
+                                .with_call(calls.get(id))
+                                .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item));
+                            if self.threads.apply_entry(&self.room, &mut value).await {
+                                updated.push(ListDiff::Set { index, value });
+                            }
+                        }
+                        if !updated.is_empty() {
+                            let update = shaper.apply(updated);
                             if !update.is_empty() {
                                 on_update(update);
                             }
@@ -3253,14 +3327,15 @@ impl RoomTimeline {
                         };
                         let item = &shown[index];
                         let personas = persona_lookup(&shown, &outside);
-                        let update = shaper.apply(vec![ListDiff::Set {
-                            index,
-                            value: deleted_replies
-                                .hide(echoes.entry(item, own, &personas))
-                                .with_call(calls.get(item_id(item)))
-                                .with_replies(threads.replies(item))
-                                .with_poll(polls.poll_view(item)),
-                        }]);
+                        let mut value = deleted_replies
+                            .hide(echoes.entry(item, own, &personas))
+                            .with_call(calls.get(item_id(item)))
+                            .with_replies(threads.replies(item))
+                            .with_poll(polls.poll_view(item));
+                        if groupable {
+                            self.threads.apply_entry(&self.room, &mut value).await;
+                        }
+                        let update = shaper.apply(vec![ListDiff::Set { index, value }]);
                         if !update.is_empty() {
                             on_update(update);
                         }
@@ -3334,6 +3409,28 @@ impl RoomTimeline {
                             .with_poll(polls.poll_view(item)),
                     });
                 }
+                if groupable {
+                    for diff in &mut mapped {
+                        match diff {
+                            ListDiff::Reset { values } | ListDiff::Append { values } => {
+                                for value in values {
+                                    self.threads.apply_entry(&self.room, value).await;
+                                }
+                            }
+                            ListDiff::PushFront { value }
+                            | ListDiff::PushBack { value }
+                            | ListDiff::Insert { value, .. }
+                            | ListDiff::Set { value, .. } => {
+                                self.threads.apply_entry(&self.room, value).await;
+                            }
+                            ListDiff::Remove { .. }
+                            | ListDiff::PopFront
+                            | ListDiff::PopBack
+                            | ListDiff::Truncate { .. }
+                            | ListDiff::Clear => {}
+                        }
+                    }
+                }
                 if let Some(root) = self.thread_root.as_ref().filter(|_| moved) {
                     let flat = std::mem::take(&mut shaper.flat);
                     shaper.deleted.update(&self.room, root, &flat).await;
@@ -3352,14 +3449,15 @@ impl RoomTimeline {
                         let id = item_id(item);
                         let tile = fresh.get(id);
                         if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                            tiles.push(ListDiff::Set {
-                                index,
-                                value: echoes
-                                    .entry(item, own, &personas)
-                                    .with_call(tile)
-                                    .with_replies(threads.replies(item))
-                                    .with_poll(polls.poll_view(item)),
-                            });
+                            let mut value = echoes
+                                .entry(item, own, &personas)
+                                .with_call(tile)
+                                .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item));
+                            if groupable {
+                                self.threads.apply_entry(&self.room, &mut value).await;
+                            }
+                            tiles.push(ListDiff::Set { index, value });
                         }
                     }
                     if !tiles.is_empty() {
@@ -4453,33 +4551,59 @@ impl RoomTimeline {
             return mark_room_read(room, private, &self.row_changed, false).await;
         };
         use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType as StoredReceiptType};
-        let latest = self.timeline().items().await.iter().rev().find_map(|item| {
-            item.as_event()
-                .and_then(|event| event.original_json())
-                .and_then(receiptable)
-        });
-        let Some(event_id) = latest else {
-            return Ok(());
-        };
         let (receipt, stored) = if private {
             (ReceiptType::ReadPrivate, StoredReceiptType::ReadPrivate)
         } else {
             (ReceiptType::Read, StoredReceiptType::Read)
         };
         let thread = ReceiptThread::Thread(root.clone());
-        let current = room
-            .load_user_receipt(stored.clone(), &thread, room.own_user_id())
-            .await?
-            .map(|(id, _)| id);
-        if current.as_ref() != Some(&event_id) {
-            room.send_single_receipt(receipt, thread.clone(), event_id.clone())
-                .await?;
-            // The thread's unread count and the room's row read the stored receipt: save it now
-            // rather than at its sync echo
-            store_own_receipt(room, stored, thread, event_id).await;
-            let _ = self.row_changed.send(room.room_id().to_owned());
-        }
+        let mut refused = None;
+        let mut fallback = None;
+        let event_id = loop {
+            let candidate = match fallback.take() {
+                Some(id) => Some(id),
+                None => self.latest_receiptable().await,
+            };
+            let Some(event_id) = candidate else {
+                return Ok(());
+            };
+            let current = room
+                .load_user_receipt(stored.clone(), &thread, room.own_user_id())
+                .await?
+                .map(|(id, _)| id);
+            if current.as_ref() == Some(&event_id) {
+                return Ok(());
+            }
+            match room
+                .send_single_receipt(receipt.clone(), thread.clone(), event_id.clone())
+                .await
+            {
+                Ok(()) => break event_id,
+                // The server refuses a receipt targeting a reply redacted without us noticing.
+                Err(error) if error.as_client_api_error().is_some() && refused.is_none() => {
+                    refused = Some(event_id);
+                    let next = server_latest_receiptable(room, root).await;
+                    if next.is_none() || next == refused {
+                        return Err(error.into());
+                    }
+                    fallback = next;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        };
+        // The thread's unread count and the room's row read the stored receipt: save it now
+        // rather than at its sync echo
+        store_own_receipt(room, stored, thread, event_id).await;
+        let _ = self.row_changed.send(room.room_id().to_owned());
         Ok(())
+    }
+
+    async fn latest_receiptable(&self) -> Option<OwnedEventId> {
+        self.timeline().items().await.iter().rev().find_map(|item| {
+            item.as_event()
+                .and_then(|event| event.original_json())
+                .and_then(receiptable)
+        })
     }
 
     /// Tells the room the user is (or stopped) typing. Does nothing in a thread: typing notices
