@@ -15,6 +15,7 @@ import {
 import { STORAGE_KEY_OIDC_CLIENT_ID_PREFIX } from '@/const/storageKeys';
 import { isDesktop, signInInBrowser } from '@/bridge/desktop';
 import { publicUrl, ROUTER_BASENAME } from '@/util/publicUrl';
+import { appInfoFor } from './appInfo';
 
 let ready: Promise<unknown> | null = null;
 
@@ -262,12 +263,13 @@ async function signInWithBrowser(
   }
 }
 
-export const appInfo = () => ({
-  name: 'Mudrix',
-  // Servers only accept a public https client URI, so local builds use the homepage
-  clientUri:
-    isDesktop || location.protocol !== 'https:' ? import.meta.env.APP_HOME_URL : location.origin,
-});
+export const appInfo = () =>
+  appInfoFor({
+    isDesktop,
+    protocol: location.protocol,
+    origin: location.origin,
+    homeUrl: import.meta.env.APP_HOME_URL,
+  });
 
 /** Removes an account locally (also used when the server ended the session) */
 export async function forgetAccount(userId: string): Promise<string | null> {

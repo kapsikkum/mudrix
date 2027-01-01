@@ -64,7 +64,11 @@ final class MatrixSession: ObservableObject {
     /// registrations made before the rename still redirect on (the one `ASWebAuthenticationSession`
     /// watches, since it takes one scheme).
     static let urlSchemes: Set<String> = shareSchemes.union([callbackScheme])
-    static let app = AppInfo(name: "Mudrix", clientUri: "https://github.com/kapsikkum/mudrix")
+    static let app = AppInfo(
+        name: "Mudrix",
+        clientUri: "https://github.com/kapsikkum/mudrix",
+        logoUri: "https://github.com/kapsikkum/mudrix/raw/main/apps/desktop/src-tauri/icons/icon.png"
+    )
 
     var requireClient: MudrixClient {
         get throws {

@@ -1114,6 +1114,81 @@ mod tests {
         assert_ne!(nonce, new_sso_nonce().unwrap());
     }
 
+    #[test]
+    fn oauth_registration_includes_the_logo_without_changing_redirects_or_grants() {
+        let app = AppInfo {
+            name: "Mudrix".into(),
+            client_uri: "https://github.com/kapsikkum/mudrix".into(),
+            logo_uri: Some(
+                "https://github.com/kapsikkum/mudrix/raw/main/apps/desktop/src-tauri/icons/icon.png"
+                    .into(),
+            ),
+            policy_uri: None,
+            tos_uri: None,
+        };
+        let redirect = parse_url("https://app.example/auth/callback").unwrap();
+        let registration = registration_data(
+            &app,
+            ApplicationType::Web,
+            vec![OAuthGrantType::AuthorizationCode {
+                redirect_uris: vec![redirect],
+            }],
+        )
+        .unwrap();
+        let metadata: serde_json::Value =
+            serde_json::from_str(registration.metadata.json().get()).unwrap();
+        assert_eq!(metadata["client_name"], json!("Mudrix"));
+        assert_eq!(
+            metadata["client_uri"],
+            json!("https://github.com/kapsikkum/mudrix")
+        );
+        assert_eq!(
+            metadata["logo_uri"],
+            json!("https://github.com/kapsikkum/mudrix/raw/main/apps/desktop/src-tauri/icons/icon.png")
+        );
+        assert_eq!(
+            metadata["redirect_uris"],
+            json!(["https://app.example/auth/callback"])
+        );
+        assert_eq!(metadata["application_type"], json!("web"));
+        assert_eq!(metadata["token_endpoint_auth_method"], json!("none"));
+        assert_eq!(
+            metadata["grant_types"],
+            json!(["authorization_code", "refresh_token"])
+        );
+        assert!(registration.static_registrations.is_none());
+    }
+
+    #[test]
+    fn oauth_registration_omits_an_absent_logo_and_rejects_a_bad_logo_url() {
+        let mut app = AppInfo {
+            name: "Mudrix".into(),
+            client_uri: "https://github.com/kapsikkum/mudrix".into(),
+            logo_uri: None,
+            policy_uri: None,
+            tos_uri: None,
+        };
+        let registration = registration_data(
+            &app,
+            ApplicationType::Native,
+            vec![OAuthGrantType::DeviceCode],
+        )
+        .unwrap();
+        let metadata: serde_json::Value =
+            serde_json::from_str(registration.metadata.json().get()).unwrap();
+        assert!(metadata.get("logo_uri").is_none());
+
+        app.logo_uri = Some("not a url".into());
+        assert!(matches!(
+            registration_data(
+                &app,
+                ApplicationType::Native,
+                vec![OAuthGrantType::DeviceCode],
+            ),
+            Err(Error::InvalidId(_))
+        ));
+    }
+
     /// A homeserver with OAuth sign-in: `msc4108` in its flags, and what the MSC4388 endpoint says
     #[cfg(not(target_arch = "wasm32"))]
     async fn qr_support(msc4108: bool, can_create: Option<bool>) -> (bool, bool) {
