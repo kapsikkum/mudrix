@@ -4,6 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, MudrixClient } from '@mudrix/core';
 import {
+  CaretDownIcon,
   XIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
@@ -22,7 +23,11 @@ import { Composer } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
 import { MessageSkeleton, MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
-import { chatDropZone } from '@/app/features/timeline/Timeline.css';
+import {
+  chatDropZone,
+  scrollToBottomAnchor,
+  scrollToBottomBtn,
+} from '@/app/features/timeline/Timeline.css';
 import { entryEventId, personaColorId } from '@/app/features/timeline/message/entry';
 import {
   threadLastSeenAtom,
@@ -73,6 +78,9 @@ const OLDER_SKELETON_LINES = [45, 65];
 /** How close to the bottom counts as reading the newest reply; matches the room timeline. */
 const AT_BOTTOM_PX = 4;
 const FLASH_MS = 1600;
+/** How far up, and for how long, before the jump to latest button shows; as in the room timeline */
+const JUMP_BUTTON_PX = 100;
+const JUMP_BUTTON_DELAY_MS = 1000;
 /** How long a message the core found may take to show up in the list */
 const JUMP_TIMEOUT_MS = 5000;
 
@@ -402,6 +410,13 @@ export function ThreadPanel({
   const [flashEventId, setFlashEventId] = useState<string | null>(null);
   // Older replies load right below the root, so they wait while it is being read
   const heldAtRootRef = useRef(false);
+  const jumpRequestRef = useRef(0);
+  const endRef = useRef<HTMLSpanElement>(null);
+  const jumpButtonRef = useRef<HTMLButtonElement>(null);
+  const [showJumpButton, setShowJumpButton] = useState(false);
+  // From pressing the button until scrolling up again
+  const [followLatest, setFollowLatest] = useState(false);
+  const lastTopRef = useRef(0);
 
   const showOlder = useCallback(() => {
     const el = replyListRef.current;
@@ -421,6 +436,7 @@ export function ThreadPanel({
     heldAtRootRef.current = false;
     setJump(null);
     setFlashEventId(null);
+    setFollowLatest(false);
   }, [roomId, rootEventId]);
 
   // Stays at the newest reply, and keeps what is being read in place as older replies show
@@ -435,6 +451,58 @@ export function ThreadPanel({
     }
   }, [items, loaded, outgoing.length]);
 
+  useEffect(() => {
+    const root = replyListRef.current;
+    const end = endRef.current;
+    if (!root || !end) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new IntersectionObserver(
+      (changes) => {
+        clearTimeout(timer);
+        if (!changes[changes.length - 1].isIntersecting) {
+          timer = setTimeout(() => setShowJumpButton(true), JUMP_BUTTON_DELAY_MS);
+          return;
+        }
+        // The button goes away: keyboard focus moves on to the newest reply instead of getting lost
+        if (jumpButtonRef.current?.matches(':focus-visible')) {
+          const rows = root.querySelectorAll<HTMLElement>('[data-event-id] > [tabindex="0"]');
+          rows[rows.length - 1]?.focus({ preventScroll: true });
+        }
+        setShowJumpButton(false);
+      },
+      { root, rootMargin: `${JUMP_BUTTON_PX}px` }
+    );
+    observer.observe(end);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      setShowJumpButton(false);
+    };
+  }, [loaded, roomId, rootEventId]);
+
+  const handleJumpToLatest = useCallback(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    // A jump to an older message that is still loading must not pull the view back up
+    jumpRequestRef.current += 1;
+    setJump(null);
+    keepFromBottomRef.current = null;
+    stickToBottomRef.current = true;
+    setFollowLatest(true);
+    el.scrollTop = el.scrollHeight;
+  }, []);
+
+  // Pictures and previews that load after the jump push the newest reply down
+  useEffect(() => {
+    const el = replyListRef.current;
+    if (!el || !followLatest) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    for (const child of el.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [followLatest, items, outgoing.length]);
+
   const timelineRef = useRef(timeline);
   // Empty once the thread is closed, so a jump still loading then goes nowhere
   useEffect(() => {
@@ -445,13 +513,14 @@ export function ThreadPanel({
   }, [timeline]);
   const handleJumpToEvent = useCallback(
     async (eventId: string) => {
+      const request = ++jumpRequestRef.current;
       if (allItems.some((item) => item.event.eventId === eventId)) {
         setJump({ eventId, smooth: true });
         return;
       }
       if (!timeline) return;
       const inThread = await timeline.showInThread(eventId).catch(() => null);
-      if (timelineRef.current !== timeline) return;
+      if (timelineRef.current !== timeline || jumpRequestRef.current !== request) return;
       if (inThread === null) toast.error(t('timeline.messageNotFound'));
       else if (inThread) setJump({ eventId, smooth: false });
       else onJumpToRoomEvent(eventId);
@@ -504,14 +573,19 @@ export function ThreadPanel({
   const onReplyListScroll = useCallback(() => {
     const el = replyListRef.current;
     if (!el) return;
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const scrolledUp = el.scrollTop < lastTopRef.current && fromBottom > AT_BOTTOM_PX;
+    lastTopRef.current = el.scrollTop;
+    if (scrolledUp) setFollowLatest(false);
+    // Rows can grow before the jump's own scroll event arrives; that is not scrolling up
+    stickToBottomRef.current = fromBottom < 40 || (followLatest && !scrolledUp);
     if (flashEventId) return;
     heldAtRootRef.current = false;
     if (el.scrollTop < LOAD_OLDER_MARGIN) {
       emptyRefillsRef.current.count = 0;
       showOlder();
     }
-  }, [flashEventId, showOlder]);
+  }, [flashEventId, followLatest, showOlder]);
 
   return (
     <aside
@@ -680,6 +754,22 @@ export function ThreadPanel({
             />
             {replyCount === 0 && outgoing.length === 0 && (
               <div className={css.threadEmpty}>{t('timeline.threadEmpty')}</div>
+            )}
+            <span ref={endRef} />
+          </div>
+          <div className={scrollToBottomAnchor}>
+            {showJumpButton && (
+              <Tooltip content={t('timeline.jumpToLatest')} placement="left">
+                <button
+                  ref={jumpButtonRef}
+                  type="button"
+                  className={scrollToBottomBtn}
+                  onClick={handleJumpToLatest}
+                  aria-label={t('timeline.jumpToLatest')}
+                >
+                  <CaretDownIcon size={18} />
+                </button>
+              </Tooltip>
             )}
           </div>
         </ImagePacksProvider>
