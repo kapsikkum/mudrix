@@ -1222,7 +1222,8 @@
       "cancel": "Discard recording",
       "send": "Send voice message",
       "sendFailed": "Failed to send voice message: {{error}}",
-      "playFailed": "Could not play recording: {{error}}"
+      "playFailed": "Could not play recording: {{error}}",
+      "micPermission": "Allow microphone access for Mudrix in Settings to record voice messages."
     },
     "favourites": "Favourites",
     "noFavourites": "No favourites yet - tap the star on any GIF to see it here",

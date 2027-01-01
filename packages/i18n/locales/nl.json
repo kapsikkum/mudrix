@@ -1222,7 +1222,8 @@
       "cancel": "Opname verwerpen",
       "send": "Spraakbericht verzenden",
       "sendFailed": "Spraakbericht verzenden mislukt: {{error}}",
-      "playFailed": "Opname kon niet worden afgespeeld: {{error}}"
+      "playFailed": "Opname kon niet worden afgespeeld: {{error}}",
+      "micPermission": "Sta microfoontoegang voor Mudrix toe in Instellingen om spraakberichten op te nemen."
     },
     "favourites": "Favorieten",
     "noFavourites": "Nog geen favorieten - tik op de ster bij een GIF om die hier te zien",

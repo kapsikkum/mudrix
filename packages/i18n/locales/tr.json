@@ -1222,7 +1222,8 @@
       "cancel": "Kaydı sil",
       "send": "Sesli mesajı gönder",
       "sendFailed": "Sesli mesaj gönderilemedi: {{error}}",
-      "playFailed": "Kayıt oynatılamadı: {{error}}"
+      "playFailed": "Kayıt oynatılamadı: {{error}}",
+      "micPermission": "Sesli mesaj kaydetmek için Ayarlar’dan Mudrix için mikrofon erişimine izin verin."
     },
     "favourites": "Favoriler",
     "noFavourites": "Henüz favori yok - herhangi bir GIF'teki yıldıza dokunun, burada görünsün",

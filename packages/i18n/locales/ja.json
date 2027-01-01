@@ -1222,7 +1222,8 @@
       "cancel": "録音を破棄",
       "send": "ボイスメッセージを送信",
       "sendFailed": "ボイスメッセージの送信に失敗しました: {{error}}",
-      "playFailed": "録音を再生できませんでした: {{error}}"
+      "playFailed": "録音を再生できませんでした: {{error}}",
+      "micPermission": "音声メッセージを録音するには、設定でMudrixのマイクへのアクセスを許可してください。"
     },
     "favourites": "お気に入り",
     "noFavourites": "お気に入りはまだありません。GIFの星印をタップするとここに表示されます",

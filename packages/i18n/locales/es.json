@@ -1222,7 +1222,8 @@
       "cancel": "Descartar grabación",
       "send": "Enviar mensaje de voz",
       "sendFailed": "No se pudo enviar el mensaje de voz: {{error}}",
-      "playFailed": "No se pudo reproducir la grabación: {{error}}"
+      "playFailed": "No se pudo reproducir la grabación: {{error}}",
+      "micPermission": "Permite el acceso al micrófono para Mudrix en Ajustes para grabar mensajes de voz."
     },
     "favourites": "Favoritos",
     "noFavourites": "Aún no hay favoritos: pulsa la estrella de cualquier GIF para verlo aquí",

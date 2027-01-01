@@ -1222,7 +1222,8 @@
       "cancel": "Abandonner l'enregistrement",
       "send": "Envoyer le message vocal",
       "sendFailed": "Échec de l'envoi du message vocal : {{error}}",
-      "playFailed": "Impossible de lire l'enregistrement : {{error}}"
+      "playFailed": "Impossible de lire l'enregistrement : {{error}}",
+      "micPermission": "Autorisez l'accès au microphone pour Mudrix dans les Réglages afin d'enregistrer des messages vocaux."
     },
     "favourites": "Favoris",
     "noFavourites": "Aucun favori pour le moment : appuyez sur l'étoile d'un GIF pour le retrouver ici",
