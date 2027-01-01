@@ -28,7 +28,7 @@ import chat.mudrix.tokens.WZ
 
 /** Records a voice message (AAC in MP4) with a live loudness waveform */
 class VoiceRecorder(private val context: Context, private val scope: CoroutineScope) {
-    enum class State { idle, requesting, recording, paused, denied, failed }
+    enum class State { idle, requesting, recording, paused, recorded, denied, failed }
 
     data class Recording(val file: File, val duration: Double, val waveform: List<Float>)
 
@@ -36,6 +36,10 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
     var elapsed by mutableStateOf(0.0)
         private set
     var samples by mutableStateOf(listOf<Float>())
+        private set
+    var recording by mutableStateOf<Recording?>(null)
+        private set
+    var playback = AudioPlayback(scope)
         private set
 
     private var recorder: MediaRecorder? = null
@@ -75,7 +79,7 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
             }
         } catch (e: Exception) {
             file.delete()
-            reset()
+            releaseRecorder()
             state = State.failed
         }
     }
@@ -87,7 +91,7 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
                 recorder.pause()
                 recordedMs += System.currentTimeMillis() - resumedAt
                 state = State.paused
-            } else {
+            } else if (state == State.paused) {
                 AudioPlayback.pauseCurrent()
                 recorder.resume()
                 resumedAt = System.currentTimeMillis()
@@ -96,23 +100,42 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
         }
     }
 
-    fun finish(): Recording? {
-        val recorder = recorder ?: return null
-        val file = file ?: return null
+    /** Stops recording and keeps the clip ready to play back before sending */
+    fun stop() {
+        val recorder = recorder ?: return
+        val file = file ?: return
         val duration = currentMs() / 1000.0
         val stopped = runCatching { recorder.stop() }.isSuccess
-        reset()
+        releaseRecorder()
         if (!stopped) {
             file.delete()
-            return null
+            state = State.idle
+            return
         }
-        return Recording(file, duration, resample(samples, 100))
+        playback.release()
+        playback = AudioPlayback(scope)
+        recording = Recording(file, duration, resample(samples, 100))
+        state = State.recorded
+    }
+
+    /** Hands over the recording to send; the file is the caller's from then on */
+    fun take(): Recording? {
+        val taken = recording ?: return null
+        playback.release()
+        recording = null
+        state = State.idle
+        return taken
     }
 
     fun cancel() {
-        runCatching { recorder?.stop() }
-        file?.delete()
-        reset()
+        if (recorder != null) {
+            runCatching { recorder?.stop() }
+            file?.delete()
+            releaseRecorder()
+        } else {
+            take()?.file?.delete()
+        }
+        state = State.idle
     }
 
     /** The composer going away: nothing may keep recording (or its file) past it */
@@ -122,13 +145,12 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
         elapsed = 0.0
     }
 
-    private fun reset() {
+    private fun releaseRecorder() {
         ticker?.cancel()
         ticker = null
         recorder?.release()
         recorder = null
         file = null
-        state = State.idle
     }
 
     private fun currentMs(): Long =
