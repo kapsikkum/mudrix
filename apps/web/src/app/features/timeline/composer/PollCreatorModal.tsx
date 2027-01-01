@@ -143,13 +143,22 @@ export function PollCreatorModal({
         msgtype: 'm.text',
       },
       kind: unstableKind,
-      [stableKind]: stableKind,
       max_selections: 1,
       answers: pollAnswers.map((a) => ({
         id: a.id,
         'm.text': a.text,
         'org.matrix.msc1767.text': a.text,
         body: a.text,
+      })),
+    };
+
+    const stablePollBlock = {
+      question: { 'm.text': [{ body: questionText, mimetype: 'text/plain' }] },
+      kind: stableKind,
+      max_selections: 1,
+      answers: pollAnswers.map((a) => ({
+        'm.id': a.id,
+        'm.text': [{ body: a.text, mimetype: 'text/plain' }],
       })),
     };
 
@@ -160,24 +169,38 @@ export function PollCreatorModal({
     try {
       if (isEditing && editEventId) {
         const targetId = await resolveRelationTarget(client, roomId, editEventId);
-        // Edit mode: send m.replace with updated poll content
-        const content: Record<string, unknown> = {
-          'm.new_content': {
-            [M_POLL_START.name]: pollSubcontent,
-            [M_POLL_START.altName]: pollSubcontent,
-            'org.matrix.msc1767.text': fallbackBody,
-            body: fallbackBody,
-            msgtype: 'm.text',
-          },
-          'm.relates_to': {
-            rel_type: 'm.replace',
-            event_id: targetId,
-          },
-          body: `* ${fallbackBody}`,
-          msgtype: 'm.text',
-        };
+        const source = await client.eventSource(roomId, targetId).catch(() => null);
+        const targetEvent = (source?.decrypted ?? source?.original) as { type?: unknown } | null;
+        const isStable = targetEvent?.type === M_POLL_START.altName;
+        const content: Record<string, unknown> = isStable
+          ? {
+              'm.new_content': {
+                'm.poll': stablePollBlock,
+                'm.text': [{ body: fallbackBody, mimetype: 'text/plain' }],
+              },
+              'm.relates_to': {
+                rel_type: 'm.replace',
+                event_id: targetId,
+              },
+              'm.poll': stablePollBlock,
+              'm.text': [{ body: `* ${fallbackBody}`, mimetype: 'text/plain' }],
+            }
+          : {
+              'm.new_content': {
+                [M_POLL_START.name]: pollSubcontent,
+                'org.matrix.msc1767.text': fallbackBody,
+                body: fallbackBody,
+                msgtype: 'm.text',
+              },
+              'm.relates_to': {
+                rel_type: 'm.replace',
+                event_id: targetId,
+              },
+              body: `* ${fallbackBody}`,
+              msgtype: 'm.text',
+            };
         const timeline = await getTimeline();
-        await timeline.sendEvent(M_POLL_START.name, content);
+        await timeline.sendEvent(isStable ? M_POLL_START.altName : M_POLL_START.name, content);
       } else {
         // Create mode: send fresh poll
         const timeline = await getTimeline();

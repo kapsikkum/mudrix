@@ -1,12 +1,14 @@
+use std::collections::{HashMap, HashSet};
 use std::{collections::VecDeque, sync::Mutex};
 
 use matrix_sdk::ruma::{
     events::{
-        poll::start::PollKind,
+        message::TextContentBlock,
+        poll::start::{PollContentBlock, PollKind},
         room::message::{FormattedBody, MessageFormat, MessageType},
     },
     html::{Html, ListBehavior, PropertiesNames, SanitizerConfig},
-    UserId,
+    OwnedUserId, UserId,
 };
 use matrix_sdk_crypto::types::events::UtdCause;
 use matrix_sdk_ui::timeline::{
@@ -961,13 +963,21 @@ pub(crate) fn content_with_fallback(
                 .to_owned(),
             },
             MsgLikeKind::Other(other) if other.event_type().to_string() == "m.poll.start" => {
-                fallback_text(raw_content).map_or(EntryContent::Other, |body| EntryContent::Text {
-                    body,
-                    html: None,
-                    rich: None,
-                    masked: None,
-                    editable: None,
-                })
+                if let Some(block) = parse_stable_poll(raw_content) {
+                    EntryContent::Poll {
+                        poll: poll_view_from_block(&block, None, own_user, false),
+                    }
+                } else {
+                    fallback_text(raw_content).map_or(EntryContent::Other, |body| {
+                        EntryContent::Text {
+                            body,
+                            html: None,
+                            rich: None,
+                            masked: None,
+                            editable: None,
+                        }
+                    })
+                }
             }
             _ => EntryContent::Other,
         },
@@ -1039,6 +1049,56 @@ pub(crate) fn content_with_fallback(
     }
 }
 
+pub(crate) fn text_block_plain(text: &TextContentBlock) -> String {
+    text.find_plain()
+        .or_else(|| text.first().map(|r| r.body.as_str()))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+pub(crate) fn parse_stable_poll(raw_content: Option<&Value>) -> Option<PollContentBlock> {
+    let block = raw_content?.get("m.poll")?;
+    serde_json::from_value(block.clone()).ok()
+}
+
+pub(crate) fn poll_view_from_block(
+    block: &PollContentBlock,
+    votes: Option<&HashMap<String, HashSet<OwnedUserId>>>,
+    own_user: Option<&UserId>,
+    ended: bool,
+) -> PollView {
+    let my_votes = match (votes, own_user) {
+        (Some(votes), Some(own)) => block
+            .answers
+            .iter()
+            .filter(|a| votes.get(&a.id).is_some_and(|voters| voters.contains(own)))
+            .map(|a| a.id.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    let total_votes = votes.map_or(0, |votes| {
+        let voters: HashSet<&OwnedUserId> = votes.values().flatten().collect();
+        voters.len()
+    });
+    PollView {
+        question: text_block_plain(&block.question.text),
+        undisclosed: block.kind == PollKind::Undisclosed,
+        max_selections: u64::from(block.max_selections).max(1),
+        answers: block
+            .answers
+            .iter()
+            .map(|a| PollAnswerView {
+                id: a.id.clone(),
+                text: text_block_plain(&a.text),
+                votes: votes.and_then(|v| v.get(&a.id)).map_or(0, HashSet::len),
+            })
+            .collect(),
+        my_votes,
+        total_votes,
+        ended,
+    }
+}
+
 /// The plain-text fallback of extensible events (stable polls)
 fn fallback_text(content: Option<&Value>) -> Option<String> {
     let content = content?;
@@ -1058,8 +1118,12 @@ fn fallback_text(content: Option<&Value>) -> Option<String> {
 }
 
 /// A one-line plain-text summary, for reply previews and notifications
-pub(crate) fn summary_of(content: &TimelineItemContent, fallback: Option<&str>) -> String {
-    match content_with_fallback(content, None, None, fallback) {
+pub(crate) fn summary_of_with_raw(
+    content: &TimelineItemContent,
+    raw: Option<&Value>,
+    fallback: Option<&str>,
+) -> String {
+    match content_with_fallback(content, None, raw, fallback) {
         EntryContent::Text { body, rich, .. }
         | EntryContent::Notice { body, rich, .. }
         | EntryContent::Emote { body, rich, .. } => rich
@@ -1094,9 +1158,10 @@ pub(crate) fn summary_of(content: &TimelineItemContent, fallback: Option<&str>) 
 }
 
 /// `persona`: the replied-to message's per-message profile, if it's loaded and has one
-pub(crate) fn reply_preview(
+pub(crate) fn reply_preview_with_raw(
     details: &InReplyToDetails,
     persona: Option<PersonaView>,
+    raw: Option<&Value>,
 ) -> ReplyPreview {
     let event_id = details.event_id.to_string();
     match &details.event {
@@ -1109,8 +1174,8 @@ pub(crate) fn reply_preview(
                     TimelineDetails::Ready(profile) => profile.display_name.clone(),
                     _ => None,
                 },
-                summary: summary_of(&event.content, fallback),
-                content: Box::new(content_with_fallback(&event.content, None, None, fallback)),
+                summary: summary_of_with_raw(&event.content, raw, fallback),
+                content: Box::new(content_with_fallback(&event.content, None, raw, fallback)),
                 persona,
             }
         }
@@ -1406,6 +1471,94 @@ mod tests {
         assert_eq!(
             markdown_to_html("[smh](https://a.b)").as_deref(),
             Some(r#"<a href="https://a.b">smh</a>"#)
+        );
+    }
+
+    fn stable_poll_item() -> TimelineItemContent {
+        use matrix_sdk_ui::timeline::{MsgLikeContent, OtherMessageLike};
+        TimelineItemContent::MsgLike(MsgLikeContent {
+            kind: MsgLikeKind::Other(OtherMessageLike::from_event_type("m.poll.start".into())),
+            thread_root: None,
+            in_reply_to: None,
+            thread_summary: None,
+        })
+    }
+
+    #[test]
+    fn parses_disclosed_and_undisclosed_stable_polls() {
+        let disclosed = serde_json::json!({
+            "type": "m.poll.start",
+            "content": {
+                "m.poll": {
+                    "question": { "m.text": [{ "body": "Lunch?", "mimetype": "text/plain" }] },
+                    "kind": "m.disclosed",
+                    "max_selections": 2,
+                    "answers": [
+                        { "m.id": "a", "m.text": [{ "body": "Tacos" }] },
+                        { "m.id": "b", "m.text": [{ "body": "Ramen" }] },
+                    ]
+                },
+                "m.text": [{ "body": "Lunch?" }]
+            }
+        });
+        let EntryContent::Poll { poll } =
+            content_with_fallback(&stable_poll_item(), None, Some(&disclosed), None)
+        else {
+            panic!("expected Poll");
+        };
+        assert_eq!(poll.question, "Lunch?");
+        assert!(!poll.undisclosed);
+        assert_eq!(poll.max_selections, 2);
+        assert_eq!(
+            poll.answers
+                .iter()
+                .map(|a| (a.id.as_str(), a.text.as_str(), a.votes))
+                .collect::<Vec<_>>(),
+            vec![("a", "Tacos", 0), ("b", "Ramen", 0)]
+        );
+        assert!(!poll.ended);
+        assert_eq!(
+            summary_of_with_raw(&stable_poll_item(), Some(&disclosed), None),
+            "Lunch?"
+        );
+
+        let undisclosed = serde_json::json!({
+            "type": "m.poll.start",
+            "content": {
+                "m.poll": {
+                    "question": { "m.text": [{ "body": "Secret?" }] },
+                    "answers": [
+                        { "m.id": "y", "m.text": [{ "body": "Yes" }] },
+                    ]
+                }
+            }
+        });
+        let EntryContent::Poll { poll } =
+            content_with_fallback(&stable_poll_item(), None, Some(&undisclosed), None)
+        else {
+            panic!("expected Poll");
+        };
+        assert!(poll.undisclosed);
+        assert_eq!(poll.max_selections, 1);
+        assert_eq!(poll.question, "Secret?");
+    }
+
+    #[test]
+    fn malformed_stable_poll_falls_back_to_text() {
+        let broken = serde_json::json!({
+            "type": "m.poll.start",
+            "content": {
+                "m.poll": { "answers": [] },
+                "m.text": [{ "body": "Fallback question" }]
+            }
+        });
+        match content_with_fallback(&stable_poll_item(), None, Some(&broken), None) {
+            EntryContent::Text { body, .. } => assert_eq!(body, "Fallback question"),
+            other => panic!("expected Text fallback, got {other:?}"),
+        }
+        assert_eq!(
+            summary_of_with_raw(&stable_poll_item(), Some(&broken), None),
+            "Fallback question"
         );
     }
 }

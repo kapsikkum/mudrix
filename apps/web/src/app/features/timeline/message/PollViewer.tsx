@@ -18,7 +18,7 @@ export interface Answer {
 export interface PollData {
   questionText: string;
   answers: Answer[];
-  kind: string | undefined;
+  kind: 'disclosed' | 'undisclosed' | undefined;
   maxSelections: number;
 }
 
@@ -30,9 +30,7 @@ export function extractPollData(event: EventEntry): PollData {
   return {
     questionText: poll.question,
     answers: poll.answers.slice(0, 20).map((a) => ({ id: a.id, label: a.text })),
-    kind: poll.undisclosed
-      ? 'org.matrix.msc3381.poll.undisclosed'
-      : 'org.matrix.msc3381.poll.disclosed',
+    kind: poll.undisclosed ? 'undisclosed' : 'disclosed',
     maxSelections: Math.max(1, poll.maxSelections),
   };
 }

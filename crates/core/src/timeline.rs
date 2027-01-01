@@ -9,12 +9,23 @@ use eyeball_im::{Vector, VectorDiff};
 
 use futures_util::{pin_mut, stream::FuturesUnordered, StreamExt};
 use matrix_sdk::ruma::{
-    events::{room::message::Relation, AnyMessageLikeEventContent, AnySyncTimelineEvent},
+    events::{
+        poll::{
+            compile_poll_results,
+            end::OriginalSyncPollEndEvent,
+            response::OriginalSyncPollResponseEvent,
+            start::{OriginalSyncPollStartEvent, PollContentBlock},
+            PollResponseData,
+        },
+        relation::RelationType,
+        room::message::Relation,
+        AnyMessageLikeEventContent, AnySyncTimelineEvent,
+    },
     serde::Raw,
 };
 use matrix_sdk::{
     attachment::{AttachmentInfo, BaseImageInfo},
-    room::edit::EditedContent,
+    room::{edit::EditedContent, IncludeRelations, RelationsOptions},
     ruma::{
         api::client::{receipt::create_receipt::v3::ReceiptType, room::get_room_event},
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
@@ -31,7 +42,10 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 
 use crate::{
-    content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
+    content::{
+        content_with_fallback, parse_stable_poll, poll_view_from_block, reply_preview_with_raw,
+        EntryContent, PollView, ReplyPreview,
+    },
     deleted_replies::DeletedReplies,
     image_groups::{self, ImageGroup, MemberSummary, Shaper, TimelineDisplay},
     persona::{persona_in, PersonaView},
@@ -197,16 +211,28 @@ pub(crate) fn parse_event_id(id: &str) -> Result<OwnedEventId> {
     EventId::parse(id).map_err(|e| Error::InvalidId(e.to_string()))
 }
 
-/// The per-message profile of a loaded event, for the replies and threads that show it
-type PersonaLookup<'a> = &'a dyn Fn(&EventId) -> Option<PersonaView>;
+/// The per-message profile (and raw JSON for `m.poll.start`, whose SDK item carries no content)
+/// of a loaded event, for the replies and threads that show it
+#[derive(Clone, Debug, Default)]
+struct RefInfo {
+    persona: Option<PersonaView>,
+    poll_raw: Option<serde_json::Value>,
+}
 
-fn event_persona(event: &EventTimelineItem) -> Option<PersonaView> {
-    let raw: serde_json::Value = event
+type PersonaLookup<'a> = &'a dyn Fn(&EventId) -> RefInfo;
+
+fn event_ref(event: &EventTimelineItem) -> RefInfo {
+    let Some(raw) = event
         .latest_json()
-        .or_else(|| event.original_json())?
-        .deserialize_as_unchecked()
-        .ok()?;
-    persona_in(raw.get("content"))
+        .or_else(|| event.original_json())
+        .and_then(|raw| raw.deserialize_as_unchecked::<serde_json::Value>().ok())
+    else {
+        return RefInfo::default();
+    };
+    let persona = persona_in(raw.get("content"));
+    let poll_raw = (raw.get("type").and_then(serde_json::Value::as_str) == Some("m.poll.start"))
+        .then_some(raw);
+    RefInfo { persona, poll_raw }
 }
 
 /// The thread replies the server counted when it sent the event. After new replies the SDK counts
@@ -329,22 +355,289 @@ async fn load_thread_counts(
         .await
 }
 
-/// Personas of replied-to and latest thread events that aren't in the timeline's items
-type OutsidePersonas = HashMap<OwnedEventId, Option<PersonaView>>;
+/// Personas and stable-poll payloads of referenced events that aren't in the timeline's items
+type OutsidePersonas = HashMap<OwnedEventId, RefInfo>;
 
 fn persona_lookup<'a>(
     items: &'a Vector<Arc<TimelineItem>>,
     outside: &'a OutsidePersonas,
-) -> impl Fn(&EventId) -> Option<PersonaView> + 'a {
+) -> impl Fn(&EventId) -> RefInfo + 'a {
     move |event_id| match items
         .iter()
         .rev()
         .filter_map(|item| item.as_event())
         .find(|event| event.event_id() == Some(event_id))
     {
-        Some(event) => event_persona(event),
-        None => outside.get(event_id).cloned().flatten(),
+        Some(event) => event_ref(event),
+        None => outside.get(event_id).cloned().unwrap_or_default(),
     }
+}
+
+const POLL_RELATIONS_LIMIT: u32 = 50;
+const POLL_RELATIONS_MAX_PAGES: usize = 4;
+
+fn is_stable_poll_event_type(event_type: Option<&str>) -> bool {
+    event_type == Some("m.poll.start")
+}
+
+fn event_ts(event: &serde_json::Value) -> Option<MilliSecondsSinceUnixEpoch> {
+    event
+        .get("origin_server_ts")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(UInt::new)
+        .map(MilliSecondsSinceUnixEpoch)
+}
+
+fn compile_stable_poll(
+    poll_sender: &UserId,
+    initial: &PollContentBlock,
+    related: &[serde_json::Value],
+    own_user: Option<&UserId>,
+) -> PollView {
+    // Deduplicate by event_id; if any copy is redacted, keep the redacted one so it stays excluded.
+    let mut by_id: HashMap<&str, &serde_json::Value> = HashMap::new();
+    for event in related {
+        let Some(id) = event.get("event_id").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let redacted = event.pointer("/unsigned/redacted_because").is_some();
+        match by_id.get(id) {
+            Some(existing) if existing.pointer("/unsigned/redacted_because").is_some() => {}
+            Some(_) if redacted => {
+                by_id.insert(id, event);
+            }
+            None => {
+                by_id.insert(id, event);
+            }
+            Some(_) => {}
+        }
+    }
+
+    let mut end_time: Option<MilliSecondsSinceUnixEpoch> = None;
+    for event in by_id.values() {
+        if event.pointer("/unsigned/redacted_because").is_some() {
+            continue;
+        }
+        if event.get("type").and_then(serde_json::Value::as_str) != Some("m.poll.end") {
+            continue;
+        }
+        if event.get("sender").and_then(serde_json::Value::as_str) != Some(poll_sender.as_str()) {
+            continue;
+        }
+        if let Some(ts) = event_ts(event) {
+            end_time = Some(end_time.map_or(ts, |prev| prev.min(ts)));
+        }
+    }
+
+    let mut latest_edit: Option<(MilliSecondsSinceUnixEpoch, PollContentBlock)> = None;
+    for event in by_id.values() {
+        if event.pointer("/unsigned/redacted_because").is_some() {
+            continue;
+        }
+        if event.get("type").and_then(serde_json::Value::as_str) != Some("m.poll.start") {
+            continue;
+        }
+        if event.get("sender").and_then(serde_json::Value::as_str) != Some(poll_sender.as_str()) {
+            continue;
+        }
+        if event
+            .pointer("/content/m.relates_to/rel_type")
+            .and_then(serde_json::Value::as_str)
+            != Some("m.replace")
+        {
+            continue;
+        }
+        let Some(ts) = event_ts(event) else {
+            continue;
+        };
+        if end_time.is_some_and(|end| ts > end) {
+            continue;
+        }
+        let Some(block) = parse_stable_poll(event.pointer("/content/m.new_content")) else {
+            continue;
+        };
+        if latest_edit.as_ref().is_none_or(|(prev, _)| ts >= *prev) {
+            latest_edit = Some((ts, block));
+        }
+    }
+    let active = latest_edit.as_ref().map_or(initial, |(_, block)| block);
+
+    let mut responses: Vec<(OwnedUserId, MilliSecondsSinceUnixEpoch, Vec<String>)> = Vec::new();
+    for event in by_id.values() {
+        if event.pointer("/unsigned/redacted_because").is_some() {
+            continue;
+        }
+        if event.get("type").and_then(serde_json::Value::as_str) != Some("m.poll.response") {
+            continue;
+        }
+        if event
+            .pointer("/content/m.relates_to/rel_type")
+            .and_then(serde_json::Value::as_str)
+            != Some("m.reference")
+        {
+            continue;
+        }
+        let Some(sender) = event
+            .get("sender")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|s| OwnedUserId::try_from(s).ok())
+        else {
+            continue;
+        };
+        let Some(ts) = event_ts(event) else {
+            continue;
+        };
+        let Some(raw_selections) = event
+            .pointer("/content/m.selections")
+            .and_then(serde_json::Value::as_array)
+        else {
+            continue;
+        };
+        let selections: Vec<String> = raw_selections
+            .iter()
+            .filter_map(|v| v.as_str().map(ToOwned::to_owned))
+            .collect();
+        responses.push((sender, ts, selections));
+    }
+
+    let data = responses
+        .iter()
+        .map(|(sender, ts, selections)| PollResponseData {
+            sender,
+            origin_server_ts: *ts,
+            selections,
+        });
+    let compiled = compile_poll_results(active, data, end_time);
+    let votes: HashMap<String, HashSet<OwnedUserId>> = compiled
+        .into_iter()
+        .map(|(answer, voters)| {
+            (
+                answer.to_owned(),
+                voters.into_iter().map(ToOwned::to_owned).collect(),
+            )
+        })
+        .collect();
+    poll_view_from_block(active, Some(&votes), own_user, end_time.is_some())
+}
+
+type PollLoadJob = (
+    OwnedEventId,
+    OwnedUserId,
+    PollContentBlock,
+    Vec<serde_json::Value>,
+);
+
+#[derive(Default)]
+struct StablePolls {
+    asked: HashSet<OwnedEventId>,
+    views: HashMap<OwnedEventId, PollView>,
+    meta: HashMap<OwnedEventId, (OwnedUserId, PollContentBlock)>,
+    live: HashMap<OwnedEventId, Vec<serde_json::Value>>,
+}
+
+impl StablePolls {
+    fn outdated(&mut self, items: &Vector<Arc<TimelineItem>>) -> Vec<PollLoadJob> {
+        let mut jobs = Vec::new();
+        for item in items {
+            let Some(event) = item.as_event() else {
+                continue;
+            };
+            let TimelineItemContent::MsgLike(msg_like) = event.content() else {
+                continue;
+            };
+            if !matches!(&msg_like.kind, MsgLikeKind::Other(o) if is_stable_poll_event_type(Some(&o.event_type().to_string())))
+            {
+                continue;
+            }
+            let Some(id) = event.event_id() else {
+                continue;
+            };
+            let Some(raw) = event
+                .original_json()
+                .or_else(|| event.latest_json())
+                .and_then(|r| r.deserialize_as_unchecked::<serde_json::Value>().ok())
+            else {
+                continue;
+            };
+            let Some(block) = parse_stable_poll(raw.get("content")) else {
+                continue;
+            };
+            self.meta
+                .entry(id.to_owned())
+                .or_insert_with(|| (event.sender().to_owned(), block.clone()));
+            if self.asked.insert(id.to_owned()) {
+                let extra = self.live.get(id).cloned().unwrap_or_default();
+                jobs.push((id.to_owned(), event.sender().to_owned(), block, extra));
+            }
+        }
+        jobs
+    }
+
+    fn record_live(&mut self, poll_id: &EventId, raw: serde_json::Value) -> Option<PollLoadJob> {
+        let entry = self.live.entry(poll_id.to_owned()).or_default();
+        if let Some(ev_id) = raw.get("event_id").and_then(serde_json::Value::as_str) {
+            entry.retain(|e| e.get("event_id").and_then(serde_json::Value::as_str) != Some(ev_id));
+        }
+        entry.push(raw);
+        let extra = entry.clone();
+        let (sender, block) = self.meta.get(poll_id)?;
+        Some((poll_id.to_owned(), sender.clone(), block.clone(), extra))
+    }
+
+    fn poll_view(&self, item: &TimelineItem) -> Option<&PollView> {
+        let id = item.as_event()?.event_id()?;
+        self.views.get(id)
+    }
+}
+
+async fn load_stable_poll(
+    room: matrix_sdk::Room,
+    poll_id: OwnedEventId,
+    sender: OwnedUserId,
+    initial: PollContentBlock,
+    extra: Vec<serde_json::Value>,
+    own_user: Option<OwnedUserId>,
+) -> (OwnedEventId, PollView) {
+    let mut related = Vec::new();
+    if let Ok((cache, _drop)) = crate::rooms::event_cache_of(&room).await {
+        if let Ok(events) = cache
+            .find_event_relations(
+                &poll_id,
+                Some(vec![RelationType::Reference, RelationType::Replacement]),
+            )
+            .await
+        {
+            for ev in events {
+                if let Ok(raw) = ev.raw().deserialize_as_unchecked::<serde_json::Value>() {
+                    related.push(raw);
+                }
+            }
+        }
+    }
+    let mut from = None;
+    for _ in 0..POLL_RELATIONS_MAX_PAGES {
+        let opts = RelationsOptions {
+            from,
+            limit: Some(UInt::from(POLL_RELATIONS_LIMIT)),
+            include_relations: IncludeRelations::AllRelations,
+            ..Default::default()
+        };
+        let Ok(page) = room.relations(poll_id.clone(), opts).await else {
+            break;
+        };
+        for ev in page.chunk {
+            if let Ok(raw) = ev.raw().deserialize_as_unchecked::<serde_json::Value>() {
+                related.push(raw);
+            }
+        }
+        from = page.next_batch_token;
+        if from.is_none() {
+            break;
+        }
+    }
+    related.extend(extra);
+    let view = compile_stable_poll(&sender, &initial, &related, own_user.as_deref());
+    (poll_id, view)
 }
 
 fn referenced_events(items: &Vector<Arc<TimelineItem>>) -> Vec<OwnedEventId> {
@@ -393,12 +686,19 @@ async fn load_outside_personas(
         let Ok(Some(event)) = cache.find_event(&id).await else {
             continue;
         };
-        let persona = event
+        let info = event
             .raw()
             .deserialize_as_unchecked::<serde_json::Value>()
             .ok()
-            .and_then(|raw| persona_in(raw.get("content")));
-        known.insert(id, persona);
+            .map(|raw| {
+                let persona = persona_in(raw.get("content"));
+                let poll_raw = (raw.get("type").and_then(serde_json::Value::as_str)
+                    == Some("m.poll.start"))
+                .then_some(raw);
+                RefInfo { persona, poll_raw }
+            })
+            .unwrap_or_default();
+        known.insert(id, info);
     }
 }
 
@@ -523,15 +823,19 @@ fn event_entry(
         persona,
         timestamp: u64::from(event.timestamp().0),
         is_own: event.is_own(),
-        // The SDK doesn't know galleries; `edit_caption` can change theirs once they are sent
+        // The SDK doesn't know galleries or stable polls; `edit_caption` and poll edits handle them once sent
         is_editable: event.is_editable()
             || (event.is_own()
                 && event.event_id().is_some()
-                && matches!(content, EntryContent::Gallery { .. })),
+                && matches!(
+                    content,
+                    EntryContent::Gallery { .. } | EntryContent::Poll { .. }
+                )),
         content,
-        in_reply_to: msg_like
-            .and_then(|m| m.in_reply_to.as_ref())
-            .map(|details| reply_preview(details, personas(&details.event_id))),
+        in_reply_to: msg_like.and_then(|m| m.in_reply_to.as_ref()).map(|details| {
+            let info = personas(&details.event_id);
+            reply_preview_with_raw(details, info.persona, info.poll_raw.as_ref())
+        }),
         thread_root: msg_like
             .and_then(|m| m.thread_root.as_ref())
             .map(ToString::to_string),
@@ -542,10 +846,12 @@ fn event_entry(
                     TimelineDetails::Ready(event) => Some(event),
                     _ => None,
                 };
-                let latest_persona = latest.and_then(|e| match &e.identifier {
-                    TimelineEventItemId::EventId(id) => personas(id),
+                let latest_info = latest.and_then(|e| match &e.identifier {
+                    TimelineEventItemId::EventId(id) => Some(personas(id)),
                     TimelineEventItemId::TransactionId(_) => None,
                 });
+                let latest_persona = latest_info.as_ref().and_then(|i| i.persona.clone());
+                let latest_raw = latest_info.as_ref().and_then(|i| i.poll_raw.as_ref());
                 ThreadSummaryView {
                     replies: summary.num_replies.max(bundled_replies(event)),
                     latest_sender: latest.map(|e| e.sender.to_string()),
@@ -559,8 +865,9 @@ fn event_entry(
                             })
                         }),
                     latest_summary: latest.map(|e| {
-                        crate::content::summary_of(
+                        crate::content::summary_of_with_raw(
                             &e.content,
+                            latest_raw,
                             latest_persona.as_ref().and_then(PersonaView::fallback_name),
                         )
                     }),
@@ -924,6 +1231,20 @@ impl TimelineEntry {
         ) = (&mut self, count)
         {
             thread.replies = count;
+        }
+        self
+    }
+
+    fn with_poll(mut self, poll: Option<&PollView>) -> Self {
+        if let (
+            TimelineEntry::Event {
+                content: EntryContent::Poll { poll: current },
+                ..
+            },
+            Some(poll),
+        ) = (&mut self, poll)
+        {
+            *current = poll.clone();
         }
         self
     }
@@ -2692,6 +3013,63 @@ impl RoomTimeline {
         let mut deleted_replies = DeletedReplies::default();
         let mut ends_without_updates = 0;
         let mut rebuild_failures = 0;
+        let (poll_tx, mut poll_rx) =
+            futures_channel::mpsc::unbounded::<(OwnedEventId, serde_json::Value)>();
+        let sdk = self.room.client();
+        let room_id = self.room.room_id();
+        let _poll_response_guard =
+            sdk.event_handler_drop_guard(sdk.add_room_event_handler(room_id, {
+                let poll_tx = poll_tx.clone();
+                move |event: OriginalSyncPollResponseEvent| {
+                    let poll_tx = poll_tx.clone();
+                    async move {
+                        let raw = serde_json::json!({
+                            "type": "m.poll.response",
+                            "event_id": event.event_id,
+                            "sender": event.sender,
+                            "origin_server_ts": event.origin_server_ts,
+                            "content": event.content,
+                        });
+                        let _ = poll_tx
+                            .unbounded_send((event.content.relates_to.event_id.clone(), raw));
+                    }
+                }
+            }));
+        let _poll_end_guard = sdk.event_handler_drop_guard(sdk.add_room_event_handler(room_id, {
+            let poll_tx = poll_tx.clone();
+            move |event: OriginalSyncPollEndEvent| {
+                let poll_tx = poll_tx.clone();
+                async move {
+                    let raw = serde_json::json!({
+                        "type": "m.poll.end",
+                        "event_id": event.event_id,
+                        "sender": event.sender,
+                        "origin_server_ts": event.origin_server_ts,
+                        "content": event.content,
+                    });
+                    let _ =
+                        poll_tx.unbounded_send((event.content.relates_to.event_id.clone(), raw));
+                }
+            }
+        }));
+        let _poll_edit_guard = sdk.event_handler_drop_guard(sdk.add_room_event_handler(room_id, {
+            let poll_tx = poll_tx.clone();
+            move |event: OriginalSyncPollStartEvent| {
+                let poll_tx = poll_tx.clone();
+                async move {
+                    if let Some(Relation::Replacement(replacement)) = &event.content.relates_to {
+                        let raw = serde_json::json!({
+                            "type": "m.poll.start",
+                            "event_id": event.event_id,
+                            "sender": event.sender,
+                            "origin_server_ts": event.origin_server_ts,
+                            "content": event.content,
+                        });
+                        let _ = poll_tx.unbounded_send((replacement.event_id.clone(), raw));
+                    }
+                }
+            }
+        }));
         loop {
             let timeline = focused.clone().unwrap_or_else(|| self.timeline());
             // A thread paints after a small batch; the rest of the page follows once its first
@@ -2725,12 +3103,25 @@ impl RoomTimeline {
             if !outdated.is_empty() {
                 thread_counts.push(load_thread_counts(self.room.clone(), outdated));
             }
+            let mut polls = StablePolls::default();
+            let mut poll_updates = FuturesUnordered::new();
+            for (poll_id, sender, block, extra) in polls.outdated(&shown) {
+                poll_updates.push(load_stable_poll(
+                    self.room.clone(),
+                    poll_id,
+                    sender,
+                    block,
+                    extra,
+                    own.cloned(),
+                ));
+            }
             let entries: Vec<TimelineEntry> = items
                 .iter()
                 .map(|item| {
                     deleted_replies
                         .hide(echoes.entry(item, own, &personas))
                         .with_call(calls.get(item_id(item)))
+                        .with_poll(polls.poll_view(item))
                 })
                 .collect();
             drop(personas);
@@ -2747,8 +3138,14 @@ impl RoomTimeline {
             pin_mut!(stream);
             let mut delivered = false;
             loop {
-                // `None` when the app changed what it shows
-                let next = {
+                enum Wake {
+                    Diffs(Option<Vec<VectorDiff<Arc<TimelineItem>>>>),
+                    DisplayChanged,
+                    ThreadCounts(Vec<(OwnedEventId, u32)>),
+                    PollUpdated(OwnedEventId, PollView),
+                    PollEvent(OwnedEventId, serde_json::Value),
+                }
+                let next_wake = {
                     let display_changed = std::pin::pin!(display_changes.changed());
                     let counted = std::pin::pin!(async {
                         match thread_counts.next().await {
@@ -2756,42 +3153,116 @@ impl RoomTimeline {
                             None => std::future::pending().await,
                         }
                     });
-                    match select(stream.next(), select(display_changed, counted)).await {
-                        Either::Left((Some(diffs), _)) => Some(diffs),
-                        Either::Left((None, _)) => break,
-                        Either::Right((Either::Left(_), _)) => None,
-                        Either::Right((Either::Right((counts, _)), _)) => {
-                            for (id, count) in counts {
-                                threads.answered(&id, count);
-                                let Some(index) = shown.iter().position(|item| {
-                                    item.as_event().and_then(|event| event.event_id()) == Some(&*id)
-                                }) else {
-                                    continue;
-                                };
-                                let item = &shown[index];
-                                let personas = persona_lookup(&shown, &outside);
-                                let update = shaper.apply(vec![ListDiff::Set {
-                                    index,
-                                    value: echoes
-                                        .entry(item, own, &personas)
-                                        .with_call(calls.get(item_id(item)))
-                                        .with_replies(threads.replies(item)),
-                                }]);
-                                if !update.is_empty() {
-                                    on_update(update);
-                                }
-                            }
-                            continue;
+                    let poll_loaded = std::pin::pin!(async {
+                        match poll_updates.next().await {
+                            Some(update) => update,
+                            None => std::future::pending().await,
                         }
+                    });
+                    let poll_arrived = std::pin::pin!(async {
+                        match poll_rx.next().await {
+                            Some(ev) => ev,
+                            None => std::future::pending().await,
+                        }
+                    });
+                    match select(
+                        stream.next(),
+                        select(
+                            select(display_changed, counted),
+                            select(poll_loaded, poll_arrived),
+                        ),
+                    )
+                    .await
+                    {
+                        Either::Left((diffs, _)) => Wake::Diffs(diffs),
+                        Either::Right((Either::Left((Either::Left(_), _)), _)) => {
+                            Wake::DisplayChanged
+                        }
+                        Either::Right((Either::Left((Either::Right((counts, _)), _)), _)) => {
+                            Wake::ThreadCounts(counts)
+                        }
+                        Either::Right((
+                            Either::Right((Either::Left(((poll_id, view), _)), _)),
+                            _,
+                        )) => Wake::PollUpdated(poll_id, view),
+                        Either::Right((
+                            Either::Right((Either::Right(((poll_id, raw), _)), _)),
+                            _,
+                        )) => Wake::PollEvent(poll_id, raw),
                     }
                 };
-                let Some(diffs) = next else {
-                    let display = display_changes.borrow_and_update().clone();
-                    let update = shaper.set_display(display);
-                    if !update.is_empty() {
-                        on_update(update);
+                let diffs = match next_wake {
+                    Wake::Diffs(Some(diffs)) => diffs,
+                    Wake::Diffs(None) => break,
+                    Wake::DisplayChanged => {
+                        let display = display_changes.borrow_and_update().clone();
+                        let update = shaper.set_display(display);
+                        if !update.is_empty() {
+                            on_update(update);
+                        }
+                        continue;
                     }
-                    continue;
+                    Wake::ThreadCounts(counts) => {
+                        for (id, count) in counts {
+                            threads.answered(&id, count);
+                            let Some(index) = shown.iter().position(|item| {
+                                item.as_event().and_then(|event| event.event_id()) == Some(&*id)
+                            }) else {
+                                continue;
+                            };
+                            let item = &shown[index];
+                            let personas = persona_lookup(&shown, &outside);
+                            let update = shaper.apply(vec![ListDiff::Set {
+                                index,
+                                value: echoes
+                                    .entry(item, own, &personas)
+                                    .with_call(calls.get(item_id(item)))
+                                    .with_replies(threads.replies(item))
+                                    .with_poll(polls.poll_view(item)),
+                            }]);
+                            if !update.is_empty() {
+                                on_update(update);
+                            }
+                        }
+                        continue;
+                    }
+                    Wake::PollEvent(poll_id, raw) => {
+                        if let Some((poll_id, sender, block, extra)) =
+                            polls.record_live(&poll_id, raw)
+                        {
+                            poll_updates.push(load_stable_poll(
+                                self.room.clone(),
+                                poll_id,
+                                sender,
+                                block,
+                                extra,
+                                own.cloned(),
+                            ));
+                        }
+                        continue;
+                    }
+                    Wake::PollUpdated(poll_id, view) => {
+                        polls.views.insert(poll_id.clone(), view);
+                        let Some(index) = shown.iter().position(|item| {
+                            item.as_event().and_then(|event| event.event_id()) == Some(&*poll_id)
+                        }) else {
+                            continue;
+                        };
+                        let item = &shown[index];
+                        let personas = persona_lookup(&shown, &outside);
+                        let update = shaper.apply(vec![ListDiff::Set {
+                            index,
+                            value: deleted_replies
+                                .hide(echoes.entry(item, own, &personas))
+                                .with_call(calls.get(item_id(item)))
+                                .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item)),
+                        }]);
+                        if !update.is_empty() {
+                            on_update(update);
+                        }
+                        continue;
+                    }
                 };
                 delivered = true;
                 tracing::debug!(room = %self.room.room_id(), diffs = diffs.len(), "timeline updates");
@@ -2816,6 +3287,16 @@ impl RoomTimeline {
                 if !outdated.is_empty() {
                     thread_counts.push(load_thread_counts(self.room.clone(), outdated));
                 }
+                for (poll_id, sender, block, extra) in polls.outdated(&shown) {
+                    poll_updates.push(load_stable_poll(
+                        self.room.clone(),
+                        poll_id,
+                        sender,
+                        block,
+                        extra,
+                        own.cloned(),
+                    ));
+                }
                 // New messages at the end and changed ones leave the deleted replies where they are
                 let moved = diffs.iter().any(|diff| {
                     !matches!(
@@ -2832,6 +3313,7 @@ impl RoomTimeline {
                             deleted_replies
                                 .hide(echoes.entry(item, own, &personas))
                                 .with_replies(threads.replies(item))
+                                .with_poll(polls.poll_view(item))
                         })
                     })
                     .collect();
@@ -2845,7 +3327,8 @@ impl RoomTimeline {
                         value: deleted_replies
                             .hide(echoes.entry(item, own, &personas))
                             .with_call(calls.get(id))
-                            .with_replies(threads.replies(item)),
+                            .with_replies(threads.replies(item))
+                            .with_poll(polls.poll_view(item)),
                     });
                 }
                 if let Some(root) = self.thread_root.as_ref().filter(|_| moved) {
@@ -2871,7 +3354,8 @@ impl RoomTimeline {
                                 value: echoes
                                     .entry(item, own, &personas)
                                     .with_call(tile)
-                                    .with_replies(threads.replies(item)),
+                                    .with_replies(threads.replies(item))
+                                    .with_poll(polls.poll_view(item)),
                             });
                         }
                     }
@@ -3856,22 +4340,68 @@ impl RoomTimeline {
         Ok(())
     }
 
+    async fn poll_event_type(&self, poll_event_id: &EventId) -> Option<String> {
+        let items = self.shown().items().await;
+        if let Some(event) = items
+            .iter()
+            .filter_map(|item| item.as_event())
+            .find(|event| event.event_id() == Some(poll_event_id))
+        {
+            if let Some(event_type) = event
+                .original_json()
+                .or_else(|| event.latest_json())
+                .and_then(|raw| raw.get_field::<String>("type").ok().flatten())
+            {
+                return Some(event_type);
+            }
+            if let TimelineItemContent::MsgLike(msg_like) = event.content() {
+                return match &msg_like.kind {
+                    MsgLikeKind::Poll(_) => Some("org.matrix.msc3381.poll.start".to_owned()),
+                    MsgLikeKind::Other(other) => Some(other.event_type().to_string()),
+                    _ => None,
+                };
+            }
+        }
+        self.room
+            .load_or_fetch_event(poll_event_id, None)
+            .await
+            .ok()?
+            .raw()
+            .get_field::<String>("type")
+            .ok()
+            .flatten()
+    }
+
     /// Votes in a poll (replacing earlier votes); an empty list withdraws the vote.
     pub async fn vote(&self, poll_event_id: &str, answer_ids: &[String]) -> Result<()> {
-        use matrix_sdk::ruma::events::poll::unstable_response::UnstablePollResponseEventContent;
-        let content = UnstablePollResponseEventContent::new(
-            answer_ids.to_vec(),
-            parse_event_id(poll_event_id)?,
-        );
-        self.timeline().send(content.into()).await?;
+        let id = parse_event_id(poll_event_id)?;
+        let content: AnyMessageLikeEventContent = if is_stable_poll_event_type(
+            self.poll_event_type(&id).await.as_deref(),
+        ) {
+            use matrix_sdk::ruma::events::poll::response::{
+                PollResponseEventContent, SelectionsContentBlock,
+            };
+            PollResponseEventContent::new(SelectionsContentBlock::from(answer_ids.to_vec()), id)
+                .into()
+        } else {
+            use matrix_sdk::ruma::events::poll::unstable_response::UnstablePollResponseEventContent;
+            UnstablePollResponseEventContent::new(answer_ids.to_vec(), id).into()
+        };
+        self.timeline().send(content).await?;
         Ok(())
     }
 
     pub async fn end_poll(&self, poll_event_id: &str) -> Result<()> {
-        use matrix_sdk::ruma::events::poll::unstable_end::UnstablePollEndEventContent;
-        let content =
-            UnstablePollEndEventContent::new("The poll has ended", parse_event_id(poll_event_id)?);
-        self.timeline().send(content.into()).await?;
+        let id = parse_event_id(poll_event_id)?;
+        let content: AnyMessageLikeEventContent =
+            if is_stable_poll_event_type(self.poll_event_type(&id).await.as_deref()) {
+                use matrix_sdk::ruma::events::poll::end::PollEndEventContent;
+                PollEndEventContent::with_plain_text("The poll has ended", id).into()
+            } else {
+                use matrix_sdk::ruma::events::poll::unstable_end::UnstablePollEndEventContent;
+                UnstablePollEndEventContent::new("The poll has ended", id).into()
+            };
+        self.timeline().send(content).await?;
         Ok(())
     }
 
@@ -4484,5 +5014,163 @@ mod unshadowed_tests {
             unreachable!()
         };
         assert!(unshadowed(&content, extra).is_none());
+    }
+}
+
+#[cfg(test)]
+mod stable_poll_tests {
+    use matrix_sdk::ruma::owned_user_id;
+    use serde_json::json;
+
+    use super::{compile_stable_poll, is_stable_poll_event_type};
+    use crate::content::parse_stable_poll;
+
+    fn poll_block(
+        question: &str,
+        kind: &str,
+        max_selections: u64,
+    ) -> matrix_sdk::ruma::events::poll::start::PollContentBlock {
+        parse_stable_poll(Some(&json!({
+            "m.poll": {
+                "question": { "m.text": [{ "body": question }] },
+                "kind": kind,
+                "max_selections": max_selections,
+                "answers": [
+                    { "m.id": "a", "m.text": [{ "body": "Alpha" }] },
+                    { "m.id": "b", "m.text": [{ "body": "Beta" }] },
+                    { "m.id": "c", "m.text": [{ "body": "Gamma" }] },
+                ]
+            }
+        })))
+        .unwrap()
+    }
+
+    fn vote(id: &str, sender: &str, ts: u64, selections: &[&str]) -> serde_json::Value {
+        json!({
+            "event_id": id,
+            "type": "m.poll.response",
+            "sender": sender,
+            "origin_server_ts": ts,
+            "content": {
+                "m.selections": selections,
+                "m.relates_to": { "rel_type": "m.reference", "event_id": "$poll" }
+            }
+        })
+    }
+
+    fn end(id: &str, sender: &str, ts: u64) -> serde_json::Value {
+        json!({
+            "event_id": id,
+            "type": "m.poll.end",
+            "sender": sender,
+            "origin_server_ts": ts,
+            "content": {
+                "m.text": [{ "body": "Ended" }],
+                "m.relates_to": { "rel_type": "m.reference", "event_id": "$poll" }
+            }
+        })
+    }
+
+    fn edit(id: &str, sender: &str, ts: u64, question: &str, kind: &str) -> serde_json::Value {
+        json!({
+            "event_id": id,
+            "type": "m.poll.start",
+            "sender": sender,
+            "origin_server_ts": ts,
+            "content": {
+                "m.relates_to": { "rel_type": "m.replace", "event_id": "$poll" },
+                "m.new_content": {
+                    "m.poll": {
+                        "question": { "m.text": [{ "body": question }] },
+                        "kind": kind,
+                        "max_selections": 1,
+                        "answers": [
+                            { "m.id": "a", "m.text": [{ "body": "Alpha 2" }] },
+                            { "m.id": "b", "m.text": [{ "body": "Beta 2" }] },
+                        ]
+                    },
+                    "m.text": [{ "body": question }]
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn picks_response_and_end_family_from_start_event_type() {
+        assert!(is_stable_poll_event_type(Some("m.poll.start")));
+        assert!(!is_stable_poll_event_type(Some(
+            "org.matrix.msc3381.poll.start"
+        )));
+        assert!(!is_stable_poll_event_type(None));
+    }
+
+    #[test]
+    fn aggregates_responses_edits_redactions_and_end() {
+        let owner = owned_user_id!("@owner:x");
+        let bob = owned_user_id!("@bob:x");
+        let initial = poll_block("Pick one?", "m.disclosed", 1);
+
+        let mut redacted_vote = vote("$r_red", "@bob:x", 25, &["b"]);
+        redacted_vote["unsigned"] = json!({ "redacted_because": { "sender": "@bob:x" } });
+
+        let related = vec![
+            vote("$r1", "@owner:x", 10, &["a"]),
+            // Latest vote by owner replaces earlier vote
+            vote("$r2", "@owner:x", 20, &["b"]),
+            // Redacted copy overrides unredacted duplicate
+            vote("$r_red", "@bob:x", 25, &["b"]),
+            redacted_vote,
+            // Unknown answer spoils vote
+            vote("$r_bad", "@eve:x", 30, &["missing"]),
+            // Non-owner end is ignored
+            end("$e_other", "@bob:x", 35),
+            // Valid replacement from owner updates text and kind
+            edit("$ed1", "@owner:x", 40, "Pick again?", "m.undisclosed"),
+            // Replacement from non-owner is ignored
+            edit("$ed_bad", "@bob:x", 45, "Hijacked?", "m.disclosed"),
+            // Owner closes poll at ts 50
+            end("$e1", "@owner:x", 50),
+            // Vote and edit after end are ignored
+            vote("$r_late", "@bob:x", 60, &["a"]),
+            edit("$ed_late", "@owner:x", 70, "Too late?", "m.disclosed"),
+            // Bob voted before end
+            vote("$r_bob", "@bob:x", 45, &["a"]),
+        ];
+
+        let view = compile_stable_poll(&owner, &initial, &related, Some(&owner));
+        assert_eq!(view.question, "Pick again?");
+        assert!(view.undisclosed);
+        assert!(view.ended);
+        assert_eq!(view.my_votes, vec!["b"]);
+        assert_eq!(view.total_votes, 2);
+        assert_eq!(
+            view.answers
+                .iter()
+                .map(|a| (a.id.as_str(), a.text.as_str(), a.votes))
+                .collect::<Vec<_>>(),
+            vec![("a", "Alpha 2", 1), ("b", "Beta 2", 1)]
+        );
+
+        // Withdrawal (empty selections) clears prior vote
+        let withdrawn = vec![
+            vote("$w1", "@bob:x", 10, &["a"]),
+            vote("$w2", "@bob:x", 20, &[]),
+        ];
+        let view = compile_stable_poll(&owner, &initial, &withdrawn, Some(&bob));
+        assert!(!view.ended);
+        assert!(view.my_votes.is_empty());
+        assert_eq!(view.total_votes, 0);
+    }
+
+    #[test]
+    fn enforces_max_selections_when_compiling_stable_poll() {
+        let owner = owned_user_id!("@owner:x");
+        let initial = poll_block("Pick two?", "m.disclosed", 2);
+        let related = vec![vote("$v1", "@owner:x", 10, &["a", "b", "c"])];
+        let view = compile_stable_poll(&owner, &initial, &related, Some(&owner));
+        assert_eq!(view.max_selections, 2);
+        assert_eq!(view.my_votes, vec!["a", "b"]);
+        assert_eq!(view.total_votes, 1);
+        assert_eq!(view.answers[2].votes, 0);
     }
 }
