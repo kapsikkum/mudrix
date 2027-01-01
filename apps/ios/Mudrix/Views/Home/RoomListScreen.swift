@@ -946,7 +946,8 @@ struct RoomRow: View {
             }
             Spacer(minLength: 6)
             if !voice && !room.isVoice, let last = room.lastActivity {
-                RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+                RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000),
+                         unread: UnreadState(unread: hasUnread, mentions: mentions))
             }
             if muted {
                 Image("ph-bell-slash-regular")
@@ -984,15 +985,22 @@ struct RoomRow: View {
 /// Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight
 private struct RoomTime: View {
     let date: Date
+    let unread: UnreadState
     @State private var today = Calendar.current.startOfDay(for: .now)
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.onNameplate) private var onNameplate
     @Environment(\.theme) private var theme
 
+    private var color: Color {
+        if unread.mention { return theme.danger }
+        if unread.unread { return theme.accent }
+        return onNameplate ? .white : theme.textMuted
+    }
+
     var body: some View {
         Text(verbatim: Formats.recent(date, prefs.dateFormat, prefs.timeFormat))
             .font(.wizard(WZ.FontSize.sm))
-            .foregroundStyle(onNameplate ? .white : theme.textMuted)
+            .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
             .modifier(NameplateTextHalo())
