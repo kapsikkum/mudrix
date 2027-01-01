@@ -18,8 +18,15 @@ const event = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-test('the feature is read from the homeserver unstable features', () => {
+test('the feature is read from m.delayed_events capability or org.matrix.msc4140', () => {
   assert.equal(featuresAllowDelayedEvents(['org.matrix.msc4140']), true);
+  assert.equal(featuresAllowDelayedEvents([], { max_delay_ms: 60_000, max_scheduled: 10 }), true);
+  assert.equal(featuresAllowDelayedEvents([], { max_delay_ms: 0, max_scheduled: 10 }), false);
+  assert.equal(featuresAllowDelayedEvents([], { max_delay_ms: 60_000, max_scheduled: 0 }), false);
+  assert.equal(
+    featuresAllowDelayedEvents(['org.matrix.msc4140'], { max_delay_ms: 0, max_scheduled: 0 }),
+    true
+  );
   assert.equal(featuresAllowDelayedEvents(['org.matrix.msc2285']), false);
   assert.equal(featuresAllowDelayedEvents([]), false);
 });

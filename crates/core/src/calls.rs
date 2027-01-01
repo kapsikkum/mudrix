@@ -27,21 +27,25 @@ use matrix_sdk::{
             client::{
                 account::request_openid_token,
                 delayed_events::{
-                    delayed_state_event,
-                    update_delayed_event::{msc4140_v1 as update_delayed, UpdateAction},
+                    delayed_state_event, send_delayed_event,
+                    update_delayed_event::{
+                        msc4140_v1 as update_delayed_v1, msc4140_v2 as update_delayed_v2,
+                        UpdateAction,
+                    },
                     DelayParameters,
                 },
+                discovery::get_capabilities,
                 state::send_state_event,
             },
             error::{ErrorKind, FromHttpResponseError, RetryAfter},
-            FeatureFlag, SupportedVersions,
+            SupportedVersions,
         },
         events::{
             AnySyncStateEvent, AnySyncTimelineEvent, AnyToDeviceEvent, AnyToDeviceEventContent,
-            StateEventType,
+            StateEventType, TimelineEventType,
         },
         serde::Raw,
-        MilliSecondsSinceUnixEpoch,
+        MilliSecondsSinceUnixEpoch, TransactionId,
     },
     sleep::sleep,
     HttpError, Room,
@@ -885,16 +889,16 @@ fn classify_delayed_schedule(error: &HttpError) -> Failure {
     classify_delayed(error)
 }
 
-/// The unstable feature flag servers advertise for delayed events (MSC4140)
-const DELAYED_EVENTS_FEATURE: &str = "org.matrix.msc4140";
-
-/// Whether a server's `/versions` advertises delayed events. Servers like tuwunel list recent spec
-/// versions but not this flag, and answer the delayed request with a plain send (an empty member
-/// state, i.e. a real leave), so the app doesn't ask them.
-fn supports_delayed_events(versions: &SupportedVersions) -> bool {
-    versions
-        .features
-        .contains(&FeatureFlag::from(DELAYED_EVENTS_FEATURE))
+/// Whether a server's `/versions` and `/capabilities` advertise delayed events. Servers like
+/// tuwunel list recent spec versions without the flag or capability, and answer the deprecated
+/// delayed request with a plain send (an empty member state, i.e. a real leave), so the app checks
+/// explicitly before asking.
+fn supports_delayed_events(
+    versions: &SupportedVersions,
+    capability: Option<&Value>,
+) -> crate::delayed_events::DelayedEventsSupport {
+    let features: Vec<&str> = versions.features.iter().map(|f| f.as_ref()).collect();
+    crate::delayed_events::delayed_events_support(&features, capability)
 }
 
 /// No automatic retries: failures are handled (and counted) here
@@ -1697,6 +1701,8 @@ struct SessionState {
     delay_id: Option<String>,
     /// The server has no delayed events: memberships only expire
     no_delayed_events: bool,
+    /// Which delayed-event endpoints the server advertises
+    delayed_mode: crate::delayed_events::DelayedEventsSupport,
     /// When the server will send the delayed leave unless it's restarted
     leave_expected_at: u64,
     left: bool,
@@ -2031,25 +2037,65 @@ impl CallSession {
 
     /// Schedules the leave, falling back to "no delayed events" when the server ignores it.
     async fn send_delayed_leave(&self) -> std::result::Result<String, Failure> {
-        let delay = self.state.lock().unwrap().delayed_leave_ms(&self.timings);
-        let request = delayed_state_event::msc4140::Request::new_raw(
-            self.room.room_id().to_owned(),
-            self.state_key.clone(),
-            StateEventType::from(CALL_MEMBER_EVENT),
-            DelayParameters::Timeout {
-                timeout: Duration::from_millis(delay),
-            },
-            Raw::new(&json!({}))
+        let (delay, mode) = {
+            let state = self.state.lock().unwrap();
+            (state.delayed_leave_ms(&self.timings), state.delayed_mode)
+        };
+        let response_id = if mode.stable {
+            let raw = Raw::new(&json!({}))
                 .map_err(|e| classify_delayed_schedule(&HttpError::IntoHttp(e.into())))?
-                .cast_unchecked(),
-        );
-        let response = self
-            .client
-            .send(request)
-            .with_request_config(once())
-            .await
-            .map_err(|e| classify_delayed_schedule(&e))?;
-        let delay_id = response.delay_id.trim().to_owned();
+                .cast_unchecked();
+            let inner = send_delayed_event::msc4140::Request::new_raw(
+                TimelineEventType::from(CALL_MEMBER_EVENT),
+                self.room.room_id().to_owned(),
+                TransactionId::new(),
+                Duration::from_millis(delay),
+                Some(self.state_key.clone()),
+                raw,
+            )
+            .map_err(|e| classify_delayed_schedule(&HttpError::IntoHttp(e.into())))?;
+            match self
+                .client
+                .send(crate::delayed_events::SendDelayedEventV3Request(inner))
+                .with_request_config(once())
+                .await
+            {
+                Ok(response) => Some(response.delay_id),
+                Err(error)
+                    if crate::delayed_events::is_missing_endpoint(
+                        error.client_api_error_kind(),
+                    ) && mode.unstable =>
+                {
+                    None
+                }
+                Err(error) => return Err(classify_delayed_schedule(&error)),
+            }
+        } else {
+            None
+        };
+        let delay_id = match response_id {
+            Some(id) => id,
+            None => {
+                let request = delayed_state_event::msc4140::Request::new_raw(
+                    self.room.room_id().to_owned(),
+                    self.state_key.clone(),
+                    StateEventType::from(CALL_MEMBER_EVENT),
+                    DelayParameters::Timeout {
+                        timeout: Duration::from_millis(delay),
+                    },
+                    Raw::new(&json!({}))
+                        .map_err(|e| classify_delayed_schedule(&HttpError::IntoHttp(e.into())))?
+                        .cast_unchecked(),
+                );
+                self.client
+                    .send(request)
+                    .with_request_config(once())
+                    .await
+                    .map_err(|e| classify_delayed_schedule(&e))?
+                    .delay_id
+            }
+        };
+        let delay_id = delay_id.trim().to_owned();
         if delay_id.is_empty() {
             // Accepted, but nothing to restart or cancel later: treat it as not supported
             return Err(Failure::Unsupported);
@@ -2065,7 +2111,21 @@ impl CallSession {
         delay_id: String,
         action: UpdateAction,
     ) -> std::result::Result<(), HttpError> {
-        let request = update_delayed::Request::new(delay_id, action);
+        let mode = self.state.lock().unwrap().delayed_mode;
+        if mode.stable {
+            let request = crate::delayed_events::UpdateDelayedEventV1Request(
+                update_delayed_v2::Request::new(delay_id.clone(), action.clone()),
+            );
+            match self.client.send(request).with_request_config(once()).await {
+                Ok(_) => return Ok(()),
+                Err(error)
+                    if crate::delayed_events::is_missing_endpoint(
+                        error.client_api_error_kind(),
+                    ) && mode.unstable => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let request = update_delayed_v1::Request::new(delay_id, action);
         self.client
             .send(request)
             .with_request_config(once())
@@ -2080,10 +2140,26 @@ impl CallSession {
         let started = now_ms();
         let mut retries = Retries::default();
         // Asking a server that has no delayed events would send the (empty) leave for real
-        let supported = match self.client.supported_versions().await {
-            Ok(versions) => supports_delayed_events(&versions),
-            Err(_) => true,
+        let mode = match self.client.supported_versions().await {
+            Ok(versions) => {
+                let caps = self
+                    .client
+                    .send(get_capabilities::v3::Request::new())
+                    .await
+                    .ok();
+                let cap = caps.as_ref().and_then(|r| {
+                    r.capabilities
+                        .get(crate::delayed_events::DELAYED_EVENTS_CAPABILITY)
+                });
+                supports_delayed_events(&versions, cap.as_deref())
+            }
+            Err(_) => crate::delayed_events::DelayedEventsSupport {
+                stable: false,
+                unstable: true,
+            },
         };
+        self.state.lock().unwrap().delayed_mode = mode;
+        let supported = mode.any();
         let delayed = if supported {
             loop {
                 match self.send_delayed_leave().await {
@@ -3480,22 +3556,45 @@ mod tests {
     }
 
     #[test]
-    fn delayed_events_need_the_msc4140_flag() {
+    fn delayed_events_need_the_capability_or_msc4140_flag() {
         use matrix_sdk::ruma::api::MatrixVersion;
         let versions = |versions: &[MatrixVersion], features: &[&str]| SupportedVersions {
             versions: versions.iter().copied().collect(),
-            features: features.iter().map(|f| FeatureFlag::from(*f)).collect(),
+            features: features
+                .iter()
+                .map(|f| matrix_sdk::ruma::api::FeatureFlag::from(*f))
+                .collect(),
         };
-        // tuwunel: recent spec versions, no MSC4140
-        assert!(!supports_delayed_events(&versions(
-            &[MatrixVersion::V1_1, MatrixVersion::V1_14],
-            &["org.matrix.msc3916.stable"]
-        )));
-        assert!(supports_delayed_events(&versions(
-            &[MatrixVersion::V1_11],
-            &["org.matrix.msc4140"]
-        )));
-        assert!(!supports_delayed_events(&versions(&[], &[])));
+        let cap_on = json!({ "max_delay_ms": 60_000, "max_scheduled": 5 });
+        let cap_zero = json!({ "max_delay_ms": 0, "max_scheduled": 5 });
+        // tuwunel: recent spec versions, no MSC4140 and no capability
+        assert!(!supports_delayed_events(
+            &versions(
+                &[MatrixVersion::V1_1, MatrixVersion::V1_14],
+                &["org.matrix.msc3916.stable"]
+            ),
+            None
+        )
+        .any());
+        assert!(
+            !supports_delayed_events(&versions(&[MatrixVersion::V1_19], &[]), Some(&cap_zero))
+                .any()
+        );
+        let stable_only = supports_delayed_events(&versions(&[], &[]), Some(&cap_on));
+        assert!(stable_only.stable);
+        assert!(!stable_only.unstable);
+        let unstable_only = supports_delayed_events(
+            &versions(&[MatrixVersion::V1_11], &["org.matrix.msc4140"]),
+            None,
+        );
+        assert!(!unstable_only.stable);
+        assert!(unstable_only.unstable);
+        let both = supports_delayed_events(
+            &versions(&[MatrixVersion::V1_19], &["org.matrix.msc4140"]),
+            Some(&cap_on),
+        );
+        assert!(both.stable && both.unstable);
+        assert!(!supports_delayed_events(&versions(&[], &[]), None).any());
     }
 
     #[test]

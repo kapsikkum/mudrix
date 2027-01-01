@@ -96,6 +96,11 @@ struct ScheduleSheet: View {
     }
 
     private func reload() async {
+        if supported == nil, let ok = try? await client.delayedEventsSupported(), !ok {
+            supported = false
+            scheduled = []
+            return
+        }
         do {
             scheduled = ScheduledMessages.of(try await client.listDelayedEvents(roomId: roomId), roomId: roomId)
             supported = true

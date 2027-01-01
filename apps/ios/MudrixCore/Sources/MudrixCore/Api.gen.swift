@@ -5243,6 +5243,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.invitePermissionType", [])
     }
 
+    /// Whether the homeserver supports delayed events ("send later", Matrix v1.20 / MSC4140).
+    public func delayedEventsSupported() async throws -> Bool {
+        try await call("MudrixClient.delayedEventsSupported", [])
+    }
+
     /// Encrypts and uploads a file; returns the `file` object for message content.
     public func uploadEncryptedMedia(data: Data) async throws -> JSONValue {
         try await call("MudrixClient.uploadEncryptedMedia", [.bytes(data)])

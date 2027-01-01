@@ -3825,6 +3825,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun invitePermissionType(): String? =
         Runtime.call("MudrixClient.invitePermissionType", handle, listOf())
 
+    /** Whether the homeserver supports delayed events ("send later", Matrix v1.20 / MSC4140). */
+    suspend fun delayedEventsSupported(): Boolean =
+        Runtime.call("MudrixClient.delayedEventsSupported", handle, listOf())
+
     /** Encrypts and uploads a file; returns the `file` object for message content. */
     suspend fun uploadEncryptedMedia(data: Bytes): JsonElement =
         Runtime.call("MudrixClient.uploadEncryptedMedia", handle, listOf(Arg.bytes(data)))

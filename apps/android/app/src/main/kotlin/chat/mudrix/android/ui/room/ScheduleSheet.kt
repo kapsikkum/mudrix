@@ -46,11 +46,11 @@ import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
 
 private const val REFRESH_MS = 20_000L
-private const val MSC4140 = "org.matrix.msc4140"
 
 /**
- * "Send later": picks a time for the message in the composer, hands it to the homeserver (MSC4140) and lists what is
- * scheduled in this room with Send now and Cancel. Needs a homeserver with delayed events and an unencrypted room.
+ * "Send later": picks a time for the message in the composer, hands it to the homeserver (Matrix v1.20 / MSC4140)
+ * and lists what is scheduled in this room with Send now and Cancel. Needs a homeserver with delayed events and an
+ * unencrypted room.
  */
 @Composable
 fun ScheduleSheet(
@@ -87,7 +87,7 @@ fun ScheduleSheet(
         // Only the server's own answer may say it lacks the feature: when the question itself fails (offline, a
         // timeout) the sheet stays usable, and a real refusal still turns the notice on through "refused"
         supported = try {
-            MSC4140 in client.serverFeatures().unstableFeatures
+            client.delayedEventsSupported()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -1,10 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import type { DelayedEvent, MudrixClient } from '@mudrix/core';
 
-// MSC4140 delayed events ("send later"): the homeserver holds the event and sends it when the
-// time comes. It has to advertise `org.matrix.msc4140` in its unstable features.
+// Delayed events ("send later", Matrix v1.20 / MSC4140): the homeserver holds the event and sends
+// it when the time comes. It has to advertise `m.delayed_events` capability or `org.matrix.msc4140`.
 const MSC4140_FEATURE = 'org.matrix.msc4140';
 const MESSAGE_TYPE = 'm.room.message';
+
+export interface DelayedEventsCapability {
+  max_delay_ms?: number;
+  max_scheduled?: number;
+}
 
 export interface ScheduledMessage {
   delayId: string;
@@ -14,8 +19,17 @@ export interface ScheduledMessage {
   sendAt: number;
 }
 
-export function featuresAllowDelayedEvents(unstableFeatures: readonly string[]): boolean {
-  return unstableFeatures.includes(MSC4140_FEATURE);
+export function featuresAllowDelayedEvents(
+  unstableFeatures: readonly string[],
+  capability?: DelayedEventsCapability | null
+): boolean {
+  const capEnabled =
+    capability != null &&
+    typeof capability.max_delay_ms === 'number' &&
+    capability.max_delay_ms > 0 &&
+    typeof capability.max_scheduled === 'number' &&
+    capability.max_scheduled > 0;
+  return capEnabled || unstableFeatures.includes(MSC4140_FEATURE);
 }
 
 /** Whether the core refused because the server lacks MSC4140 (as opposed to a real failure). */
@@ -55,12 +69,11 @@ export function scheduledMessagesOf(events: DelayedEvent[], roomId: string): Sch
 /** `useQuery` key shared by everything asking whether the server can send later. */
 const SUPPORT_KEY = ['delayed-events-support'];
 
-/** True/false once the server's features are known, null while they are being fetched. */
+/** True/false once the server's delayed-event support is known, null while being fetched. */
 export function useDelayedEventsSupport(client: MudrixClient): boolean | null {
   const { data } = useQuery({
     queryKey: SUPPORT_KEY,
-    queryFn: async () =>
-      featuresAllowDelayedEvents((await client.serverFeatures()).unstableFeatures),
+    queryFn: () => client.delayedEventsSupported(),
     staleTime: Infinity,
   });
   return data ?? null;

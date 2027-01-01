@@ -234,6 +234,11 @@ rpc_methods! {
             this.invite_permission_type().await
         }
 
+        /// Whether the homeserver supports delayed events ("send later", Matrix v1.20 / MSC4140).
+        call fn delayedEventsSupported() -> bool {
+            this.delayed_events_supported().await
+        }
+
         /// Encrypts and uploads a file; returns the `file` object for message content.
         call fn uploadEncryptedMedia(data: Bytes) -> Value {
             this.upload_encrypted_media(data.0).await

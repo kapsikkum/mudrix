@@ -3799,6 +3799,11 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.invitePermissionType', this, []) as Promise<string | null>;
   }
 
+  /** Whether the homeserver supports delayed events ("send later", Matrix v1.20 / MSC4140). */
+  delayedEventsSupported(): Promise<boolean> {
+    return runtime.call('MudrixClient.delayedEventsSupported', this, []) as Promise<boolean>;
+  }
+
   /** Encrypts and uploads a file; returns the `file` object for message content. */
   uploadEncryptedMedia(data: Uint8Array): Promise<JsonValue> {
     return runtime.call('MudrixClient.uploadEncryptedMedia', this, [data]) as Promise<JsonValue>;
