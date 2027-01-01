@@ -108,8 +108,7 @@ test('targets without closest() are not combobox navigation keys', () => {
   assert.equal(isComboboxKeyTarget('combobox'), false);
 });
 
-const shortcut = (key: string, code: string, altKey = false) =>
-  shortcutKey({ key, code, altKey });
+const shortcut = (key: string, code: string, altKey = false) => shortcutKey({ key, code, altKey });
 
 test('shortcutKey keeps the typed letter on Latin layouts', () => {
   assert.equal(shortcut('k', 'KeyK'), 'k');
