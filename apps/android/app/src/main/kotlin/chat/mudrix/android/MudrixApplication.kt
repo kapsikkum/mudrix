@@ -8,6 +8,7 @@ import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.MediaLoader
 import chat.mudrix.android.matrix.StreamerSignals
+import chat.mudrix.android.ui.composer.VoiceRecorder
 import chat.mudrix.core.CoreInit
 
 class MudrixApplication : Application() {
@@ -20,6 +21,8 @@ class MudrixApplication : Application() {
         super.onCreate()
         instance = this
         CoreInit.load(this)
+        // A recording that was waiting when the app was killed has no composer to go back to
+        VoiceRecorder.deleteFiles(cacheDir)
         prefs = AppPreferences(this)
         session = MatrixSession()
         // Lookups nobody asked for (a card on screen) stay off the network while streamer mode is on

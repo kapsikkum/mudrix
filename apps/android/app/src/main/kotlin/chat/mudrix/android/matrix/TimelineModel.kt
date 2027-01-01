@@ -1163,24 +1163,31 @@ class TimelineModel(
     suspend fun sendFile(file: File, caption: String? = null, replyTo: String? = null, spoiler: Boolean = false) =
         sendFile(Uri.fromFile(file), caption, replyTo, spoiler)
 
-    /** `duration` in seconds; `waveform` loudness samples from 0 to 1. The recording is a temporary file: it goes once the send is done, sent or not */
-    suspend fun sendVoiceMessage(file: File, duration: Double, waveform: List<Float>, replyTo: String?) = sending {
-        try {
-            val timeline = opened() ?: return@sending
-            val options = AttachmentOptions(
-                filename = file.name,
-                mimetype = if (file.extension.lowercase() == "ogg") "audio/ogg" else "audio/mp4",
-                voice = true,
-                durationMs = (duration * 1000).toLong(),
-                waveform = waveform.map { (it * 1024).roundToLong() },
-                replyTo = replyTo,
-            )
-            report {
-                val data = withContext(Dispatchers.IO) { file.readBytes() }
-                timeline.sendFile(data, options)
+    /**
+     * `duration` in seconds; `waveform` loudness samples from 0 to 1. [done] says whether the message is in the
+     * send queue, also after the chat is left: until then [file] has to stay.
+     */
+    fun sendVoiceMessage(file: File, duration: Double, waveform: List<Float>, replyTo: String?, done: (Boolean) -> Unit) {
+        keepSending {
+            var sent = false
+            try {
+                report {
+                    val timeline = opened() ?: throw IllegalStateException(L10n.format("timeline.sendFailedGeneric"))
+                    val options = AttachmentOptions(
+                        filename = file.name,
+                        mimetype = if (file.extension.lowercase() == "ogg") "audio/ogg" else "audio/mp4",
+                        voice = true,
+                        durationMs = (duration * 1000).toLong(),
+                        waveform = waveform.map { (it * 1024).roundToLong() },
+                        replyTo = replyTo,
+                    )
+                    val data = withContext(Dispatchers.IO) { file.readBytes() }
+                    timeline.sendFile(data, options)
+                    sent = true
+                }
+            } finally {
+                done(sent)
             }
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) { file.delete() }
         }
     }
 

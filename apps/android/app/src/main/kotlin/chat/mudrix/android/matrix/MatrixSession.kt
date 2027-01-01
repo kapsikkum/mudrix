@@ -601,7 +601,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         val cache = MudrixApplication.instance.cacheDir
         DECRYPTED_CACHES.forEach { File(cache, it).deleteRecursively() }
         // Voice recordings are files of their own in the cache root, not a folder
-        cache.listFiles()?.filter { VoiceRecorder.isVoiceFile(it.name) }?.forEach { it.delete() }
+        VoiceRecorder.deleteFiles(cache)
     }
 
     companion object {
