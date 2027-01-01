@@ -112,8 +112,15 @@ enum Formats {
         return date.formatted(date: .abbreviated, time: .omitted) + " " + time(date, timeFormat)
     }
 
-    /// "October 31, 2026"
-    static func longDate(_ date: Date, _ style: DateFormatStyle) -> String {
-        numericText(date, style) ?? formatter(template: "MMMMdy").string(from: date)
+    /// "October 31, 2026", with `weekday` "Saturday, October 31, 2026"; a numeric date format is kept as it is
+    static func longDate(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
+        numericText(date, style) ?? formatter(template: weekday ? "EEEEMMMMdy" : "MMMMdy").string(from: date)
+    }
+
+    /// "Today", "Yesterday" or the date, for the chat's date lines and the floating date (which has room for the weekday)
+    static func day(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
+        if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
+        if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
+        return longDate(date, style, weekday: weekday)
     }
 }

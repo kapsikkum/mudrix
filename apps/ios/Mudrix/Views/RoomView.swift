@@ -145,6 +145,8 @@ struct RoomView: View {
     @State private var isTopPage = false
     @State private var lineOnScreen = false
     @State private var callBarHeight: CGFloat = 0
+    @State private var floatingDate = FloatingDate()
+    @State private var floatingDateBottom: CGFloat = 0
     @State private var jumping = false
     /// The quoted message a thread is asked to show
     @State private var threadJump: String?
@@ -779,11 +781,14 @@ struct RoomView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
+                            .modifier(ReachesFloatingDate(date: entry.timestamp, line: floatingDateBottom, floatingDate: floatingDate))
                             .flippedVertically()
                             .modifier(MessageContextMenu(entry: entry, actions: actions))
                             .id(entry.id)
                     case .fold(let entries):
                         UndecryptableFoldRow(entries: entries) { withAnimation { undecryptableExpanded = true } }
+                            .modifier(ReachesFloatingDate(date: entries.first?.timestamp ?? .distantPast, line: floatingDateBottom,
+                                                          floatingDate: floatingDate))
                             .flippedVertically()
                             .id(item.id)
                     }
@@ -841,6 +846,11 @@ struct RoomView: View {
             } else if phase == .idle {
                 dragStartGap = nil
             }
+            if phase == .interacting {
+                if ScrollEdges(context.geometry).scrolls { floatingDate.dragStarted() }
+            } else if phase != .decelerating {
+                floatingDate.scrollEnded()
+            }
             if phase == .interacting, backAnchorVisible { loadOlder() }
         }
     }
@@ -881,7 +891,7 @@ struct RoomView: View {
     }
 
     private func unreadBar(_ proxy: ScrollViewProxy) -> some View {
-        VStack {
+        VStack(spacing: WZ.Space.space0) {
             if showsUnreadBar, let start = timeline.unreadStart {
                 UnreadBar(start: start) {
                     Task { await jumpToUnread(proxy) }
@@ -891,6 +901,11 @@ struct RoomView: View {
                 }
                 .padding(.top, callBarHeight + WZ.Space.space3)
                 .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            // Three bars at once would hide too much of the chat
+            if !showsUnreadBar || callBarHeight == 0 {
+                FloatingDatePill(floatingDate: floatingDate, bottom: $floatingDateBottom)
+                    .padding(.top, WZ.Space.space3 + (showsUnreadBar ? 0 : callBarHeight))
             }
         }
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
@@ -1023,6 +1038,8 @@ private struct ScrollEdges: Equatable {
     let atBottom: Bool
     let farFromBottom: Bool
     let fillsScreen: Bool
+    /// There is anything to scroll at all, which `fillsScreen` leaves some room for
+    let scrolls: Bool
     let bottomGap: CGFloat
 
     init(_ geometry: ScrollGeometry) {
@@ -1034,8 +1051,9 @@ private struct ScrollEdges: Equatable {
         self.bottomGap = bottomGap
         atBottom = bottomGap < 80
         farFromBottom = bottomGap > geometry.containerSize.height
-        fillsScreen = geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
-            > geometry.containerSize.height + 240
+        let height = geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
+        fillsScreen = height > geometry.containerSize.height + 240
+        scrolls = height > geometry.containerSize.height
     }
 }
 
@@ -1708,7 +1726,7 @@ private struct TimelineRow: View, Equatable {
         case .dateDivider(let date):
             HStack(spacing: WZ.Space.space4) {
                 Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
-                Text(Self.dateText(date, prefs.dateFormat))
+                Text(Formats.day(date, prefs.dateFormat))
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(theme.textMuted)
                     .lineLimit(1)
@@ -1765,12 +1783,6 @@ private struct TimelineRow: View, Equatable {
             MessageRow(entry: entry, actions: actions, isPrivateRoom: isPrivateRoom,
                        availableWidth: availableWidth)
         }
-    }
-
-    private static func dateText(_ date: Date, _ style: DateFormatStyle) -> String {
-        if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
-        if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
-        return Formats.longDate(date, style)
     }
 }
 
