@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -142,6 +143,7 @@ import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.RadioMark
 import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.WizardSearchField
+import java.time.Instant
 
 @Composable
 fun RoomListScreen(
@@ -324,6 +326,7 @@ fun RoomListScreen(
         )
     }
 
+    RoomClock.Follow()
     val listState = rememberLazyListState()
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
@@ -1044,6 +1047,8 @@ fun RoomRow(
     val dmRow = room.dmUserId != null
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
+    val time = if (voiceChannel) null else room.lastActivity?.let(Instant::ofEpochMilli)
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     // Notification settings don't change it: a muted room's new messages still show
     val hasUnread = room.isUnread || mentionCount > 0
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
@@ -1108,20 +1113,30 @@ fun RoomRow(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
-                Text(
-                    room.title,
-                    Modifier.weight(1f, fill = false),
-                    fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread) FontWeight.SemiBold else FontWeight.Normal)
-                        .copy(shadow = plateHalo),
-                    color = if (nameplate || hasUnread) theme.textPrimary else theme.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (nameplate && room.callParticipants.isNotEmpty()) NameBadge(tr("call.live"))
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                ) {
+                    Text(
+                        room.title,
+                        Modifier.weight(1f, fill = false),
+                        fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+                        style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread) FontWeight.SemiBold else FontWeight.Normal)
+                            .copy(shadow = plateHalo),
+                        color = if (nameplate || hasUnread) theme.textPrimary else theme.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (nameplate && room.callParticipants.isNotEmpty()) NameBadge(tr("call.live"))
+                }
+                // Beside the name, so the preview keeps the row's whole width
+                if (!largeText) time?.let { RoomTime(it, onArt = nameplate) }
             }
+            // At the largest text sizes it would leave no room for the name
+            if (largeText) time?.let { RoomTime(it, onArt = nameplate) }
             preview?.let { line ->
                 Text(
                     line,
@@ -1135,19 +1150,6 @@ fun RoomRow(
             if (inCall && room.isVoice) ParticipantStack(room.id, room.callParticipants)
         }
         if (inCall) RoomCallTimer(room.id)
-        if (room.isDirect) {
-            room.lastActivity?.let { activity ->
-                Text(
-                    relativeTimeText(activity),
-                    // The time sits on the art itself, whatever the theme
-                    style = wizardFont(WZ.FontSize.sm).copy(
-                        shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
-                    ),
-                    color = if (nameplate) Color.White else theme.textMuted,
-                    maxLines = 1,
-                )
-            }
-        }
         Spacer(Modifier.width(6.dp))
         if (muted) {
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
@@ -1170,17 +1172,6 @@ private fun previewLabels() = RoomPreviewLabels(
     call = tr("room.preview.call"),
     newMessage = tr("common.newMessage"),
 )
-
-/** "just now", "5m ago", "3h ago" or "2d ago" for a room's latest activity */
-private fun relativeTimeText(millis: Long): String {
-    val minutes = ((System.currentTimeMillis() - millis) / 60_000L).coerceAtLeast(0L).toInt()
-    return when {
-        minutes < 1 -> L10n.format("time.justNow")
-        minutes < 60 -> L10n.plural("time.minutesAgo", minutes, minutes)
-        minutes < 24 * 60 -> L10n.plural("time.hoursAgo", minutes / 60, minutes / 60)
-        else -> L10n.plural("time.daysAgo", minutes / (24 * 60), minutes / (24 * 60))
-    }
-}
 
 @Composable
 private fun GroupHeader(

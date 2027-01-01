@@ -268,7 +268,8 @@ internal object Formats {
     fun time(instant: Instant): String {
         val time = instant.atZone(zone)
         val skeleton = when (prefs.timeFormat) {
-            TimeFormat.auto -> return cached("auto") { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(it) }.format(time)
+            // The localised short time ignores the device's 24-hour switch
+            TimeFormat.auto -> if (DateFormat.is24HourFormat(MudrixApplication.instance)) "Hm" else "hm"
             TimeFormat.h12 -> "hm"
             TimeFormat.h24 -> "Hm"
         }
@@ -306,6 +307,15 @@ internal object Formats {
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
     fun isYesterday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone).minusDays(1)
+
+    /** "Saturday" */
+    fun weekday(instant: Instant): String =
+        cached("EEEE") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "EEEE"), it) }.format(instant.atZone(zone))
+
+    /** "10/31/26" */
+    fun shortDate(instant: Instant): String =
+        numericDate(instant)
+            ?: cached("yyMMdd") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yyMMdd"), it) }.format(instant.atZone(zone))
 
     /** "1:05" */
     fun duration(seconds: Double): String {

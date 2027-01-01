@@ -2,7 +2,10 @@ package chat.mudrix.android.matrix
 
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** How a thread list row's time is written: the web's relative labels, or the date after a week */
 sealed interface TimeAgo {
@@ -14,6 +17,9 @@ sealed interface TimeAgo {
     /** A week old or more: the row shows the date instead */
     data object Old : TimeAgo
 }
+
+/** How a room row's time is written: the clock time, "Yesterday", the weekday or a short date */
+enum class RecentDay { Today, Yesterday, ThisWeek, Older }
 
 /** The date, time and emoji display choices of the web's `util/format.ts` and `isRenderedEmojiOnly` */
 object DisplayFormats {
@@ -48,6 +54,19 @@ object DisplayFormats {
             else -> TimeAgo.Old
         }
     }
+
+    /**
+     * Counted in calendar days of [zone], not in steps of 24 hours. A weekday only names the six days before
+     * [today], as the seventh has today's name. A sender's clock that is ahead can put a message on tomorrow,
+     * which counts as today.
+     */
+    fun recentDay(time: Instant, today: LocalDate, zone: ZoneId): RecentDay =
+        when (ChronoUnit.DAYS.between(time.atZone(zone).toLocalDate(), today)) {
+            in -1L..0L -> RecentDay.Today
+            1L -> RecentDay.Yesterday
+            in 2L..6L -> RecentDay.ThisWeek
+            else -> RecentDay.Older
+        }
 
     /**
      * Whether a message is only emoji (and spaces), which are then shown larger. Like the web, every
