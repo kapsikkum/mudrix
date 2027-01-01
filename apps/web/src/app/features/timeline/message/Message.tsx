@@ -695,7 +695,7 @@ export const Message = memo(function Message({
         onRemind: handleRemind,
         onHideMedia: handleHideMedia,
         onViewSource: handleViewSource,
-        onForward: isPollEvent ? undefined : handleForward,
+        onForward: isPollEvent || contentType === 'liveLocation' ? undefined : handleForward,
         onSaveMedia: canSaveMedia ? handleSaveMedia : undefined,
         onCopyImage: canCopyImage ? handleCopyImage : undefined,
       },

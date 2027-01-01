@@ -39,6 +39,7 @@ export function computeMessagePermissions(
       (event.isOwn && (perms.canRedactOwn || event.eventId === null)) || perms.canRedactOthers,
     canPin: perms.canPin && event.eventId !== null,
     canReact: perms.canReact,
-    canReply: perms.canSendMessage,
+    // A live location is a state event, and replies to those can't be sent
+    canReply: perms.canSendMessage && event.content.type !== 'liveLocation',
   };
 }

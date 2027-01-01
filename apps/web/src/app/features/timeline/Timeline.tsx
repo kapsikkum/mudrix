@@ -98,6 +98,7 @@ import {
 import { useLoadedMembers } from './message/members';
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummary';
+import { LiveLocationBar } from './message/LiveLocation';
 import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
@@ -1500,6 +1501,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                   inCallElsewhere={inCallElsewhere}
                 />
               )}
+
+              <LiveLocationBar timeline={timeline} />
 
               {isSearching && !serverSearchEnabled && filteredItems.length > 0 && (
                 <div className={css.searchBanner} role="status">
