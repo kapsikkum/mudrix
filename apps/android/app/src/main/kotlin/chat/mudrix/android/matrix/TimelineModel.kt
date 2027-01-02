@@ -58,6 +58,7 @@ import chat.mudrix.core.MediaSource
 import chat.mudrix.core.Member
 import chat.mudrix.core.MemberSummary
 import chat.mudrix.core.Mentions
+import chat.mudrix.core.WizardError
 import chat.mudrix.core.MessageKind
 import chat.mudrix.core.ReadReceiptView
 import chat.mudrix.core.ReplyPreview
@@ -1695,16 +1696,65 @@ class TimelineModel(
     }
 }
 
-/** A short message for [error]: network failures become a "can't reach the server" notice */
+/** A plain-English message for [error], translating core codes and Matrix errcodes */
 fun readableError(error: Throwable): String {
-    val message = error.message.orEmpty()
-    val network = message.contains("error sending request", ignoreCase = true) ||
-        message.contains("timed out", ignoreCase = true) ||
+    val wizard = error as? WizardError
+    val message = (wizard?.message ?: error.message).orEmpty().trim()
+    val lower = message.lowercase()
+    val code = wizard?.code
+    val errcode = wizard?.errcode?.uppercase()
+
+    when (code) {
+        "network", "homeserver", "wellKnownInvalid", "notMatrix" ->
+            return L10n.format("errors.network")
+        "invalidId" -> return L10n.format("errors.invalidId")
+        "invalidCredentials" -> return L10n.format("errors.invalidCredentials")
+        "unknownRoom" -> return L10n.format("errors.notFound")
+        "unsupportedByServer" -> return L10n.format("errors.unsupportedByServer")
+    }
+
+    when (errcode) {
+        "M_INVITE_BLOCKED", "ORG.MATRIX.MSC4155.INVITE_BLOCKED" ->
+            return L10n.format("errors.inviteBlocked")
+        "M_FORBIDDEN" -> return when {
+            lower.contains("already in the room") || lower.contains("already joined") ||
+                lower.contains("already a member") -> L10n.format("errors.alreadyInRoom")
+            lower.contains("not in room") || lower.contains("not in the room") ||
+                lower.contains("isn't in the joined state") -> L10n.format("errors.notInRoom")
+            lower.contains("invite") -> L10n.format("errors.forbiddenInvite")
+            lower.contains("kick") -> L10n.format("errors.forbiddenKick")
+            lower.contains("ban") -> L10n.format("errors.forbiddenBan")
+            lower.contains("redact") -> L10n.format("errors.forbiddenRedact")
+            else -> L10n.format("errors.forbidden")
+        }
+        "M_NOT_FOUND" -> return if (lower.contains("user") || lower.contains("profile")) {
+            L10n.format("errors.userNotFound")
+        } else {
+            L10n.format("errors.notFound")
+        }
+        "M_LIMIT_EXCEEDED" -> return L10n.format("errors.rateLimited")
+        "M_TOO_LARGE" -> return L10n.format("errors.tooLarge")
+        "M_USER_DEACTIVATED" -> return L10n.format("errors.userDeactivated")
+        "M_ROOM_IN_USE" -> return L10n.format("errors.roomInUse")
+        "M_UNRECOGNIZED" -> return L10n.format("errors.unsupportedByServer")
+        "M_RESOURCE_LIMIT_EXCEEDED" -> return L10n.format("errors.serverUnavailable")
+    }
+
+    val network = lower.contains("error sending request") ||
+        lower.contains("timed out") ||
+        lower.contains("connection refused") ||
+        lower.contains("connection reset") ||
         error is java.io.IOException
     return when {
-        network -> L10n.format("common.connectionFailed")
+        lower.contains("502 bad gateway") || lower.contains("503 service unavailable") ||
+            lower.contains("504 gateway timeout") -> L10n.format("errors.serverUnavailable")
+        network -> L10n.format("errors.network")
+        lower.contains("auth check failed") || lower.contains("does not have enough power") ||
+            lower.contains("insufficient power level") ->
+            if (lower.contains("invite")) L10n.format("errors.forbiddenInvite")
+            else L10n.format("errors.forbidden")
         message.isNotBlank() -> message
-        else -> L10n.format("common.somethingWentWrong")
+        else -> L10n.format("errors.generic")
     }
 }
 

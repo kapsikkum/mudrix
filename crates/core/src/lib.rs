@@ -46,12 +46,14 @@ mod media_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod member_profile;
+mod message_search;
 mod net;
 mod persona;
 mod personas;
 mod profile;
 mod push;
 mod qr_login;
+mod readers;
 mod rich_text;
 mod role_tags;
 mod room_admin;
@@ -79,6 +81,7 @@ mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;
 mod trust;
+mod web_push;
 mod widgets;
 
 pub use account::{RegistrationInfo, ServerFeatures, ThirdPartyId};
@@ -131,6 +134,7 @@ pub use media_preview::MediaPreviewConfig;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;
+pub use message_search::{MessageSearch, SearchReach};
 pub use persona::PersonaView;
 pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{
@@ -169,4 +173,5 @@ pub use timeline::{
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
+pub use web_push::{WebPusherConfig, WebPusherState};
 pub use widgets::{Widget, WidgetTemplate};

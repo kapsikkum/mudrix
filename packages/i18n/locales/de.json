@@ -1217,6 +1217,7 @@
       "permissionDenied": "Mikrofonzugriff wurde verweigert.",
       "unsupported": "Sprachnachrichten werden in diesem Browser nicht unterstützt.",
       "failed": "Aufnahme konnte nicht gestartet werden",
+      "tooShort": "Die Aufnahme war zu kurz",
       "retry": "Erneut versuchen",
       "pause": "Aufnahme pausieren",
       "resume": "Aufnahme fortsetzen",
@@ -1224,7 +1225,8 @@
       "cancel": "Aufnahme verwerfen",
       "send": "Sprachnachricht senden",
       "sendFailed": "Sprachnachricht konnte nicht gesendet werden: {{error}}",
-      "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}"
+      "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}",
+      "micPermission": "Für Sprachnachrichten braucht Mudrix Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben."
     },
     "favourites": "Favoriten",
     "noFavourites": "Noch keine Favoriten - tippe auf den Stern eines GIFs, um es hier zu sehen",
@@ -3938,5 +3940,34 @@
     "starting": "Wird gestartet…",
     "saved": "In Downloads gespeichert",
     "showInFolderFailed": "Die Datei konnte nicht angezeigt werden: {{error}}"
+  },
+  "errors": {
+    "title": "Etwas ist schiefgelaufen",
+    "inviteTitle": "Einladung konnte nicht gesendet werden",
+    "actionFailedTitle": "Aktion konnte nicht ausgeführt werden",
+    "okay": "Okay",
+    "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+    "network": "Der Server konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.",
+    "serverUnavailable": "Der Server antwortet gerade nicht. Bitte versuche es gleich noch einmal.",
+    "forbidden": "Du hast keine Berechtigung dafür.",
+    "forbiddenInvite": "Du hast keine Berechtigung, Personen in diesen Raum einzuladen.",
+    "forbiddenKick": "Du hast keine Berechtigung, Mitglieder aus diesem Raum zu entfernen.",
+    "forbiddenBan": "Du hast keine Berechtigung, Mitglieder aus diesem Raum zu bannen.",
+    "forbiddenPost": "Du hast keine Berechtigung, in diesem Raum Nachrichten zu senden.",
+    "forbiddenSettings": "Du hast keine Berechtigung, die Einstellungen dieses Raums zu ändern.",
+    "forbiddenRedact": "Du hast keine Berechtigung, diese Nachricht zu löschen.",
+    "inviteBlocked": "Diese Person nimmt derzeit keine Einladungen an.",
+    "alreadyInRoom": "Diese Person ist bereits in diesem Raum.",
+    "notInRoom": "Du musst diesem Raum zuerst beitreten.",
+    "userNotFound": "Dieser Benutzer wurde nicht gefunden. Prüfe die Benutzer-ID und versuche es erneut.",
+    "notFound": "Der gesuchte Inhalt wurde nicht gefunden.",
+    "rateLimited": "Du machst das zu schnell. Warte kurz und versuche es erneut.",
+    "tooLarge": "Diese Datei oder Anfrage ist zu groß für diesen Server.",
+    "invalidId": "Das sieht nicht nach einer gültigen Matrix-ID aus (z. B. @benutzer:server.org).",
+    "invalidCredentials": "Benutzername oder Passwort ist falsch.",
+    "userDeactivated": "Dieses Konto wurde deaktiviert.",
+    "roomInUse": "Diese Raumadresse ist bereits vergeben. Versuche einen anderen Namen.",
+    "unsupportedByServer": "Dein Homeserver unterstützt diese Funktion nicht.",
+    "showDetails": "Technische Details"
   }
 }

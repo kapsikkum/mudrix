@@ -1217,6 +1217,7 @@
       "permissionDenied": "Mikrofon erişimi reddedildi. Tarayıcı izinlerinizi kontrol edin.",
       "unsupported": "Bu tarayıcıda sesli mesajlar desteklenmiyor.",
       "failed": "Kayıt başlatılamadı",
+      "tooShort": "Kayıt çok kısaydı",
       "retry": "Yeniden dene",
       "pause": "Kaydı duraklat",
       "resume": "Kaydı sürdür",
@@ -1224,7 +1225,8 @@
       "cancel": "Kaydı sil",
       "send": "Sesli mesajı gönder",
       "sendFailed": "Sesli mesaj gönderilemedi: {{error}}",
-      "playFailed": "Kayıt oynatılamadı: {{error}}"
+      "playFailed": "Kayıt oynatılamadı: {{error}}",
+      "micPermission": "Sesli mesaj kaydetmek için Ayarlar’dan Mudrix için mikrofon erişimine izin verin."
     },
     "favourites": "Favoriler",
     "noFavourites": "Henüz favori yok - herhangi bir GIF'teki yıldıza dokunun, burada görünsün",
@@ -3938,5 +3940,34 @@
     "starting": "Başlatılıyor…",
     "saved": "İndirilenler klasörüne kaydedildi",
     "showInFolderFailed": "Dosya gösterilemedi: {{error}}"
+  },
+  "errors": {
+    "title": "Bir sorun oluştu",
+    "inviteTitle": "Davet gönderilemedi",
+    "actionFailedTitle": "İşlem tamamlanamadı",
+    "okay": "Tamam",
+    "generic": "Bir sorun oluştu. Lütfen tekrar deneyin.",
+    "network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+    "serverUnavailable": "Sunucu şu anda yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.",
+    "forbidden": "Bunu yapma izniniz yok.",
+    "forbiddenInvite": "Bu odaya kişi davet etme izniniz yok.",
+    "forbiddenKick": "Bu odadan üye çıkarma izniniz yok.",
+    "forbiddenBan": "Bu odadan üye yasaklama izniniz yok.",
+    "forbiddenPost": "Bu odaya mesaj gönderme izniniz yok.",
+    "forbiddenSettings": "Bu odanın ayarlarını değiştirme izniniz yok.",
+    "forbiddenRedact": "Bu mesajı silme izniniz yok.",
+    "inviteBlocked": "Bu kişi şu anda davet kabul etmiyor.",
+    "alreadyInRoom": "Bu kişi zaten bu odada.",
+    "notInRoom": "Bunu yapmadan önce bu odaya katılmanız gerekiyor.",
+    "userNotFound": "Bu kullanıcı bulunamadı. Kullanıcı kimliğini kontrol edip tekrar deneyin.",
+    "notFound": "Aradığınız şey bulunamadı.",
+    "rateLimited": "Çok hızlı işlem yapıyorsunuz. Biraz bekleyip tekrar deneyin.",
+    "tooLarge": "Bu dosya veya istek bu sunucu için çok büyük.",
+    "invalidId": "Bu geçerli bir Matrix kimliğine benzemiyor (örneğin, @kullanici:sunucu.org).",
+    "invalidCredentials": "Kullanıcı adı veya parola yanlış.",
+    "userDeactivated": "Bu hesap devre dışı bırakılmış.",
+    "roomInUse": "Bu oda adresi zaten kullanımda. Farklı bir ad deneyin.",
+    "unsupportedByServer": "Sunucunuz bu özelliği desteklemiyor.",
+    "showDetails": "Teknik ayrıntılar"
   }
 }
