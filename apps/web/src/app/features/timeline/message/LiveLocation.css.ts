@@ -29,7 +29,7 @@ export const title = style({
 });
 
 export const ended = style({
-  color: vars.color.textSecondary,
+  color: vars.color.textPrimary,
 });
 
 export const status = style({
@@ -37,7 +37,7 @@ export const status = style({
   flexWrap: 'wrap',
   columnGap: '12px',
   fontSize: '0.85em',
-  color: vars.color.textSecondary,
+  color: vars.color.textPrimary,
 });
 
 export const actions = style({
@@ -61,7 +61,7 @@ const action = style({
   ':disabled': { opacity: 0.6, cursor: 'default', textDecoration: 'none' },
 });
 
-export const link = style([action, { color: vars.color.accent }]);
+export const link = style([action, { color: vars.color.link }]);
 
 export const stop = style([action, { color: vars.color.danger }]);
 
@@ -72,7 +72,7 @@ export const bar = style({
   maxHeight: '144px',
   overflowY: 'auto',
   flexShrink: 0,
-  backgroundColor: vars.color.bgTertiary,
+  backgroundColor: vars.color.bgPrimary,
   borderBottom: `1px solid ${vars.color.border}`,
   fontSize: '0.9rem',
 });
