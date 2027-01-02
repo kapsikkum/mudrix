@@ -1,9 +1,11 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
@@ -51,7 +53,9 @@ import { useContextMenu } from '@/app/hooks/useContextMenu';
 import { useContextMenuTrigger } from '@/app/hooks/useContextMenuTrigger';
 import { useBuildContext } from '@/app/hooks/useTimeline';
 import { optimisticRedactedIdsAtom } from '@/app/store/atoms';
+import { isRtl } from '@/i18n/direction';
 import { formatShortDateLabel, formatTime } from '@/util/format';
+import { mediaPanelTabTarget } from './mediaPanelTabs';
 import { SidePanel } from './SidePanel';
 import * as listCss from './ThreadListPanel.css';
 import * as css from './MediaPanel.css';
@@ -246,6 +250,10 @@ interface MediaPanelProps {
 export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }: MediaPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('media');
+  const baseId = useId();
+  const panelId = `${baseId}-panel`;
+  const tabId = (id: (typeof TABS)[number]['id']) => `${baseId}-tab-${id}`;
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { entries, atStart, loading, loadOlder, timeline } = useTimeline(
     client,
     roomId,
@@ -298,20 +306,37 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
 
   const { empty, Icon: EmptyIcon } = TABS.find(({ id }) => id === tab) ?? TABS[0];
 
+  const selectTab = (id: (typeof TABS)[number]['id']) => {
+    setTab(id);
+    bodyRef.current?.scrollTo({ top: 0 });
+  };
+
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const next = mediaPanelTabTarget(event.key, index, TABS.length, isRtl());
+    if (next === null) return;
+    event.preventDefault();
+    selectTab(TABS[next].id);
+    tabRefs.current[next]?.focus();
+  };
+
   return (
     <SidePanel title={t('timeline.mediaLinksAndDocs')} className={className} onClose={onClose}>
       <div className={listCss.threadTabs} role="tablist">
-        {TABS.map(({ id, label }) => (
+        {TABS.map(({ id, label }, index) => (
           <button
             key={id}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={tabId(id)}
             type="button"
             role="tab"
             aria-selected={tab === id}
+            aria-controls={panelId}
+            tabIndex={tab === id ? 0 : -1}
             className={tab === id ? listCss.threadTabActive : listCss.threadTab}
-            onClick={() => {
-              setTab(id);
-              bodyRef.current?.scrollTo({ top: 0 });
-            }}
+            onClick={() => selectTab(id)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
           >
             {t(label)}
           </button>
@@ -329,7 +354,13 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
         isPaginating={loading}
         paginate={loadOlder}
       >
-        <div ref={bodyRef} className={listCss.threadListBody}>
+        <div
+          ref={bodyRef}
+          id={panelId}
+          role="tabpanel"
+          aria-labelledby={tabId(tab)}
+          className={listCss.threadListBody}
+        >
           <MediaGrid items={media} client={client} roomId={roomId} />
           <Months
             items={files}
