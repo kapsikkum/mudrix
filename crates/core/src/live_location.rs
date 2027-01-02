@@ -479,13 +479,13 @@ pub(crate) async fn keep_up(room: &Room, views: &watch::Sender<Vec<LiveLocationV
             let ignored_change = std::pin::pin!(async {
                 match ignored_changes.next().await {
                     Some(_) => {}
-                    None => return std::future::pending().await,
+                    None => std::future::pending().await,
                 }
             });
             let beacon = std::pin::pin!(async {
                 match pending_beacons.next().await {
                     Some(result) => result,
-                    None => return std::future::pending().await,
+                    None => std::future::pending().await,
                 }
             });
             match select(
@@ -1113,7 +1113,7 @@ mod tests {
             let redaction = redaction("$redact", "$beacon-old", ASH, now + 2_000);
             let mut with_share = members();
             with_share.push(share);
-            let syncs = vec![
+            let syncs = [
                 sync(
                     "1",
                     with_share.clone(),
@@ -1222,7 +1222,7 @@ mod tests {
                 member("$ash", ASH, "join", "Ash"),
                 share,
             ];
-            let syncs = vec![
+            let syncs = [
                 sync("1", with_share, vec![message("$m1", "@me:localhost", now)]),
                 sync("2", left, vec![message("$m2", ASH, now + 1)]),
             ];
