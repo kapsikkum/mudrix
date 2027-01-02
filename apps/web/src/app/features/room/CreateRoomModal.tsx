@@ -11,6 +11,7 @@ import {
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { canSendState, useRoomSettings } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { getErrorMessage } from '@/util/error';
 import {
   HashStraightIcon,
@@ -39,6 +40,7 @@ export function CreateRoomModal() {
   const currentSpaceId = useAtomValue(currentSpaceIdAtom);
   const navigate = useNavigate();
   const toast = useToast();
+  const { showError, showErrorFrom } = useErrorDialog();
 
   const open = state.open;
   const spaceId = state.spaceId ?? null;
@@ -88,7 +90,11 @@ export function CreateRoomModal() {
       if (spaceId) {
         const myId = client.userId() ?? '';
         if (spaceSettings && !canSendState(spaceSettings, myId, 'm.space.child')) {
-          toast.error(t('room.create.insufficientSpacePermission'));
+          close();
+          void showError({
+            title: t('errors.actionFailedTitle'),
+            message: t('room.create.insufficientSpacePermission'),
+          });
           setLoading(false);
           return;
         }
@@ -154,7 +160,11 @@ export function CreateRoomModal() {
       }
       close();
     } catch (err) {
-      toast.error(t('room.create.failed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, {
+        title: t('errors.actionFailedTitle'),
+        context: 'room',
+        onPermissionOrFatal: close,
+      });
     } finally {
       setLoading(false);
     }

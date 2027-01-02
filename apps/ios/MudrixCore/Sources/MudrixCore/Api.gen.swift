@@ -634,6 +634,13 @@ public enum EntryContent: Codable, Hashable, Sendable {
             self.description = description
         }
     }
+    public struct LiveLocation: Codable, Hashable, Sendable {
+        public var share: LiveLocationView
+
+        public init(share: LiveLocationView) {
+            self.share = share
+        }
+    }
     public struct VerificationRequest: Codable, Hashable, Sendable {
         public var to: String
 
@@ -740,6 +747,8 @@ public enum EntryContent: Codable, Hashable, Sendable {
     /// Several media items in one message (MSC4274), with `body` as the caption
     case gallery(Gallery)
     case location(Location)
+    /// Someone sharing where they are for a while, shown on the event that started it
+    case liveLocation(LiveLocation)
     /// An in-room request to verify, from the sender to `to`
     case verificationRequest(VerificationRequest)
     /// Deleted, by the sender or a moderator (`by`)
@@ -774,6 +783,7 @@ public enum EntryContent: Codable, Hashable, Sendable {
         case "poll": self = .poll(try Poll(from: decoder))
         case "gallery": self = .gallery(try Gallery(from: decoder))
         case "location": self = .location(try Location(from: decoder))
+        case "liveLocation": self = .liveLocation(try LiveLocation(from: decoder))
         case "verificationRequest": self = .verificationRequest(try VerificationRequest(from: decoder))
         case "redacted": self = .redacted(try Redacted(from: decoder))
         case "unableToDecrypt": self = .unableToDecrypt(try UnableToDecrypt(from: decoder))
@@ -823,6 +833,9 @@ public enum EntryContent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .location(let value):
             try container.encode("location", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .liveLocation(let value):
+            try container.encode("liveLocation", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         case .verificationRequest(let value):
             try container.encode("verificationRequest", forKey: AnyKey("type"))
@@ -1227,6 +1240,7 @@ public enum LastMessageKind: String, Codable, Hashable, Sendable, CaseIterable {
     case sticker = "sticker"
     case poll = "poll"
     case call = "call"
+    case liveLocation = "liveLocation"
     case other = "other"
 }
 
@@ -1505,6 +1519,47 @@ public enum ListDiff<T: Codable & Hashable & Sendable>: Codable, Hashable, Senda
             try container.encode("reset", forKey: AnyKey("op"))
             try value.encode(to: encoder)
         }
+    }
+}
+
+/// Someone sharing where they are for a while (MSC3489)
+public struct LiveLocationView: Codable, Hashable, Sendable {
+    /// The event that started it: its message in the timeline, if that is loaded
+    public var eventId: String
+    public var userId: String
+    public var userName: String?
+    public var isOwn: Bool
+    /// Milliseconds since the Unix epoch
+    public var startedAt: Int
+    /// When it ends unless stopped before, in milliseconds since the Unix epoch
+    public var until: Int
+    /// Over: its time is up, it was stopped, or the same person started another one
+    public var ended: Bool
+    /// The last place sent, as long as the share runs
+    public var place: LivePlace?
+
+    public init(eventId: String, userId: String, userName: String? = nil, isOwn: Bool, startedAt: Int, until: Int, ended: Bool, place: LivePlace? = nil) {
+        self.eventId = eventId
+        self.userId = userId
+        self.userName = userName
+        self.isOwn = isOwn
+        self.startedAt = startedAt
+        self.until = until
+        self.ended = ended
+        self.place = place
+    }
+}
+
+public struct LivePlace: Codable, Hashable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+    /// When they were there, in milliseconds since the Unix epoch
+    public var timestamp: Int
+
+    public init(latitude: Double, longitude: Double, timestamp: Int) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.timestamp = timestamp
     }
 }
 
@@ -1874,6 +1929,7 @@ public enum NotificationKind: String, Codable, Hashable, Sendable, CaseIterable 
     case voice = "voice"
     case file = "file"
     case location = "location"
+    case liveLocation = "liveLocation"
     case sticker = "sticker"
     case poll = "poll"
     case invite = "invite"
@@ -4297,6 +4353,37 @@ public enum VerificationStatus: Codable, Hashable, Sendable {
     }
 }
 
+/// The browser's push subscription, and how the account's list of pushers names it.
+public struct WebPusherConfig: Codable, Hashable, Sendable {
+    public var appId: String
+    /// The subscription's `p256dh` key, URL-safe Base64 without padding
+    public var pushkey: String
+    /// The push service's address for this subscription
+    public var endpoint: String
+    /// The subscription's `auth` secret, URL-safe Base64 without padding
+    public var auth: String
+    public var appName: String
+    public var deviceName: String
+    public var lang: String
+
+    public init(appId: String, pushkey: String, endpoint: String, auth: String, appName: String, deviceName: String, lang: String) {
+        self.appId = appId
+        self.pushkey = pushkey
+        self.endpoint = endpoint
+        self.auth = auth
+        self.appName = appName
+        self.deviceName = deviceName
+        self.lang = lang
+    }
+}
+
+/// What the homeserver does with a web push pusher
+public enum WebPusherState: String, Codable, Hashable, Sendable, CaseIterable {
+    case missing = "missing"
+    case pending = "pending"
+    case active = "active"
+}
+
 public struct Widget: Codable, Hashable, Sendable {
     public var id: String
     /// `m.custom`, `m.jitsi`, `m.etherpad`, ...
@@ -5481,6 +5568,28 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.removePusher", [.value(appId), .value(pushkey)]) as Empty
     }
 
+    /// The key a browser's push subscription has to be made with. `null` means the homeserver
+    /// doesn't push to browsers.
+    public func webPushKey() async throws -> String? {
+        try await call("MudrixClient.webPushKey", [])
+    }
+
+    /// Has the homeserver push to this browser. A new subscription first gets a push with an
+    /// `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+    public func setWebPusher(config: WebPusherConfig) async throws {
+        _ = try await call("MudrixClient.setWebPusher", [.value(config)]) as Empty
+    }
+
+    public func webPusherState(appId: String, pushkey: String) async throws -> WebPusherState {
+        try await call("MudrixClient.webPusherState", [.value(appId), .value(pushkey)])
+    }
+
+    /// Answers the token pushed to a new subscription. `false` when it isn't this account's or
+    /// is too old; setting the pusher again sends another.
+    public func ackWebPusher(appId: String, ackToken: String) async throws -> Bool {
+        try await call("MudrixClient.ackWebPusher", [.value(appId), .value(ackToken)])
+    }
+
     /// The notification for a push. `null` means the event isn't worth one (a reaction,
     /// an edit, a deleted message): drop the push. An error means the event couldn't be
     /// found or read: show a generic notification.
@@ -6173,6 +6282,19 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     @discardableResult
     public func watchTyping(listener: @escaping @Sendable ([TypingUser]) -> Void) -> Subscription {
         watch("RoomTimeline.watchTyping", [.listener([TypingUser].self, listener)])
+    }
+
+    /// Calls `listener` with the live locations shared in the room now, first at once and then
+    /// on every change, while the timeline is watched. The event that started one may be
+    /// further up than the loaded messages.
+    @discardableResult
+    public func watchLiveLocations(listener: @escaping @Sendable ([LiveLocationView]) -> Void) -> Subscription {
+        watch("RoomTimeline.watchLiveLocations", [.listener([LiveLocationView].self, listener)])
+    }
+
+    /// Ends the user's own live location in this room, whichever of their devices shares it.
+    public func stopLiveLocation() async throws {
+        _ = try await call("RoomTimeline.stopLiveLocation", []) as Empty
     }
 
     /// Marks the room read up to its latest message (unthreaded receipt and fully-read

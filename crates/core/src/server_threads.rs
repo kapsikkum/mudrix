@@ -891,7 +891,7 @@ fn is_recent(sent: u64) -> bool {
     sent.saturating_add(MAX_AGE_MS) > now_ms()
 }
 
-fn redacted_id(event: &TimelineEvent) -> Option<OwnedEventId> {
+pub(crate) fn redacted_id(event: &TimelineEvent) -> Option<OwnedEventId> {
     let raw = event.raw();
     if raw.get_field::<String>("type").ok()?? != "m.room.redaction" {
         return None;

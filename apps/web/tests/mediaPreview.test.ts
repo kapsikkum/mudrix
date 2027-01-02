@@ -14,6 +14,10 @@ register(
           const src = readFileSync(new URL(url), 'utf8').replaceAll('import.meta.env', '({ DESKTOP: false })');
           return { format: 'module-typescript', source: src, shortCircuit: true };
         }
+        if (url.endsWith('/i18n/languages.ts')) {
+          const src = readFileSync(new URL(url), 'utf8').replaceAll('import.meta.glob', '(() => ({}))');
+          return { format: 'module-typescript', source: src, shortCircuit: true };
+        }
         return next(url, ctx);
       }`
     )
