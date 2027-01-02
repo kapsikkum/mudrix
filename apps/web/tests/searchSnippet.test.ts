@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeSnippet } from '../src/app/features/timeline/searchSnippet.ts';
+import { makeSnippet, matchedPart } from '../src/app/features/timeline/searchSnippet.ts';
 
 test('a short body is shown whole', () => {
   assert.equal(makeSnippet('hello there', 'there'), 'hello there');
@@ -24,4 +24,16 @@ test('a long body with no match keeps its start', () => {
 test('a match at the start does not get a leading ellipsis', () => {
   const body = `needle ${'b'.repeat(400)}`;
   assert.ok(!makeSnippet(body, 'needle').startsWith('…'));
+});
+
+test('the matching part is taken as the message writes it', () => {
+  assert.equal(matchedPart('Zug nach KÖLN', 'koln'), 'KÖLN');
+  assert.equal(matchedPart('zug nach koln', 'Köln'), 'koln');
+  assert.equal(matchedPart('the train to Bonn', 'train to'), 'train to');
+});
+
+test('words apart from each other still match', () => {
+  assert.equal(matchedPart('Stau auf der Autobahn', 'bahn stau'), 'bahn');
+  assert.equal(matchedPart('nothing here', 'bahn'), 'bahn');
+  assert.equal(matchedPart('nothing here', ''), '');
 });
