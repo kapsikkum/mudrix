@@ -2138,16 +2138,18 @@ struct MessageRow: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: swipe <= -Self.replyThreshold)
     }
 
-    /// A message whose whole body is one GIPHY or KLIPY link shows the GIF itself instead of the link
-    private var gifLink: GifLink? {
+    /// One GIPHY or KLIPY link in a message: the whole body shows the GIF alone, with words it sits under the text
+    private var gifMatch: GifLink.Found? {
         guard case .message(let body, let isEmote, _) = entry.kind, !isEmote else { return nil }
-        return GifLink.parse(entry.masked ?? body)
+        return GifLink.find(in: entry.masked ?? body)
     }
+
+    private var gifLink: GifLink? { gifMatch?.link }
 
     /// What to ask for again when the link or the GIF consent changes
     private var gifRequestKey: String {
-        guard let gifLink else { return "" }
-        return "\(gifLink.cacheKey)|\(gifConsent)"
+        guard let gifMatch else { return "" }
+        return "\(gifMatch.link.cacheKey)|\(gifConsent)"
     }
 
     /// Messages of only emoji (custom ones too) are shown larger, like on the web
@@ -2229,43 +2231,57 @@ struct MessageRow: View {
     private var onAccent: Bool { isClassic && entry.isOwn && !isEmojiOnlyMessage }
 
     @ViewBuilder
+    private var textOnlyContent: some View {
+        if isClassic {
+            VStack(alignment: .trailing, spacing: WZ.Space.space1) {
+                textContent
+                    .font(.wizard((emojiOnlyFontSize ?? WZ.FontSize.lg) * scale))
+                    .lineSpacing(3 * scale)
+                    .tint(onAccent ? theme.textOnAccent : theme.linkColor)
+                // Every bubble carries its time in the same place, first of a run or not.
+                HStack(spacing: WZ.Space.space2) {
+                    Text(verbatim: Formats.time(entry.timestamp, prefs.timeFormat))
+                        .font(.wizard(WZ.FontSize.xs * scale))
+                        .foregroundStyle((entry.isOwn ? theme.textOnAccent : theme.textPrimary).opacity(0.65))
+                    if let shield = Shields.display(entry.shield) {
+                        MessageShieldButton(display: shield, scale: scale)
+                    }
+                }
+            }
+            // Emoji-only messages are just the big emoji, with no coloured bubble.
+            .padding(.horizontal, isEmojiOnlyMessage ? 0 : Self.bubblePaddingH)
+            .padding(.vertical, isEmojiOnlyMessage ? 0 : Self.bubblePaddingV)
+            .background {
+                if !isEmojiOnlyMessage {
+                    BubbleFill(own: entry.isOwn)
+                        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+                }
+            }
+            .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
+        } else {
+            textContent
+                .environment(\.fillsMessageWidth, true)
+                .font(.wizard((emojiOnlyFontSize ?? Self.bodySize) * scale))
+                .lineSpacing(isCompact ? 0 : 3 * scale)
+                .multilineTextAlignment(.leading)
+                .tint(theme.linkColor)
+        }
+    }
+
+    @ViewBuilder
     private var messageContent: some View {
         if isText {
             if let item = gifLoader.item {
-                GifLinkPicture(item: item)
-            } else if isClassic {
-                VStack(alignment: .trailing, spacing: WZ.Space.space1) {
-                    textContent
-                        .font(.wizard((emojiOnlyFontSize ?? WZ.FontSize.lg) * scale))
-                        .lineSpacing(3 * scale)
-                        .tint(onAccent ? theme.textOnAccent : theme.linkColor)
-                    // Every bubble carries its time in the same place, first of a run or not.
-                    HStack(spacing: WZ.Space.space2) {
-                        Text(verbatim: Formats.time(entry.timestamp, prefs.timeFormat))
-                            .font(.wizard(WZ.FontSize.xs * scale))
-                            .foregroundStyle((entry.isOwn ? theme.textOnAccent : theme.textPrimary).opacity(0.65))
-                        if let shield = Shields.display(entry.shield) {
-                            MessageShieldButton(display: shield, scale: scale)
-                        }
+                if let match = gifMatch, !match.bare {
+                    VStack(alignment: .leading, spacing: WZ.Space.space2 * scale) {
+                        textOnlyContent
+                        GifLinkPicture(item: item)
                     }
+                } else {
+                    GifLinkPicture(item: item)
                 }
-                // Emoji-only messages are just the big emoji, with no coloured bubble.
-                .padding(.horizontal, isEmojiOnlyMessage ? 0 : Self.bubblePaddingH)
-                .padding(.vertical, isEmojiOnlyMessage ? 0 : Self.bubblePaddingV)
-                .background {
-                    if !isEmojiOnlyMessage {
-                        BubbleFill(own: entry.isOwn)
-                            .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-                    }
-                }
-                .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
             } else {
-                textContent
-                    .environment(\.fillsMessageWidth, true)
-                    .font(.wizard((emojiOnlyFontSize ?? Self.bodySize) * scale))
-                    .lineSpacing(isCompact ? 0 : 3 * scale)
-                    .multilineTextAlignment(.leading)
-                    .tint(theme.linkColor)
+                textOnlyContent
             }
         } else {
             mediaContent

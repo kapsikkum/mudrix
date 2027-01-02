@@ -9,7 +9,7 @@ import {
 const GIPHY_API = 'https://api.giphy.com/v1/gifs';
 
 /** API key embedded at build time (VITE_GIPHY_API_KEY). Empty means GIPHY is not configured. */
-export const GIPHY_API_KEY = (import.meta.env.VITE_GIPHY_API_KEY ?? '').trim();
+export const GIPHY_API_KEY = (import.meta.env?.VITE_GIPHY_API_KEY ?? '').trim();
 const LIMIT = 30;
 
 interface GiphyImage {

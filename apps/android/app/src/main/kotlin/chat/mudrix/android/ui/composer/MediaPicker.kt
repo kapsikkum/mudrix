@@ -120,6 +120,7 @@ fun MediaPicker(
     onGif: suspend (GiphyGif) -> Unit,
     onDismiss: () -> Unit,
     emojiOnly: Boolean = false,
+    onInsertLink: ((String) -> Unit)? = null,
 ) {
     var current by remember { mutableStateOf(tab) }
     WizardSheet(onDismiss) {
@@ -142,6 +143,7 @@ fun MediaPicker(
                     onGif(gif)
                     onDismiss()
                 },
+                onInsertLink = onInsertLink,
             )
         }
     }
@@ -162,6 +164,7 @@ fun DockedMediaPicker(
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
     onGif: suspend (GiphyGif) -> Unit,
+    onInsertLink: (String) -> Unit,
     onDismiss: () -> Unit,
     onBackspace: () -> Unit,
     onManage: () -> Unit,
@@ -234,7 +237,10 @@ fun DockedMediaPicker(
                     onSticker(sticker)
                     onDismiss()
                 }
-                MediaPickerTab.gif -> GifPicker(search) { gif ->
+                MediaPickerTab.gif -> GifPicker(
+                    search = search,
+                    onInsertLink = onInsertLink,
+                ) { gif ->
                     onGif(gif)
                     onDismiss()
                 }
@@ -285,6 +291,7 @@ private fun ColumnScope.PickerBody(
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
     onGif: suspend (GiphyGif) -> Unit,
+    onInsertLink: ((String) -> Unit)?,
 ) {
     Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
         if (!emojiOnly) {
@@ -309,7 +316,7 @@ private fun ColumnScope.PickerBody(
         when (current) {
             MediaPickerTab.emoji -> EmojiGrid(store.packs, onPick = onEmoji)
             MediaPickerTab.stickers -> StickerGrid(store.packs, store.isLoading, onPick = onSticker)
-            MediaPickerTab.gif -> GifPicker(onPick = onGif)
+            MediaPickerTab.gif -> GifPicker(onInsertLink = onInsertLink, onPick = onGif)
         }
     }
 }

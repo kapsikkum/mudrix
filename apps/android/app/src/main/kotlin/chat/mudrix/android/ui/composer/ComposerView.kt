@@ -1078,6 +1078,10 @@ fun ComposerView(
             onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
             // Runs in the composer's scope, so closing the search sheet mid-upload doesn't cancel the send
             onGif = { gif -> scope.launch { sendGif(gif) }.join() },
+            onInsertLink = { link ->
+                insertAtCursor(link)
+                closePicker(showKeyboard = true)
+            },
             onDismiss = { closePicker(showKeyboard = false) },
             onBackspace = ::deleteBackward,
             onManage = { showPacks = true },

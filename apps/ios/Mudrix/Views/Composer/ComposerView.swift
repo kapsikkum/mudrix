@@ -107,6 +107,7 @@ struct ComposerView: View {
                          onEmoji: insertEmoji,
                          onSticker: { sticker in Task { await sendSticker(sticker) } },
                          onGif: sendGif,
+                         onInsertLink: insertGifLink,
                          onBackspace: deleteBackward,
                          onManage: { showPacks = true },
                          drag: panelDrag)
@@ -517,6 +518,7 @@ struct ComposerView: View {
         let ns = draft as NSString
         let at = min(max(selection.location, 0), ns.length)
         draft = ns.replacingCharacters(in: NSRange(location: at, length: 0), with: text)
+        selection = NSRange(location: at + (text as NSString).length, length: 0)
     }
 
     private func askApi(_ active: IntegrationMatching.ActiveApiAction, text: String, args: String) {
@@ -1283,6 +1285,14 @@ struct ComposerView: View {
     private func insertEmoji(_ text: String, _ image: PackImage?) {
         if let image { usedEmotes[image.shortcode] = image }
         draft += image.map { Self.markedEmote($0.shortcode) } ?? text
+    }
+
+    /// Inserts a GIF's link at the cursor, closes the picker and brings the keyboard back
+    private func insertGifLink(_ link: String) {
+        insertAtCursor(link)
+        pickerSearching = false
+        pickerTab = nil
+        focused = true
     }
 
     private func submit() async {

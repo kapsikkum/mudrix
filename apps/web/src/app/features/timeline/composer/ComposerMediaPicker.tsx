@@ -25,6 +25,7 @@ interface Props {
   onGifStatusChange?: (sending: boolean) => void;
   replyTo?: ReplyTarget | null;
   onReplySent?: () => void;
+  onInsertLink: (url: string) => void;
 }
 
 export function ComposerMediaPicker({
@@ -38,6 +39,7 @@ export function ComposerMediaPicker({
   onGifStatusChange,
   replyTo,
   onReplySent,
+  onInsertLink,
 }: Props) {
   const { t } = useTranslation();
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -124,6 +126,7 @@ export function ComposerMediaPicker({
               onStatusChange={onGifStatusChange}
               replyTo={replyTo}
               onReplySent={onReplySent}
+              onInsertLink={onInsertLink}
             />
           </GifConsentGate>
         )}

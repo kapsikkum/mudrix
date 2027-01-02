@@ -1,6 +1,8 @@
 package chat.mudrix.android.ui.room
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,13 +27,15 @@ import chat.mudrix.android.ui.composer.gifApiKey
 import chat.mudrix.tokens.WZ
 
 /**
- * A message whose text is nothing but a GIPHY or KLIPY link shows the GIF itself, the web's `GifLinkEmbed`. Only after
- * the person agreed to contact the GIF services (the picker's consent); until then, and when the GIF cannot be
- * fetched, [content] is shown unchanged.
+ * A message whose text is nothing but a GIPHY or KLIPY link shows the GIF itself, the web's `GifLinkEmbed`. With
+ * words around one link the GIF joins under the text, and a bare link is replaced as before. Only after the person
+ * agreed to contact the GIF services (the picker's consent); until then, and when the GIF cannot be fetched,
+ * [content] is shown unchanged.
  */
 @Composable
 fun GifLinkEmbed(body: String, content: @Composable () -> Unit) {
-    val target = remember(body) { GifLink.parse(body) }
+    val match = remember(body) { GifLink.find(body) }
+    val target = match?.link
     var gif by remember(target) { mutableStateOf<GifItem?>(null) }
     var failed by remember(target) { mutableStateOf(false) }
 
@@ -49,6 +53,18 @@ fun GifLinkEmbed(body: String, content: @Composable () -> Unit) {
         content()
         return
     }
+    if (match?.bare == true) {
+        GifLinkPicture(shown)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+        content()
+        GifLinkPicture(shown)
+    }
+}
+
+@Composable
+private fun GifLinkPicture(shown: GifItem) {
     val width = shown.width.toFloat().takeIf { it > 0f }
     val height = shown.height.toFloat().takeIf { it > 0f }
     val ratio = if (width != null && height != null) (width / height).coerceIn(0.5f, 2.5f) else 1.6f

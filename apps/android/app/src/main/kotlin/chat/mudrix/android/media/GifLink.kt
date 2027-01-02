@@ -24,9 +24,15 @@ object GifLink {
         override val provider: String get() = GifItem.KLIPY
     }
 
+    /** One GIF link in a message: [link] parsed, [url] as written, and whether it was the whole body. */
+    data class Found(val link: Target, val url: String, val bare: Boolean)
+
     private val GIPHY_ID = Regex("^[A-Za-z0-9]{6,32}$")
     private val KLIPY_SLUG = Regex("^[a-z0-9][a-z0-9_-]{0,200}$", RegexOption.IGNORE_CASE)
     private val MEDIA_HOST = Regex("^media\\d*\\.giphy\\.com$")
+    private val WEB_CANDIDATE = Regex("""https?://[^\s<>"`]+""")
+    private const val TRAILING_PUNCTUATION = ".,;:!?'*_~]})>…"
+    private val CLOSING_BRACKETS = mapOf(')' to '(', ']' to '[', '}' to '{')
 
     fun parse(text: String): Target? {
         val trimmed = text.trim()
@@ -43,7 +49,7 @@ object GifLink {
             val slug = if (at >= 0) parts.getOrNull(at + 1) else null
             return slug?.takeIf { KLIPY_SLUG.matches(it) }?.let { KlipySlug(it) }
         }
-        if (host.endsWith(".klipy.com") && bare.endsWith(".gif", ignoreCase = true) && GifApi.isAllowedKlipyUrl(bare)) {
+        if (host.endsWith(".klipy.com") && uri.path.orEmpty().endsWith(".gif", ignoreCase = true) && GifApi.isAllowedKlipyUrl(bare)) {
             return KlipyMedia(bare)
         }
         return null
@@ -66,6 +72,53 @@ object GifLink {
             }
         }
         return null
+    }
+
+    /**
+     * Finds one GIPHY or KLIPY link in a message, either on its own ([Found.bare]) or with words around it.
+     * More than one GIF link returns null so an ordinary chat is never turned into several GIFs.
+     */
+    fun find(text: String): Found? {
+        val bare = parse(text)
+        if (bare != null) {
+            var url = text.trim()
+            if (url.startsWith("<") && url.endsWith(">") && url.length > 2) url = url.substring(1, url.length - 1)
+            return Found(bare, url, true)
+        }
+        if (!text.contains("giphy", ignoreCase = true) && !text.contains("klipy", ignoreCase = true)) return null
+        var found: Found? = null
+        for (match in WEB_CANDIDATE.findAll(text)) {
+            val url = trimUrl(match.value)
+            val link = parse(url) ?: continue
+            if (found != null) return null
+            found = Found(link, url, false)
+        }
+        return found
+    }
+
+    private fun trimUrl(candidate: String): String {
+        var url = candidate
+        while (url.isNotEmpty() && url.last() in TRAILING_PUNCTUATION) {
+            val last = url.last()
+            val opening = CLOSING_BRACKETS[last]
+            if (opening != null && url.count { it == opening } >= url.count { it == last }) break
+            url = url.dropLast(1)
+        }
+        return url
+    }
+
+    /**
+     * The link a GIF shares in a message (Insert link / Copy link): null for a favourite kept on the
+     * homeserver (`mxc://`). A link the renderer would not recognise becomes the provider's media link where possible.
+     */
+    fun shareLink(gif: GifItem): String? {
+        val url = gif.url
+        if (url.isEmpty() || url.startsWith("mxc://", ignoreCase = true)) return null
+        if (parse(url) != null) return url
+        if (gif.provider == GifItem.GIPHY && GIPHY_ID.matches(gif.id)) {
+            return "https://media.giphy.com/media/${gif.id}/giphy.gif"
+        }
+        return url
     }
 
     /**

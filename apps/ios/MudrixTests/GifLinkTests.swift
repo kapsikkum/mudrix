@@ -66,4 +66,29 @@ final class GifLinkTests: XCTestCase {
         XCTAssertEqual(GifLink.parse("https://klipy.com/gifs/clip")?.klipySlug, "clip")
         XCTAssertNil(GifLink.parse("https://giphy.com/gifs/abc123XY")?.klipySlug)
     }
+
+    func testFindsOneGifLinkWithWordsAndPunctuation() {
+        let url = "https://media.giphy.com/media/abc123XY/giphy.gif"
+        XCTAssertEqual(GifLink.find(in: url), GifLink.Found(link: .giphy(id: "abc123XY"), url: url, bare: true))
+        let mixed = GifLink.find(in: "look at this \(url) please")
+        XCTAssertEqual(mixed?.link, .giphy(id: "abc123XY"))
+        XCTAssertEqual(mixed?.url, url)
+        XCTAssertEqual(mixed?.bare, false)
+        XCTAssertEqual(GifLink.find(in: "see \(url).")?.url, url)
+        XCTAssertNil(GifLink.find(in: "\(url) and https://media.klipy.com/files/funny.gif"))
+        XCTAssertNil(GifLink.find(in: "just words https://example.org/nope.gif"))
+    }
+
+    func testShareLinkIsParseableAndNilForMxc() {
+        let url = "https://media.giphy.com/media/abc123XY/giphy.gif"
+        XCTAssertEqual(GifLink.shareLink(url: url, id: "abc123XY"), url)
+        XCTAssertEqual(GifLink.parse(GifLink.shareLink(url: url, id: "abc123XY") ?? ""), .giphy(id: "abc123XY"))
+        let fallback = GifLink.shareLink(url: "https://example.org/animated", id: "abc123XY")
+        XCTAssertEqual(fallback, url)
+        XCTAssertNotNil(GifLink.parse(fallback ?? ""))
+        let klipy = "https://media.klipy.com/files/funny.gif"
+        XCTAssertEqual(GifLink.shareLink(url: klipy, id: "1"), klipy)
+        XCTAssertNotNil(GifLink.parse(GifLink.shareLink(url: klipy, id: "1") ?? ""))
+        XCTAssertNil(GifLink.shareLink(url: "mxc://example.org/abc", id: "mxc://example.org/abc"))
+    }
 }

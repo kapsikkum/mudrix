@@ -1,4 +1,5 @@
 import { STORAGE_KEY_GIF_SEARCH_CONSENT } from '@/const/storageKeys';
+import { findUrls } from '@/util/findUrls';
 import { KLIPY_API_KEY, isAllowedKlipyUrl, klipyItemFromRaw } from './klipy';
 import type { GifItem, GifProviderId } from './types';
 
@@ -59,6 +60,36 @@ export function parseGifLink(text: string): GifLink | null {
     return { provider: 'klipy', mediaUrl: url.href };
   }
   return null;
+}
+
+export interface GifLinkMatch {
+  link: GifLink;
+  /** The exact link text found in the message. */
+  url: string;
+  /** True when the whole message is nothing but the link (the existing bare-link display). */
+  bare: boolean;
+}
+
+/**
+ * Finds one GIPHY or KLIPY link in a message, either on its own (`bare`) or with words around it.
+ * More than one GIF link returns null so an ordinary chat is never turned into several GIFs.
+ */
+export function findGifLink(text: string): GifLinkMatch | null {
+  const bare = parseGifLink(text);
+  if (bare) {
+    const trimmed = text.trim();
+    const url = trimmed.startsWith('<') && trimmed.endsWith('>') ? trimmed.slice(1, -1) : trimmed;
+    return { link: bare, url, bare: true };
+  }
+  if (!/giphy|klipy/i.test(text)) return null;
+  let found: GifLinkMatch | null = null;
+  for (const { url } of findUrls(text)) {
+    const link = parseGifLink(url);
+    if (!link) continue;
+    if (found) return null;
+    found = { link, url, bare: false };
+  }
+  return found;
 }
 
 /** Turns a recognised link into a GIF that can be shown or sent; null when it can't be resolved. */

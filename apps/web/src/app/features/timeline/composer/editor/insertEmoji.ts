@@ -20,3 +20,10 @@ export function insertEmoji(editor: CustomEditor, emoji: string, mxcUrl?: string
   }
   if (focus) ReactEditor.focus(editor);
 }
+
+/** Puts plain text (a GIF link, an integration's text) at the cursor. */
+export function insertTextAtCursor(editor: CustomEditor, text: string, focus = true) {
+  if (!editor.selection) Transforms.select(editor, Editor.end(editor, []));
+  Transforms.insertText(editor, text);
+  if (focus) ReactEditor.focus(editor);
+}

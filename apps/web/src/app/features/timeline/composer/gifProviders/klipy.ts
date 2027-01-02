@@ -8,7 +8,7 @@ import {
 } from './types';
 
 /** API key embedded at build time (VITE_KLIPY_API_KEY). It is a path segment of every request. */
-export const KLIPY_API_KEY = (import.meta.env.VITE_KLIPY_API_KEY ?? '').trim();
+export const KLIPY_API_KEY = (import.meta.env?.VITE_KLIPY_API_KEY ?? '').trim();
 const klipyApi = () => `https://api.klipy.com/api/v1/${encodeURIComponent(KLIPY_API_KEY)}`;
 const PER_PAGE = 24;
 export const KLIPY_MAX_GIF_BYTES = 25 * 1024 * 1024;

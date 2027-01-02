@@ -42,6 +42,8 @@ private struct GifCategory: Identifiable, Hashable {
 struct GifPicker: View {
     /// Set by the docked picker, which has its own search field
     var search: String? = nil
+    /// Puts a GIF's link into the composer instead of sending it (the long-press menu's Insert link)
+    var onInsertLink: (String) -> Void = { _ in }
     let onPick: (GiphyGif) async -> Void
 
     /// Both services' keys are set at build time (GIPHY_API_KEY / KLIPY_API_KEY in Config/Secrets.xcconfig, see
@@ -271,11 +273,12 @@ struct GifPicker: View {
         gif.width > 0 && gif.height > 0 ? CGFloat(gif.width) / CGFloat(gif.height) : 1
     }
 
-    /// A tap sends the GIF; a long press opens a menu to star or unstar it, send it or copy its link
+    /// A tap sends the GIF; a long press opens a menu to star or unstar it, send it, insert or copy its link
     private func cell(_ gif: GiphyGif) -> some View {
         let shape = RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous)
         let isFavourite = favourites.isFavourite(gif.url)
         let favouriteLabel = String(localized: isFavourite ? "room.removeFavourite" : "room.addFavourite")
+        let shareLink = GifLink.shareLink(url: gif.url, id: gif.id)
         return RemoteAnimatedImage(url: gif.previewUrl)
             .aspectRatio(aspect(gif), contentMode: .fit)
             .frame(maxWidth: .infinity)
@@ -296,9 +299,12 @@ struct GifPicker: View {
                     Label(menu: String(localized: "common.send"), icon: "ph-paper-plane-right-regular")
                 }
                 // A favourite kept on the homeserver (`mxc://`) has no link to share
-                if !gif.url.hasPrefix("mxc://") {
-                    Button { UIPasteboard.general.string = gif.url } label: {
-                        Label(menu: String(localized: "common.copyLink"), icon: "ph-link-regular")
+                if let shareLink {
+                    Button { onInsertLink(shareLink) } label: {
+                        Label(menu: String(localized: "composer.formatting.link"), icon: "ph-link-regular")
+                    }
+                    Button { UIPasteboard.general.string = shareLink } label: {
+                        Label(menu: String(localized: "common.copyLink"), icon: "ph-link-simple-regular")
                     }
                 }
             } preview: {

@@ -1,8 +1,8 @@
 import Foundation
 
-/// A message that is nothing but one GIPHY or KLIPY link, the web's `gifProviders/links.ts` and Android's
-/// `media/GifLink.kt`. Only a body that is nothing but one such link counts; text around it, other hosts and
-/// lookalike domains stay an ordinary message.
+/// A GIPHY or KLIPY link in a message, the web's `gifProviders/links.ts` and Android's `media/GifLink.kt`.
+/// `parse` only accepts a body that is nothing but one link; `find` also finds one link with words around it.
+/// Other hosts and lookalike domains stay ordinary text.
 enum GifLink: Equatable {
     case giphy(id: String)
     case klipySlug(slug: String)
@@ -16,9 +16,19 @@ enum GifLink: Equatable {
         }
     }
 
+    /// One GIF link in a message: the parsed [link], the [url] as written, and whether it was the whole body.
+    struct Found: Equatable {
+        let link: GifLink
+        let url: String
+        let bare: Bool
+    }
+
     private static let giphyIdPattern = "^[A-Za-z0-9]{6,32}$"
     private static let klipySlugPattern = "^[a-z0-9][a-z0-9_-]{0,200}$"
     private static let mediaHostPattern = "^media[0-9]*\\.giphy\\.com$"
+    private static let webCandidate = try? NSRegularExpression(pattern: #"https?://[^\s<>"`]+"#, options: .caseInsensitive)
+    private static let trailingPunctuation: Set<Character> = [".", ",", ";", ":", "!", "?", "'", "*", "_", "~", "]", "}", ")", ">", "…"]
+    private static let closingBrackets: [Character: Character] = [")": "(", "]": "[", "}": "{"]
 
     static func parse(_ text: String) -> GifLink? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,6 +56,51 @@ enum GifLink: Equatable {
             return .klipyMedia(url: bare)
         }
         return nil
+    }
+
+    /// Finds one GIPHY or KLIPY link in a message, either on its own ([Found.bare]) or with words around it.
+    /// More than one GIF link returns nil so an ordinary chat is never turned into several GIFs.
+    static func find(in text: String) -> Found? {
+        if let bare = parse(text) {
+            var url = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if url.hasPrefix("<"), url.hasSuffix(">"), url.count > 2 {
+                url = String(url.dropFirst().dropLast())
+            }
+            return Found(link: bare, url: url, bare: true)
+        }
+        guard text.range(of: "giphy", options: .caseInsensitive) != nil
+            || text.range(of: "klipy", options: .caseInsensitive) != nil else { return nil }
+        let ns = text as NSString
+        let matches = webCandidate?.matches(in: text, range: NSRange(location: 0, length: ns.length)) ?? []
+        var found: Found?
+        for match in matches {
+            let url = trimURL(ns.substring(with: match.range))
+            guard let link = parse(url) else { continue }
+            if found != nil { return nil }
+            found = Found(link: link, url: url, bare: false)
+        }
+        return found
+    }
+
+    private static func trimURL(_ candidate: String) -> String {
+        var url = candidate
+        while let last = url.last, trailingPunctuation.contains(last) {
+            if let opening = closingBrackets[last],
+               url.filter({ $0 == opening }).count >= url.filter({ $0 == last }).count { break }
+            url.removeLast()
+        }
+        return url
+    }
+
+    /// The link a GIF shares in a message (Insert link / Copy link): nil for a favourite kept on the homeserver
+    /// (`mxc://`). A link the renderer would not recognise becomes the provider's media link where possible.
+    static func shareLink(url: String, id: String = "") -> String? {
+        if url.isEmpty || url.lowercased().hasPrefix("mxc://") { return nil }
+        if parse(url) != nil { return url }
+        if matches(id, giphyIdPattern) {
+            return "https://media.giphy.com/media/\(id)/giphy.gif"
+        }
+        return url
     }
 
     /// The GIF a link points at without asking the provider: a GIPHY id has a stable media URL, and a direct KLIPY
