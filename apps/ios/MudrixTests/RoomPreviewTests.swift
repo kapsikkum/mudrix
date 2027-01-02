@@ -12,6 +12,7 @@ final class RoomPreviewTests: XCTestCase {
         sticker: "Sticker",
         poll: "Poll",
         call: "Call",
+        liveLocation: "Live location",
         newMessage: "New message"
     )
 
@@ -46,6 +47,7 @@ final class RoomPreviewTests: XCTestCase {
         XCTAssertEqual(line(true, .sticker), "Sticker")
         XCTAssertEqual(line(true, .poll), "Poll")
         XCTAssertEqual(line(true, .call), "Call")
+        XCTAssertEqual(line(true, .liveLocation), "Live location")
         XCTAssertEqual(line(false, .image, sender: "Alice"), "Alice: Photo")
         XCTAssertEqual(line(false, .image, own: true), "You: Photo")
     }

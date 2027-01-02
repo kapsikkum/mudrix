@@ -53,7 +53,7 @@ test('insertPathsOverride: non-linux and bundle unchanged, idempotent', () => {
 
 test('parsePinnedRuntime: rev after #, repoDir from manifest_path', () => {
   const source =
-    'git+https://github.com/SableClient/tauri-runtime-cef?rev=98deb1763#98deb1763c6c945f103542ee05c632e01edb55f2';
+    'git+https://github.com/kapsikkum/tauri-runtime-cef?rev=99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46#99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46';
   const metadata = {
     packages: [
       { name: 'other', source: 'registry+https://github.com/rust-lang/crates.io-index' },
@@ -61,13 +61,13 @@ test('parsePinnedRuntime: rev after #, repoDir from manifest_path', () => {
         name: 'tauri-runtime-cef',
         version: '0.1.0',
         source,
-        manifest_path: '/ck/tauri-runtime-cef-abc/98deb17/Cargo.toml',
+        manifest_path: '/ck/tauri-runtime-cef-abc/99c8a61/Cargo.toml',
       },
     ],
   };
   const { rev, repoDir, pkg } = parsePinnedRuntime(metadata);
-  assert.equal(rev, '98deb1763c6c945f103542ee05c632e01edb55f2');
-  assert.equal(repoDir, '/ck/tauri-runtime-cef-abc/98deb17');
+  assert.equal(rev, '99c8a619f32091b1bcaac9ec1e2dc9a4f5011a46');
+  assert.equal(repoDir, '/ck/tauri-runtime-cef-abc/99c8a61');
   assert.equal(pkg.version, '0.1.0');
   assert.throws(() => parsePinnedRuntime({ packages: [] }), /git pin not found/);
 });

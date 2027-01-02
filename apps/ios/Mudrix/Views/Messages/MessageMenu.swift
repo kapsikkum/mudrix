@@ -280,7 +280,9 @@ struct MessageMenuOverlay: View {
             middle.append(.init(title: String(localized: "timeline.copyMessageLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
-            middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
+            if entry.canBeForwarded {
+                middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
+            }
             let isSaved = saved.ids.contains(eventId)
             middle.append(.init(title: isSaved ? String(localized: "timeline.unsaveMessage") : String(localized: "timeline.saveMessage"),
                                 icon: isSaved ? "ph-bookmark-simple-fill" : "ph-bookmark-simple-regular") { toggleSaved(eventId) })

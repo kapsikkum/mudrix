@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,12 +70,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import chat.mudrix.android.LocalPrefs
+import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomGroup
@@ -125,6 +128,7 @@ import chat.mudrix.android.ui.people.SpaceSettingsSheet
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
 import chat.mudrix.android.ui.search.GlobalSearchResults
+import chat.mudrix.android.ui.search.RecentSearches
 import chat.mudrix.android.ui.sensitive
 import chat.mudrix.android.ui.settings.RowFrame
 import chat.mudrix.android.ui.settings.RowLabel
@@ -139,6 +143,16 @@ import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSection
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
+import chat.mudrix.android.ui.room.Formats
 import chat.mudrix.android.ui.RadioMark
 import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.WizardSearchField
@@ -174,6 +188,9 @@ fun RoomListScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val userId = LocalSession.current.userId
 
     fun sectionTask(work: suspend () -> Unit) = scope.launch {
         try {
@@ -306,6 +323,7 @@ fun RoomListScreen(
         search = ""
         searchOpen = false
     }
+    BackHandler(enabled = searchFocused && !searchOpen && search.isEmpty()) { focusManager.clearFocus() }
     val newMenu: @Composable () -> Unit = {
         WizardMenu(
             menuOpen,
@@ -398,7 +416,7 @@ fun RoomListScreen(
                     TextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus),
+                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus).onFocusChanged { searchFocused = it.hasFocus },
                         placeholder = {
                             Text(
                                 tr("nav.searchPlaceholder"),
@@ -431,7 +449,8 @@ fun RoomListScreen(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
+                onSearch = { prefs.addRecentSearch(userId, search) },
             )
         }
         Box(Modifier.weight(1f)) {
@@ -618,6 +637,8 @@ fun RoomListScreen(
             }
             if (search.isNotBlank()) {
                 GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
+            } else if (searchFocused && search.isEmpty()) {
+                RecentSearches { search = it }
             }
         }
     }
@@ -1046,6 +1067,7 @@ fun RoomRow(
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     // Notification settings don't change it: a muted room's new messages still show
     val hasUnread = room.isUnread || mentionCount > 0
+    val unreadState = UnreadState(hasUnread, mentionCount)
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -1135,17 +1157,9 @@ fun RoomRow(
             if (inCall && room.isVoice) ParticipantStack(room.id, room.callParticipants)
         }
         if (inCall) RoomCallTimer(room.id)
-        if (room.isDirect) {
+        if (!voiceChannel && !room.isVoice) {
             room.lastActivity?.let { activity ->
-                Text(
-                    relativeTimeText(activity),
-                    // The time sits on the art itself, whatever the theme
-                    style = wizardFont(WZ.FontSize.sm).copy(
-                        shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
-                    ),
-                    color = if (nameplate) Color.White else theme.textMuted,
-                    maxLines = 1,
-                )
+                RoomTime(Instant.ofEpochMilli(activity), nameplate = nameplate, unread = unreadState)
             }
         }
         Spacer(Modifier.width(6.dp))
@@ -1153,7 +1167,7 @@ fun RoomRow(
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
             if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
         }
-        UnreadIndicator(UnreadState(hasUnread, mentionCount))
+        UnreadIndicator(unreadState)
     }
 }
 
@@ -1168,18 +1182,43 @@ private fun previewLabels() = RoomPreviewLabels(
     sticker = tr("room.preview.sticker"),
     poll = tr("timeline.poll.title"),
     call = tr("room.preview.call"),
+    liveLocation = tr("nav.preview.liveLocation"),
     newMessage = tr("common.newMessage"),
 )
 
-/** "just now", "5m ago", "3h ago" or "2d ago" for a room's latest activity */
-private fun relativeTimeText(millis: Long): String {
-    val minutes = ((System.currentTimeMillis() - millis) / 60_000L).coerceAtLeast(0L).toInt()
-    return when {
-        minutes < 1 -> L10n.format("time.justNow")
-        minutes < 60 -> L10n.plural("time.minutesAgo", minutes, minutes)
-        minutes < 24 * 60 -> L10n.plural("time.hoursAgo", minutes / 60, minutes / 60)
-        else -> L10n.plural("time.daysAgo", minutes / (24 * 60), minutes / (24 * 60))
+/** Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight */
+@Composable
+private fun RoomTime(time: Instant, nameplate: Boolean, unread: UnreadState) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                today = LocalDate.now()
+                val millisUntilMidnight = Duration.between(
+                    ZonedDateTime.now(),
+                    today.plusDays(1).atStartOfDay(ZoneId.systemDefault()),
+                ).toMillis().coerceAtLeast(1_000L)
+                delay(millisUntilMidnight + 1_000L)
+            }
+        }
     }
+    val color = when {
+        // Nameplate art can be any brightness, so the white haloed time stays
+        nameplate -> Color.White
+        unread.mention -> theme.mentionTimeColor
+        unread.unread -> theme.unreadTimeColor
+        else -> theme.textMuted
+    }
+    Text(
+        Formats.recent(time, today),
+        // The time sits on the art itself, whatever the theme
+        style = wizardFont(WZ.FontSize.sm).copy(
+            shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
+        ),
+        color = color,
+        maxLines = 1,
+    )
 }
 
 @Composable

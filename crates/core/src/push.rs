@@ -445,7 +445,10 @@ fn is_relation(content: Option<&Value>) -> bool {
 /// What the gateway gets as `default_payload`: the pusher's extra fields (the app sends an
 /// `aps.alert` there, since a push gateway knows nothing about the message) and, always last,
 /// the account the notification is for.
-fn pusher_default_payload(user_id: &str, extra: Option<serde_json::Value>) -> serde_json::Value {
+pub(crate) fn pusher_default_payload(
+    user_id: &str,
+    extra: Option<serde_json::Value>,
+) -> serde_json::Value {
     let mut payload = match extra {
         Some(serde_json::Value::Object(fields)) => fields,
         _ => serde_json::Map::new(),

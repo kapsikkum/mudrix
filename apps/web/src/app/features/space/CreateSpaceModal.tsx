@@ -6,6 +6,7 @@ import { createRoomOpenAtom, createSpaceOpenAtom } from '@/app/store/atoms';
 import { useSwitchContext } from '@/app/pages/client/hooks/useContextNavigation';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { getErrorMessage } from '@/util/error';
 import { normalizeJoinTarget } from '@/util/matrix';
 import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
@@ -55,6 +56,7 @@ export function CreateSpaceModal() {
   const switchContext = useSwitchContext();
   const openRoomPreview = useOpenRoomPreview();
   const toast = useToast();
+  const { showErrorFrom } = useErrorDialog();
 
   const { open, parentSpaceId, parentSpaceName, view: initialView } = state;
 
@@ -169,7 +171,11 @@ export function CreateSpaceModal() {
 
       resetAndClose();
     } catch (err) {
-      toast.error(t('space.create.failed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, {
+        title: t('errors.actionFailedTitle'),
+        context: 'room',
+        onPermissionOrFatal: resetAndClose,
+      });
     } finally {
       setCreateLoading(false);
     }

@@ -2,6 +2,11 @@
 export const STORAGE_KEY_ACTIVE_ACCOUNT = 'wz_active_account';
 export const STORAGE_KEY_ACCOUNT_PROFILE = 'wz_account_profile';
 
+/** Per account: the pusher this browser has on the homeserver (client/webPushStore.ts) */
+export const STORAGE_KEY_WEB_PUSH = 'mudrix.webPush';
+/** In this tab's sessionStorage: where the next page load goes (client/accounts.ts) */
+export const SESSION_KEY_OPEN_URL = 'mudrix.openUrl';
+
 export const STORAGE_KEY_OIDC_CLIENT_ID_PREFIX = 'wz_oidc_client_id_';
 
 // Settings

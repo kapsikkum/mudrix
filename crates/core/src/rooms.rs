@@ -46,6 +46,7 @@ use serde_json::Value;
 
 use crate::{
     joining::{list_direct, unlist_direct, ChangedElsewhere},
+    live_location::BEACON_INFO_TYPES,
     Error, ListDiff, MudrixClient, Result,
 };
 use matrix_sdk::notification_settings::RoomNotificationMode;
@@ -140,6 +141,8 @@ pub enum LastMessageKind {
     Poll,
     /// A call invite or a call notification
     Call,
+    /// Someone shared where they are for a while
+    LiveLocation,
     /// Something else, or an event that must not be shown (not yet decrypted)
     Other,
 }
@@ -2909,6 +2912,9 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
         | "org.matrix.msc4075.rtc.notification"
         | "m.call.notify"
         | "org.matrix.msc4075.call.notify" => (LastMessageKind::Call, String::new()),
+        beacon_info if BEACON_INFO_TYPES.contains(&beacon_info) => {
+            (LastMessageKind::LiveLocation, String::new())
+        }
         _ => return None,
     })
 }
@@ -3007,8 +3013,9 @@ async fn last_message(room: &Room, known: Option<&RoomMember>) -> Option<LastMes
                 });
             }
             let value: Value = event.raw().deserialize_as_unchecked().ok()?;
-            // State events (a join, a knock, a beacon) and redacted messages aren't messages
-            if value.get("state_key").is_some()
+            // State events (a join, a knock) and redacted messages aren't messages, but a live
+            // location is
+            if (value.get("state_key").is_some() && !is_live_location(&value))
                 || value.pointer("/unsigned/redacted_because").is_some()
             {
                 return None;
@@ -3360,7 +3367,8 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
 /// called, not a reaction, an edit or a change to the room
 fn is_activity(event: &Value, is_direct: bool) -> bool {
     if event.get("state_key").is_some() {
-        return false;
+        return is_live_location(event)
+            && event.pointer("/content/live").and_then(Value::as_bool) == Some(true);
     }
     let Some(event_type) = str_at(event, "/type") else {
         return false;
@@ -3395,6 +3403,11 @@ fn is_activity(event: &Value, is_direct: bool) -> bool {
         "m.call.invite" => is_direct,
         _ => false,
     }
+}
+
+/// The start or the end of a live location, which are state events
+fn is_live_location(event: &Value) -> bool {
+    str_at(event, "/type").is_some_and(|t| BEACON_INFO_TYPES.contains(&t))
 }
 
 fn latest_event_activity(room: &Room, is_direct: bool) -> Option<u64> {
@@ -3841,6 +3854,15 @@ mod tests {
         ] {
             assert!(!counts(&event(ignored, serde_json::json!({}))), "{ignored}");
         }
+        let mut live = event(
+            "org.matrix.msc3672.beacon_info",
+            serde_json::json!({ "live": true }),
+        );
+        live["state_key"] = "@a:x".into();
+        assert!(counts(&live));
+        live["content"]["live"] = false.into();
+        assert!(!counts(&live));
+
         for state in [
             "m.room.member",
             "m.room.name",
@@ -4007,6 +4029,10 @@ mod tests {
         assert_eq!(kind("m.audio"), Some(LastMessageKind::Audio));
         assert_eq!(kind("m.file"), Some(LastMessageKind::File));
         assert_eq!(kind("m.location"), Some(LastMessageKind::Other));
+        assert_eq!(
+            preview_of_content("org.matrix.msc3672.beacon_info", &json!({ "live": true })),
+            Some((LastMessageKind::LiveLocation, String::new()))
+        );
         assert_eq!(
             preview_of_content("m.sticker", &json!({ "body": "a cat" })),
             Some((LastMessageKind::Sticker, String::new()))
