@@ -1,6 +1,76 @@
 import MudrixCore
 import SwiftUI
 
+/// The parts of a room's details that the room info screen shows; shared by the first load and live updates.
+struct RoomInfoFields: Equatable {
+    let name: String
+    let topic: String
+    let topicBlocks: [RichBlock]
+    let avatarUrl: String?
+    let hasCustomAvatar: Bool
+    let alias: String?
+    let pinnedCount: Int
+    let isFavourite: Bool
+    let memberCount: Int
+    let encrypted: Bool
+    let historyReaders: HistoryReaders?
+    let permissions: RoomPermissions?
+    let isPublic: Bool
+
+    init(details: RoomDetails?, room: RoomSummary, partnerAvatar: String?) {
+        let custom = details?.avatarUrl
+        name = details?.name ?? room.name ?? ""
+        topic = details?.topic ?? ""
+        topicBlocks = details?.topicBlocks ?? []
+        hasCustomAvatar = custom != nil
+        if let custom {
+            avatarUrl = custom
+        } else if room.isDirect, room.dmUserId != nil {
+            avatarUrl = partnerAvatar ?? room.dmUserAvatar
+        } else if details == nil {
+            avatarUrl = room.avatarUrl
+        } else {
+            avatarUrl = nil
+        }
+        alias = details?.canonicalAlias
+        pinnedCount = details?.pinnedEventIds.count ?? 0
+        isFavourite = details?.isFavourite ?? room.isFavourite
+        memberCount = details?.memberCount ?? room.memberCount
+        encrypted = details?.isEncrypted ?? room.isEncrypted
+        historyReaders = details?.historyReaders
+        permissions = details?.permissions
+        isPublic = details?.isPublic ?? false
+    }
+}
+
+/// Watches room details while room info is open, dropping callbacks from an old subscription.
+@MainActor
+final class RoomDetailsObserver: ObservableObject {
+    @Published private(set) var details: RoomDetails?
+    private var subscription: Subscription?
+    private var generation = FetchGeneration()
+
+    func start(client: MudrixClient, roomId: String) {
+        stop()
+        let token = generation.value
+        subscription = client.watchRoomDetails(roomId: roomId) { [weak self] details in
+            MainActor.assumeIsolated {
+                guard let self, self.generation.isCurrent(token) else { return }
+                self.details = details
+            }
+        }
+    }
+
+    func stop() {
+        generation.advance()
+        subscription?.cancel()
+        subscription = nil
+        details = nil
+    }
+
+    deinit { subscription?.cancel() }
+}
+
 struct RoomInfoView: View {
     let room: RoomSummary
     let client: MudrixClient
@@ -16,10 +86,12 @@ struct RoomInfoView: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
+    @StateObject private var detailsObserver = RoomDetailsObserver()
     @State private var name = ""
     @State private var topic = ""
     @State private var topicBlocks: [RichBlock] = []
     @State private var avatarUrl: String?
+    @State private var partnerAvatar: String?
     @State private var hasCustomAvatar = false
     @State private var editing = false
     @State private var memberCount = 0
@@ -294,6 +366,14 @@ struct RoomInfoView: View {
             Button(String(localized: "common.cancel"), role: .cancel) { reportReason = "" }
         }
         .task { await load() }
+        .onAppear { detailsObserver.start(client: client, roomId: room.id) }
+        .onDisappear { detailsObserver.stop() }
+        .onChange(of: detailsObserver.details) { _, details in
+            if let details {
+                apply(details)
+                refreshPartnerAvatarIfNeeded(details)
+            }
+        }
     }
 
     /// Archives or restores the room; the core keeps it joined and restores it when a newer message comes
@@ -309,27 +389,20 @@ struct RoomInfoView: View {
         }
     }
 
-    private func load() async {
-        let info = try? await client.roomDetails(roomId: room.id)
-        name = info?.name ?? room.name ?? ""
-        topic = info?.topic ?? ""
-        topicBlocks = info?.topicBlocks ?? []
-        hasCustomAvatar = info?.avatarUrl != nil
-        if let custom = info?.avatarUrl {
-            avatarUrl = custom
-        } else if room.isDirect, let partner = room.dmUserId {
-            avatarUrl = await session.memberProfile(partner, in: room.id).avatarUrl ?? room.dmUserAvatar
-        } else {
-            avatarUrl = info == nil ? room.avatarUrl : nil
-        }
-        alias = info?.canonicalAlias
-        pinnedCount = info?.pinnedEventIds.count ?? 0
-        isFavourite = info?.isFavourite ?? room.isFavourite
-        isArchived = room.isArchived
-        memberCount = info?.memberCount ?? room.memberCount
-        encrypted = info?.isEncrypted ?? room.isEncrypted
-        historyReaders = info?.historyReaders
-        if let permissions = info?.permissions {
+    private func apply(_ info: RoomDetails?) {
+        let fields = RoomInfoFields(details: info, room: room, partnerAvatar: partnerAvatar)
+        name = fields.name
+        topic = fields.topic
+        topicBlocks = fields.topicBlocks
+        avatarUrl = fields.avatarUrl
+        hasCustomAvatar = fields.hasCustomAvatar
+        alias = fields.alias
+        pinnedCount = fields.pinnedCount
+        isFavourite = fields.isFavourite
+        memberCount = fields.memberCount
+        encrypted = fields.encrypted
+        historyReaders = fields.historyReaders
+        if let permissions = fields.permissions {
             canEditName = permissions.changeName
             canEditTopic = permissions.changeTopic
             canEditAvatar = permissions.changeAvatar
@@ -338,7 +411,28 @@ struct RoomInfoView: View {
             canManageWidgets = permissions.manageWidgets
             canEnableEncryption = permissions.enableEncryption
         }
-        isPublic = info?.isPublic ?? false
+        isPublic = fields.isPublic
+    }
+
+    /// A DM's picture comes from its partner when the room has no picture of its own
+    private func refreshPartnerAvatarIfNeeded(_ info: RoomDetails) {
+        guard info.avatarUrl == nil, room.isDirect, let partner = room.dmUserId, partnerAvatar == nil else { return }
+        Task { @MainActor in
+            let avatar = await session.memberProfile(partner, in: room.id).avatarUrl
+            partnerAvatar = avatar
+            if !hasCustomAvatar {
+                avatarUrl = avatar ?? room.dmUserAvatar
+            }
+        }
+    }
+
+    private func load() async {
+        let info = try? await client.roomDetails(roomId: room.id)
+        if info?.avatarUrl == nil, room.isDirect, let partner = room.dmUserId {
+            partnerAvatar = await session.memberProfile(partner, in: room.id).avatarUrl
+        }
+        apply(info)
+        isArchived = room.isArchived
         bridges = await RoomBridge.load(client: client, roomId: room.id)
     }
 
