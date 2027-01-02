@@ -79,6 +79,7 @@ mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;
 mod trust;
+mod web_push;
 mod widgets;
 
 pub use account::{RegistrationInfo, ServerFeatures, ThirdPartyId};
@@ -168,4 +169,5 @@ pub use timeline::{
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
+pub use web_push::{WebPusherConfig, WebPusherState};
 pub use widgets::{Widget, WidgetTemplate};

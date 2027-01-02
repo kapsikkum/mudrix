@@ -2855,6 +2855,29 @@ sealed interface VerificationStatus {
     }
 }
 
+/** The browser's push subscription, and how the account's list of pushers names it. */
+@Serializable
+data class WebPusherConfig(
+    val appId: String,
+    /** The subscription's `p256dh` key, URL-safe Base64 without padding */
+    val pushkey: String,
+    /** The push service's address for this subscription */
+    val endpoint: String,
+    /** The subscription's `auth` secret, URL-safe Base64 without padding */
+    val auth: String,
+    val appName: String,
+    val deviceName: String,
+    val lang: String,
+)
+
+/** What the homeserver does with a web push pusher */
+@Serializable
+enum class WebPusherState {
+    @SerialName("missing") missing,
+    @SerialName("pending") pending,
+    @SerialName("active") active,
+}
+
 @Serializable
 data class Widget(
     val id: String,
@@ -3979,6 +4002,31 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun removePusher(appId: String, pushkey: String) {
         Runtime.callUnit("MudrixClient.removePusher", handle, listOf(Arg.value<String>(appId), Arg.value<String>(pushkey)))
     }
+
+    /**
+     * The key a browser's push subscription has to be made with. `null` means the homeserver
+     * doesn't push to browsers.
+     */
+    suspend fun webPushKey(): String? =
+        Runtime.call("MudrixClient.webPushKey", handle, listOf())
+
+    /**
+     * Has the homeserver push to this browser. A new subscription first gets a push with an
+     * `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+     */
+    suspend fun setWebPusher(config: WebPusherConfig) {
+        Runtime.callUnit("MudrixClient.setWebPusher", handle, listOf(Arg.value<WebPusherConfig>(config)))
+    }
+
+    suspend fun webPusherState(appId: String, pushkey: String): WebPusherState =
+        Runtime.call("MudrixClient.webPusherState", handle, listOf(Arg.value<String>(appId), Arg.value<String>(pushkey)))
+
+    /**
+     * Answers the token pushed to a new subscription. `false` when it isn't this account's or
+     * is too old; setting the pusher again sends another.
+     */
+    suspend fun ackWebPusher(appId: String, ackToken: String): Boolean =
+        Runtime.call("MudrixClient.ackWebPusher", handle, listOf(Arg.value<String>(appId), Arg.value<String>(ackToken)))
 
     /**
      * The notification for a push. `null` means the event isn't worth one (a reaction,
