@@ -21,8 +21,10 @@ struct RoomListScreen: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @ObservedObject private var mudrix = MudrixRoomStates.shared
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var session: MatrixSession
     @State private var search = ""
     @State private var searchOpen = false
+    @State private var searchActive = false
     @State private var showSort = false
     @FocusState private var searchFocused: Bool
     @State private var leaving: RoomSummary?
@@ -168,9 +170,13 @@ struct RoomListScreen: View {
         .overlay {
             if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                 GlobalSearchResults(roomList: roomList, query: search)
+            } else if searchActive || (dmPane && searchOpen) {
+                RecentSearchesView(userId: session.userId) { search = $0 }
             }
         }
-        .modifier(ListSearch(text: $search, enabled: !dmPane))
+        .modifier(ListSearch(text: $search, active: $searchActive, enabled: !dmPane) {
+            RecentSearches.add(search, for: session.userId)
+        })
         .modifier(ClosedGroupsFollower(roomList: roomList, collapsed: $collapsed, expanded: $expanded))
         .toolbar {
             if !dmPane {
@@ -825,13 +831,16 @@ private struct RoundToolButton: View {
 /// The list's own search bar, left out of the Direct Messages pane (its header has a search button instead)
 private struct ListSearch: ViewModifier {
     @Binding var text: String
+    @Binding var active: Bool
     let enabled: Bool
+    let onSubmit: () -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
-            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
+            content.searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always),
                                prompt: Text(String(localized: "nav.searchPlaceholder")))
+                .onSubmit(of: .search, onSubmit)
         } else {
             content
         }

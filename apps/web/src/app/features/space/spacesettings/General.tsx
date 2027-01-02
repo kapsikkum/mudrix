@@ -12,6 +12,7 @@ import {
 } from '@/app/features/room/roomsettings/useIdentityForm';
 import { useRoomAliases } from '@/app/features/room/roomsettings/useRoomAliases';
 import { NicknameSection } from '@/app/features/room/roomsettings/NicknameSection';
+import { SpaceVersionSection } from '../upgrade/SpaceVersionSection';
 import { SpaceModernSettings } from './SpaceModernSettings';
 import * as css from '@/app/components/Settings/Settings.css';
 
@@ -89,6 +90,8 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       <AddressesSection aliases={aliases} />
 
       <SoundboardRoomSettings roomId={spaceId} />
+
+      <SpaceVersionSection spaceId={spaceId} />
     </div>
   );
 }

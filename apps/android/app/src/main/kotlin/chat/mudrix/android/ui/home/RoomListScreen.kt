@@ -125,6 +125,7 @@ import chat.mudrix.android.ui.people.CreateRoomSheet
 import chat.mudrix.android.ui.people.RoomInfoSheet
 import chat.mudrix.android.ui.people.SpaceOverviewSheet
 import chat.mudrix.android.ui.people.SpaceSettingsSheet
+import chat.mudrix.android.ui.people.SpaceUpgradeNotice
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
 import chat.mudrix.android.ui.search.GlobalSearchResults
@@ -466,6 +467,11 @@ fun RoomListScreen(
                         Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
                             VerificationBanner { showVerify = true }
                         }
+                    }
+                }
+                if (spaceId != null && search.isBlank() && roomList.allSpaces.any { it.id == spaceId && it.upgrade != null }) {
+                    item(key = "space-upgrade") {
+                        SpaceUpgradeNotice(spaceId, Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                     }
                 }
                 if (banner != null && search.isBlank()) {

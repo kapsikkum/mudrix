@@ -104,6 +104,7 @@ import { useCustomStatusSync } from '@/app/features/status/customStatus';
 import { useSavedMessagesSync } from '@/app/hooks/useSavedMessagesSync';
 import { useReminderDelivery } from '@/app/hooks/useReminderDelivery';
 import { useAutoJoinSpaceRooms } from '@/app/hooks/useAutoJoinSpaceRooms';
+import { useFollowSpaceUpgrades } from '@/app/features/space/upgrade/useFollowSpaceUpgrades';
 import { useVoiceMoves } from '@/app/features/voice/useVoiceMoves';
 import { UpdateButton } from '@/app/components/UpdateButton/UpdateButton';
 import { EncryptionWarningButton } from '@/app/components/EncryptionWarningButton/EncryptionWarningButton';
@@ -329,6 +330,7 @@ export function ClientLayout() {
 
   const location = useLocation();
   useRecordLastRoom();
+  useFollowSpaceUpgrades();
 
   useDocumentTitle();
   // Close the mobile sidebar drawer whenever the route changes, except on Home/DMs/space
