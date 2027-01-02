@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,12 +70,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import chat.mudrix.android.LocalPrefs
+import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomGroup
@@ -125,6 +128,7 @@ import chat.mudrix.android.ui.people.SpaceSettingsSheet
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
 import chat.mudrix.android.ui.search.GlobalSearchResults
+import chat.mudrix.android.ui.search.RecentSearches
 import chat.mudrix.android.ui.sensitive
 import chat.mudrix.android.ui.settings.RowFrame
 import chat.mudrix.android.ui.settings.RowLabel
@@ -184,6 +188,9 @@ fun RoomListScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val userId = LocalSession.current.userId
 
     fun sectionTask(work: suspend () -> Unit) = scope.launch {
         try {
@@ -316,6 +323,7 @@ fun RoomListScreen(
         search = ""
         searchOpen = false
     }
+    BackHandler(enabled = searchFocused && !searchOpen && search.isEmpty()) { focusManager.clearFocus() }
     val newMenu: @Composable () -> Unit = {
         WizardMenu(
             menuOpen,
@@ -408,7 +416,7 @@ fun RoomListScreen(
                     TextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus),
+                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus).onFocusChanged { searchFocused = it.hasFocus },
                         placeholder = {
                             Text(
                                 tr("nav.searchPlaceholder"),
@@ -441,7 +449,8 @@ fun RoomListScreen(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
+                onSearch = { prefs.addRecentSearch(userId, search) },
             )
         }
         Box(Modifier.weight(1f)) {
@@ -628,6 +637,8 @@ fun RoomListScreen(
             }
             if (search.isNotBlank()) {
                 GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
+            } else if (searchFocused && search.isEmpty()) {
+                RecentSearches { search = it }
             }
         }
     }

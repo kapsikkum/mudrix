@@ -604,6 +604,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         ConfirmChoice.forget(userId, deviceId)
         MudrixApplication.instance.prefs.forgetChatBackground(userId)
         MudrixApplication.instance.prefs.forgetLastChat(userId)
+        MudrixApplication.instance.prefs.forgetRecentSearches(userId)
     }
 
     /**

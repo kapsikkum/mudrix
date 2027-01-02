@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.avatar
 import chat.mudrix.android.matrix.MessageNotifier
@@ -57,6 +58,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.room.Formats
 import chat.mudrix.android.ui.GroupedLazyRow
+import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
@@ -106,10 +108,38 @@ fun HighlightedText(
     Text(highlighted(text, query), modifier, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
+/** What this account searched for lately, shown over the list until something is typed. Kept only on this device. */
+@Composable
+fun RecentSearches(onPick: (String) -> Unit) {
+    val prefs = LocalPrefs.current
+    val userId = LocalSession.current.userId
+    var terms by remember(userId) { mutableStateOf(prefs.recentSearches(userId)) }
+    if (terms.isEmpty()) return
+    LazyColumn(
+        Modifier.fillMaxSize().background(theme.bgPrimary).imePadding(),
+        contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+    ) {
+        item(key = "recent") {
+            GroupedSection(header = tr("search.global.recent")) {
+                for (term in terms) {
+                    GroupedRow(term, icon = "clock-counter-clockwise", onClick = { onPick(term) })
+                    RowDivider()
+                }
+                GroupedRow(tr("common.clear"), icon = "trash", onClick = {
+                    userId?.let(prefs::forgetRecentSearches)
+                    terms = emptyList()
+                })
+            }
+        }
+    }
+}
+
 /** Rooms, spaces and messages matching the room list search, shown over the list while searching */
 @Composable
 fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (String) -> Unit) {
     val session = LocalSession.current
+    val prefs = LocalPrefs.current
+    val keepSearch = { prefs.addRecentSearch(session.userId, query) }
     val navigator = LocalNavigator.current
     val notifier = MessageNotifier.shared
 
@@ -138,6 +168,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
     val searchingMessages = messages.isSearching(term, limit)
 
     fun open(hit: SearchHit) {
+        keepSearch()
         val thread = hit.threadRoot
         if (thread != null) notifier.replyToFocus = thread to hit.eventId else notifier.eventToFocus = hit.roomId to hit.eventId
         notifier.threadToOpen = thread
@@ -154,7 +185,10 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                 GroupedSection(header = tr("search.roomsAndDms")) {
                     rooms.forEachIndexed { index, room ->
                         if (index > 0) RowDivider()
-                        ResultRow(room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, id = room.avatarId, icon = roomIcon(room), query = text) { onOpenRoom(room.id) }
+                        ResultRow(room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, id = room.avatarId, icon = roomIcon(room), query = text) {
+                            keepSearch()
+                            onOpenRoom(room.id)
+                        }
                     }
                 }
             }
@@ -165,6 +199,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                     spaces.forEachIndexed { index, space: SpaceSummary ->
                         if (index > 0) RowDivider()
                         ResultRow(space.name, space.avatarUrl, isSpace = true, initial = true, id = space.id, icon = "squares-four" to PhWeight.regular, query = text) {
+                            keepSearch()
                             navigator.push(Route.Space(space.id))
                         }
                     }
