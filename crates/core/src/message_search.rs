@@ -14,7 +14,10 @@ use matrix_sdk::{
     ruma::{
         api::client::{
             filter::RoomEventFilter,
-            search::search_events::v3::{Categories, Criteria, OrderBy, Request as SearchRequest},
+            search::search_events::v3::{
+                Categories, Criteria, OrderBy, Request as SearchRequest,
+                SearchResult as ServerSearchResult,
+            },
         },
         time::Instant,
         OwnedRoomId, RoomId, UInt, UserId,
@@ -37,6 +40,8 @@ const REPORT_EVERY: Duration = Duration::from_millis(300);
 const SERVER_TIMEOUT: Duration = Duration::from_secs(10);
 /// Servers return at most about this many results at once
 const SERVER_PAGE: usize = 100;
+/// A bounded number of result pages, even when most are nonmatching edit evidence
+const SERVER_MAX_PAGES: usize = 20;
 const OLDER_PAGE: u16 = 100;
 
 /// What a message search has found so far
@@ -579,9 +584,41 @@ fn server_hit(event: &Value, term: &Term) -> Option<SearchHit> {
         .filter(|hit| term.matches(&hit.body))
 }
 
-/// Edited server results must match the term before they count toward the page limit
-fn server_edit_matches(server: &ServerHit, term: &Term) -> bool {
-    server.edit_at.is_none() || term.matches(&server.hit.body)
+/// Decoded results from one server page, keeping edited evidence even when its new text doesn't match
+fn server_page(
+    results: &[ServerSearchResult],
+    joined: &HashSet<OwnedRoomId>,
+    ignored: &HashSet<String>,
+) -> Vec<ServerHit> {
+    results
+        .iter()
+        .filter_map(|result| {
+            let event: Value = result.result.as_ref()?.deserialize_as().ok()?;
+            server_result(&event)
+        })
+        .filter(|server| {
+            let hit = &server.hit;
+            let room = <&RoomId>::try_from(hit.room_id.as_str());
+            room.is_ok_and(|room| joined.contains(room)) && !ignored.contains(&hit.sender)
+        })
+        .collect()
+}
+
+/// Distinct messages whose latest observed server text can still match the term
+fn possible_matches(hits: &[ServerHit], words: &Term) -> usize {
+    let mut latest: HashMap<(&str, &str), (Option<u64>, bool)> = HashMap::new();
+    for server in hits {
+        let key = (server.hit.room_id.as_str(), server.hit.event_id.as_str());
+        let matches = server.edit_at.is_none() || words.matches(&server.hit.body);
+        match latest.get_mut(&key) {
+            Some(current) if !newer(server.edit_at, current.0) => {}
+            Some(current) => *current = (server.edit_at, matches),
+            None => {
+                latest.insert(key, (server.edit_at, matches));
+            }
+        }
+    }
+    latest.values().filter(|(_, matches)| *matches).count()
 }
 
 impl MudrixClient {
@@ -727,6 +764,7 @@ impl MudrixClient {
             .map(|room| room.room_id().to_owned())
             .collect();
         let mut hits = Vec::new();
+        let mut pages = 0usize;
         let mut next = None;
         loop {
             let mut filter = RoomEventFilter::default();
@@ -743,26 +781,15 @@ impl MudrixClient {
             request.next_batch = next;
             let found = self.sdk().send(request).await?;
             let found = found.search_categories.room_events;
+            pages += 1;
             let is_empty = found.results.is_empty();
-            hits.extend(
-                found
-                    .results
-                    .into_iter()
-                    .filter_map(|result| {
-                        let event: Value = result.result?.deserialize_as().ok()?;
-                        server_result(&event)
-                    })
-                    .filter(|server| {
-                        let hit = &server.hit;
-                        let room = <&RoomId>::try_from(hit.room_id.as_str());
-                        room.is_ok_and(|room| joined.contains(room))
-                            && !ignored.contains(&hit.sender)
-                            && server_edit_matches(server, words)
-                    }),
-            );
+            hits.extend(server_page(&found.results, &joined, ignored));
             next = found.next_batch;
-            if next.is_none() || is_empty || hits.len() >= limit {
-                return Ok((hits, next.is_some() && !is_empty));
+            if next.is_none() || is_empty {
+                return Ok((hits, false));
+            }
+            if possible_matches(&hits, words) >= limit || pages >= SERVER_MAX_PAGES {
+                return Ok((hits, true));
             }
         }
     }
@@ -1151,15 +1178,94 @@ mod tests {
         assert_eq!(found.local_originals.len(), 1);
     }
 
+    fn decode_search_reply(
+        body: Value,
+    ) -> matrix_sdk::ruma::api::client::search::search_events::v3::Response {
+        use matrix_sdk::ruma::{api::IncomingResponseExt as _, exports::http};
+        let bytes = body.to_string().into_bytes();
+        matrix_sdk::ruma::api::client::search::search_events::v3::Response::try_from_http_response(
+            http::Response::new(bytes.as_slice()),
+        )
+        .unwrap()
+    }
+
     #[test]
-    fn server_edits_must_match_before_counting_toward_the_limit() {
+    fn non_matching_edits_do_not_fill_the_server_quota() {
         let term = Term::new("beta");
-        let matching = server_result(&edit("$2", "@a:x", 20, "$1", "beta")).unwrap();
-        let nonmatching = server_result(&edit("$3", "@a:x", 30, "$1", "gamma")).unwrap();
-        let regular = server_result(&message("$4", "@a:x", 40, "something")).unwrap();
-        assert!(server_edit_matches(&matching, &term));
-        assert!(!server_edit_matches(&nonmatching, &term));
-        assert!(server_edit_matches(&regular, &term));
+        let edit_terms = Term::new("beta");
+        let joined: HashSet<OwnedRoomId> = [room_id!("!room:x").to_owned()].into_iter().collect();
+        let ignored = HashSet::new();
+        let page = |events: Vec<Value>| {
+            let body = json!({
+                "search_categories": { "room_events": {
+                    "results": events.into_iter().map(|event| json!({ "result": event })).collect::<Vec<_>>()
+                }}
+            });
+            let response = decode_search_reply(body);
+            server_page(
+                &response.search_categories.room_events.results,
+                &joined,
+                &ignored,
+            )
+        };
+        let matching = page(vec![edit("$2", "@a:x", 20, "$1", "beta")]);
+        assert_eq!(possible_matches(&matching, &edit_terms), 1);
+        let nonmatching = page(vec![edit("$3", "@a:x", 30, "$1", "gamma")]);
+        assert_eq!(possible_matches(&nonmatching, &term), 0);
+        let regular = page(vec![message("$4", "@a:x", 40, "anything")]);
+        assert_eq!(possible_matches(&regular, &term), 1);
+    }
+
+    #[test]
+    fn a_decoded_search_reply_keeps_the_latest_edit_evidence_in_either_page_order() {
+        let joined: HashSet<OwnedRoomId> = [room_id!("!room:x").to_owned()].into_iter().collect();
+        let ignored = HashSet::new();
+        let reply = |events: Vec<Value>, next: Option<&str>| {
+            let body = json!({
+                "search_categories": { "room_events": {
+                    "next_batch": next,
+                    "results": events.into_iter().map(|event| json!({ "result": event })).collect::<Vec<_>>()
+                }}
+            });
+            let response = decode_search_reply(body);
+            server_page(
+                &response.search_categories.room_events.results,
+                &joined,
+                &ignored,
+            )
+        };
+        let original = message("$1", "@a:x", 10, "beta");
+        let replacement = edit("$2", "@a:x", 30, "$1", "gamma");
+        let beta = Term::new("beta");
+        let gamma = Term::new("gamma");
+        let first = reply(vec![original.clone()], Some("p2"));
+        let second = reply(vec![replacement.clone()], None);
+
+        for (pages, possible) in [
+            (vec![first.clone(), second.clone()], [1, 0]),
+            (vec![second, first], [0, 0]),
+        ] {
+            let mut hits = Vec::new();
+            for (page, possible) in pages.into_iter().zip(possible) {
+                hits.extend(page);
+                assert_eq!(possible_matches(&hits, &beta), possible);
+            }
+            assert_eq!(hits.len(), 2);
+            assert_eq!(possible_matches(&hits, &beta), 0);
+            let mut found = Found::default();
+            found.add_from_server(hits.clone(), &beta, 10);
+            assert!(found.hits.is_empty());
+
+            assert_eq!(possible_matches(&hits, &gamma), 1);
+            let mut found = Found::default();
+            found.add_from_server(hits, &gamma, 10);
+            assert_eq!(found.hits.len(), 1);
+            assert_eq!(found.hits[0].body, "gamma");
+        }
+
+        // The nonmatching edit alone is evidence, not a result filling the quota
+        let only_replacement = reply(vec![replacement], Some("p2"));
+        assert_eq!(possible_matches(&only_replacement, &beta), 0);
     }
 
     #[test]
