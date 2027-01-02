@@ -1,3 +1,5 @@
+import { matchLanguage } from '@/i18n/matchLanguage';
+
 // The languages are the files in packages/i18n/locales, so adding one there is enough. English is
 // bundled with the app as the fallback (see ./index.ts); every other file becomes a chunk of its
 // own that loads only when someone picks that language.
@@ -65,12 +67,5 @@ export function detectBrowserLanguage(): string {
     navigator.languages && navigator.languages.length > 0
       ? navigator.languages
       : [navigator.language];
-  const byLowercase = new Map(SUPPORTED_LANGUAGES.map((code) => [code.toLowerCase(), code]));
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    const lower = candidate.toLowerCase();
-    const match = byLowercase.get(lower) ?? byLowercase.get(lower.split('-')[0]);
-    if (match) return match;
-  }
-  return SOURCE;
+  return matchLanguage(candidates, SUPPORTED_LANGUAGES) ?? SOURCE;
 }

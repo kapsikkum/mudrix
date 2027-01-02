@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings only the Android app has; keys are mobile.* so they never clash with packages/i18n -->
+<resources>
+    <string name="mobile_forwarded">已转发到 %1$s</string>
+    <string name="mobile_imageFailed">无法加载此图片，点击重试。</string>
+    <string name="mobile_keepAlive_channel">后台连接</string>
+    <string name="mobile_keepAlive_text">已连接，可接收消息通知</string>
+    <string name="mobile_lowPriority">低优先级</string>
+    <string name="mobile_presence_invisible">隐身</string>
+    <string name="mobile_profileChanged">%1$s 更新了个人资料</string>
+    <string name="mobile_push_distributor">推送服务</string>
+    <string name="mobile_push_failed">注册失败：%1$s</string>
+    <string name="mobile_push_fcmNote">消息通过 Google 的推送服务（Firebase）送达。</string>
+    <string name="mobile_push_keepAlive">保持连接</string>
+    <string name="mobile_push_keepAliveNote">让 Mudrix 在后台持续运行，并显示一条静音通知，由它自行发送消息通知。耗电更多。</string>
+    <string name="mobile_push_keepAliveOnlyNote">此版本没有推送服务。「保持连接」会让 Mudrix 持续运行，以便通知你新消息。</string>
+    <string name="mobile_push_noDistributor">未安装 UnifiedPush 应用。安装一个（如 ntfy），即可在 Mudrix 关闭时收到通知。</string>
+    <string name="mobile_push_title">关闭应用后的消息推送</string>
+    <string name="mobile_push_unifiedNote">消息通过此手机上的 UnifiedPush 应用送达。</string>
+    <string name="mobile_reportRoom_button">举报房间</string>
+    <string name="mobile_reportRoom_failed">无法举报房间：%1$s</string>
+    <string name="mobile_reportRoom_sent">已举报房间</string>
+    <string name="mobile_reportRoom_title">举报此房间？</string>
+    <string name="mobile_systemAccentNote">采用壁纸的强调色（Material You）。</string>
+</resources>
