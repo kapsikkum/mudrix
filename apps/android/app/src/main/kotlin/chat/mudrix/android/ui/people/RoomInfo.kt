@@ -4,12 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,6 +44,8 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.HistoryReaders
 import chat.mudrix.core.RichBlock
+import chat.mudrix.core.RoomDetails
+import chat.mudrix.core.RoomPermissions
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
@@ -85,6 +89,53 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
     return true
 }
 
+/** The parts of a room's details that the room info header and settings show */
+internal data class RoomInfoFields(
+    val name: String,
+    val topic: String,
+    val topicBlocks: List<RichBlock>,
+    val avatarUrl: String?,
+    val hasCustomAvatar: Boolean,
+    val alias: String?,
+    val pinnedCount: Int,
+    val isFavourite: Boolean,
+    val memberCount: Long,
+    val encrypted: Boolean,
+    val historyReaders: HistoryReaders?,
+    val permissions: RoomPermissions?,
+    val isPublic: Boolean,
+)
+
+/** Maps [details] onto the room info screen, falling back to the room summary before details load */
+internal fun roomInfoFields(
+    details: RoomDetails?,
+    room: RoomSummary,
+    partnerAvatar: String? = null,
+): RoomInfoFields {
+    val custom = details?.avatarUrl
+    val avatarUrl = when {
+        custom != null -> custom
+        room.isDirect && room.dmUserId != null -> partnerAvatar ?: room.dmUserAvatar
+        details == null -> room.avatarUrl
+        else -> null
+    }
+    return RoomInfoFields(
+        name = details?.name ?: room.name ?: "",
+        topic = details?.topic ?: "",
+        topicBlocks = details?.topicBlocks.orEmpty(),
+        avatarUrl = avatarUrl,
+        hasCustomAvatar = custom != null,
+        alias = details?.canonicalAlias,
+        pinnedCount = details?.pinnedEventIds?.size ?: 0,
+        isFavourite = details?.isFavourite ?: room.isFavourite,
+        memberCount = details?.memberCount ?: room.memberCount,
+        encrypted = details?.isEncrypted ?: room.isEncrypted,
+        historyReaders = details?.historyReaders,
+        permissions = details?.permissions,
+        isPublic = details?.isPublic ?: false,
+    )
+}
+
 /** Room details and settings; `onJump` closes it and opens the room's chat, at a message if there is one */
 @Composable
 fun RoomInfoSheet(
@@ -126,30 +177,23 @@ fun RoomInfoSheet(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
+    var partnerAvatar by remember(room.id) { mutableStateOf<String?>(null) }
+    val currentRoom by rememberUpdatedState(room)
 
-    // Coming back from a page refreshes the counts
-    LaunchedEffect(reloads, stack.isEmpty()) {
-        if (stack.isNotEmpty()) return@LaunchedEffect
-        val info = runCatching { client.roomDetails(room.id) }.getOrNull()
-        name = info?.name ?: room.name ?: ""
-        topic = info?.topic ?: ""
-        topicBlocks = info?.topicBlocks.orEmpty()
-        val custom = info?.avatarUrl
-        hasCustomAvatar = custom != null
-        val partner = room.dmUserId
-        avatarUrl = when {
-            custom != null -> custom
-            room.isDirect && partner != null -> session.memberProfile(partner, room.id).avatarUrl ?: room.dmUserAvatar
-            info == null -> room.avatarUrl
-            else -> null
-        }
-        alias = info?.canonicalAlias
-        pinnedCount = info?.pinnedEventIds?.size ?: 0
-        isFavourite = info?.isFavourite ?: room.isFavourite
-        memberCount = info?.memberCount ?: room.memberCount
-        encrypted = info?.isEncrypted ?: room.isEncrypted
-        historyReaders = info?.historyReaders
-        info?.permissions?.let { permissions ->
+    fun applyInfo(info: RoomDetails?) {
+        val fields = roomInfoFields(info, currentRoom, partnerAvatar)
+        name = fields.name
+        topic = fields.topic
+        topicBlocks = fields.topicBlocks
+        avatarUrl = fields.avatarUrl
+        hasCustomAvatar = fields.hasCustomAvatar
+        alias = fields.alias
+        pinnedCount = fields.pinnedCount
+        isFavourite = fields.isFavourite
+        memberCount = fields.memberCount
+        encrypted = fields.encrypted
+        historyReaders = fields.historyReaders
+        fields.permissions?.let { permissions ->
             canEditName = permissions.changeName
             canEditTopic = permissions.changeTopic
             canEditAvatar = permissions.changeAvatar
@@ -158,8 +202,47 @@ fun RoomInfoSheet(
             canManageWidgets = permissions.manageWidgets
             canEnableEncryption = permissions.enableEncryption
         }
-        isPublic = info?.isPublic ?: false
+        isPublic = fields.isPublic
+    }
+
+    // Coming back from a page refreshes the counts
+    LaunchedEffect(reloads, stack.isEmpty()) {
+        if (stack.isNotEmpty()) return@LaunchedEffect
+        val info = runCatching { client.roomDetails(room.id) }.getOrNull()
+        val partner = room.dmUserId
+        if (room.isDirect && partner != null && info?.avatarUrl == null) {
+            partnerAvatar = session.memberProfile(partner, room.id).avatarUrl
+        }
+        applyInfo(info)
         bridges = loadBridges(session, room.id)
+    }
+
+    // Room state and membership changes (e.g. history visibility set from another device) update the open sheet
+    DisposableEffect(room.id, client) {
+        var active = true
+        var partnerLoading = false
+        val subscription = client.watchRoomDetails(room.id) { info ->
+            if (active) {
+                applyInfo(info)
+                val partner = currentRoom.dmUserId
+                if (info.avatarUrl == null && currentRoom.isDirect && partner != null &&
+                    partnerAvatar == null && !partnerLoading
+                ) {
+                    partnerLoading = true
+                    scope.launch {
+                        val avatar = session.memberProfile(partner, currentRoom.id).avatarUrl
+                        if (!active) return@launch
+                        partnerLoading = false
+                        partnerAvatar = avatar
+                        if (!hasCustomAvatar) avatarUrl = avatar ?: currentRoom.dmUserAvatar
+                    }
+                }
+            }
+        }
+        onDispose {
+            active = false
+            subscription.cancel()
+        }
     }
 
     val push = { page: PeoplePage -> if (stack.lastOrNull() != page) stack = stack + page }
