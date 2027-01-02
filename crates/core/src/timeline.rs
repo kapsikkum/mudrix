@@ -1324,6 +1324,8 @@ pub struct ShownUpdate {
 const STAY_AT_BOTTOM_UNREAD: usize = 6;
 /// Events loaded around the read marker when a room opens there
 const UNREAD_CONTEXT: u16 = 60;
+/// Events loaded around a message the app jumps to
+const EVENT_CONTEXT: u16 = 40;
 /// Events looked at around a read marker on a thread reply to find one outside the thread
 const CONTEXT_OF_REPLY: u32 = 100;
 /// Pages of the live timeline loaded at most to find the read marker before opening around it
@@ -1662,7 +1664,7 @@ async fn build_timeline(room: &matrix_sdk::Room, kind: &TimelineKind) -> Result<
             thread_id: parse_event_id(root_event_id)?,
         },
         TimelineKind::Pinned => TimelineFocus::PinnedEvents,
-        TimelineKind::Event { event_id } => event_focus(parse_event_id(event_id)?, 40),
+        TimelineKind::Event { event_id } => event_focus(parse_event_id(event_id)?, EVENT_CONTEXT),
     };
     build_focused(room, focus).await
 }
@@ -2988,6 +2990,29 @@ impl RoomTimeline {
         };
         self.focused.send_replace(Some(Arc::new(focused)));
         Ok(start.event_id)
+    }
+
+    /// Shows the part of the timeline with this message, however old it is. `false` if it isn't in
+    /// the room, or this timeline can't show another part (only `Unread` ones can).
+    pub async fn show_event(&self, event_id: &str) -> Result<bool> {
+        let event_id = parse_event_id(event_id)?;
+        if reveal(&self.shown(), &event_id).await? {
+            return Ok(true);
+        }
+        if !matches!(self.kind, TimelineKind::Unread) {
+            return Ok(false);
+        }
+        if reveal(&self.timeline(), &event_id).await? {
+            self.go_live();
+            return Ok(true);
+        }
+        let focused =
+            build_focused(&self.room, event_focus(event_id.clone(), EVENT_CONTEXT)).await?;
+        let found = has_event(&focused, &event_id).await;
+        if found {
+            self.focused.send_replace(Some(Arc::new(focused)));
+        }
+        Ok(found)
     }
 
     /// Loads a thread's older replies until `event_id` shows. `false` if the message isn't part of
