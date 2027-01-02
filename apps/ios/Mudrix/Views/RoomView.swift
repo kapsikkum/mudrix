@@ -492,6 +492,9 @@ struct RoomView: View {
                     .onDisappear { callBarHeight = 0 }
             }
         }
+        .safeAreaInset(edge: .top, spacing: WZ.Space.space0) {
+            LiveLocationBar(shares: timeline.liveLocations) { await timeline.stopLiveLocation() }
+        }
         .sheet(isPresented: $showInfo, onDismiss: { Task { await timeline.loadPinned() } }) {
             RoomInfoView(room: room, client: timeline.client, onRoomReplaced: { newRoom in
                 showInfo = false
@@ -700,6 +703,7 @@ struct RoomView: View {
             delete: { deleting = $0 },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
+            stopLiveLocation: { await timeline.stopLiveLocation() },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
             jump: { if threadRoot == nil { notifier.eventToFocus = (room.id, $0) } else { threadJump = $0 } },
@@ -2523,6 +2527,8 @@ struct MessageRow: View {
             }
         case .location(_, let geoUri, let description):
             LocationMessageView(geoUri: geoUri, description: description)
+        case .liveLocation(let share):
+            LiveLocationMessageView(share: share, stop: actions?.stopLiveLocation)
         case .poll(let poll):
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
@@ -2864,6 +2870,7 @@ struct MessageActions {
     let delete: (ChatEntry) -> Void
     let vote: (String, ChatEntry) -> Void
     let endPoll: (ChatEntry) -> Void
+    var stopLiveLocation: () async -> Void = {}
     let roomId: String
     let openProfile: (String) -> Void
     /// Goes to a message by event ID, e.g. the one a reply quotes
