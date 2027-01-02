@@ -60,6 +60,8 @@ import type { AudioSource } from '@/app/hooks/useAudioPlayback';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { PollViewer } from './PollViewer';
+import { LiveLocationMessage } from './LiveLocation';
+import { openStreetMapUrl } from './liveLocationText';
 import { UndecryptableNote } from './UndecryptableMessage';
 import { LinkPreview } from './LinkPreview';
 import { useIntegrationCards } from '@/app/features/integrations/ui/useIntegrationCards';
@@ -981,7 +983,7 @@ export function MessageContent({
         <span>{label ?? t('timeline.locationShared')}</span>
         {geo && (
           <a
-            href={`https://www.openstreetmap.org/?mlat=${geo.lat}&mlon=${geo.lon}#map=16/${geo.lat}/${geo.lon}`}
+            href={openStreetMapUrl(geo.lat, geo.lon)}
             target="_blank"
             rel="noopener noreferrer"
             className={css.locationLink}
@@ -991,6 +993,10 @@ export function MessageContent({
         )}
       </span>
     );
+  }
+
+  if (content.type === 'liveLocation') {
+    return <LiveLocationMessage share={content.share} timeline={timeline} />;
   }
 
   if (content.type === 'gallery') {
