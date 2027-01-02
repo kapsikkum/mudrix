@@ -32,7 +32,7 @@ import {
 
 export * from './atoms';
 export { DataSync } from './DataSync';
-export { useTimeline, useTypingUsers } from '@/core/hooks';
+export { useLiveLocations, useTimeline, useTypingUsers } from '@/core/hooks';
 export { useMediaUrl } from '@/core/media';
 
 /** The signed-in client; only use below the auth guard */

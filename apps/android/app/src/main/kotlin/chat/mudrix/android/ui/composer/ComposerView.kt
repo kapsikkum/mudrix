@@ -9,11 +9,13 @@ import chat.mudrix.android.ui.touchTarget
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
@@ -138,6 +141,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -186,6 +190,7 @@ import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.room.AudioPlayback
 import chat.mudrix.android.ui.room.EmojiText
 import chat.mudrix.android.ui.room.LinkPreviewCard
 import chat.mudrix.android.ui.room.LinkPreviewLoader
@@ -194,6 +199,7 @@ import chat.mudrix.android.ui.room.MentionColors
 import chat.mudrix.android.ui.room.MessageText
 import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.ScheduleSheet
+import chat.mudrix.android.ui.room.WaveformView
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.LinkPreviewChoice
 import chat.mudrix.core.Member
@@ -307,7 +313,9 @@ fun ComposerView(
     var apiRequest by remember { mutableStateOf<ApiRequest?>(null) }
     val uploadPrefs = prefs.videoUploadPrefs()
     val canSend = (trimmed.isNotEmpty() || attachments.isNotEmpty() || editing?.hasEditableCaption == true) && preparing == 0
-    val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
+    val isRecording = recorder.state == VoiceRecorder.State.recording ||
+        recorder.state == VoiceRecorder.State.paused ||
+        recorder.state == VoiceRecorder.State.recorded
     val hasSelection = !draft.selection.collapsed
     val draftKey = DraftStore.key(room.id, threadRoot)
 
@@ -464,6 +472,8 @@ fun ComposerView(
     }
 
     fun startRecording() {
+        pickerTab = null
+        attachOpen = false
         recorder.state = VoiceRecorder.State.requesting
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             recorder.start()
@@ -916,19 +926,30 @@ fun ComposerView(
         timeline.sendError?.let { error ->
             Notice(error, modifier = Modifier.clickable { timeline.sendError = null })
         }
+        if (recorder.state == VoiceRecorder.State.denied || recorder.state == VoiceRecorder.State.failed) {
+            val dismiss = Modifier.clickable { recorder.state = VoiceRecorder.State.idle }
+            if (recorder.state == VoiceRecorder.State.denied) {
+                Notice(tr("composer.voice.micPermission"), tr("common.settings"), dismiss) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                    )
+                }
+            } else {
+                Notice(tr("composer.voice.failed"), modifier = dismiss)
+            }
+            LaunchedEffect(recorder.state) {
+                delay(5000)
+                recorder.state = VoiceRecorder.State.idle
+            }
+        }
         if (isRecording) {
-            RecordingBar(
-                recorder,
-                Modifier.floatingGlass(CircleShape, theme.bgTertiary),
-                onSend = {
-                    val result = recorder.finish()
-                    if (result != null) {
-                        val reply = replyTo?.eventId
-                        sentSomething()
-                        scope.launch { timeline.sendVoiceMessage(result.file, result.duration, result.waveform, reply) }
-                    }
-                },
-            )
+            VoiceRow(recorder) {
+                recorder.take()?.let { recording ->
+                    val reply = replyTo?.eventId
+                    sentSomething()
+                    scope.launch { timeline.sendVoiceMessage(recording.file, recording.duration, recording.waveform, reply) }
+                }
+            }
         } else {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 if (editing == null) {
@@ -1231,7 +1252,14 @@ private suspend fun thumbnail(data: ByteArray): Bitmap? = withContext(Dispatcher
 private val COMPOSER_HEIGHT = 48.dp
 
 @Composable
-private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, onClick: () -> Unit) {
+private fun Bubble(
+    icon: String,
+    label: String,
+    iconSize: Dp = WZ.SizeIcon.md,
+    weight: PhWeight = PhWeight.regular,
+    tint: Color = theme.textPrimary,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
             .size(COMPOSER_HEIGHT)
@@ -1240,7 +1268,7 @@ private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, o
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(icon, size = iconSize, tint = theme.textPrimary)
+        PhIcon(icon, weight, size = iconSize, tint = tint)
     }
 }
 
@@ -1837,43 +1865,108 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
 }
 
 @Composable
-private fun RecordingBar(recorder: VoiceRecorder, modifier: Modifier, onSend: () -> Unit) {
-    val recording = recorder.state == VoiceRecorder.State.recording
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = WZ.Space.space11)
-            .padding(horizontal = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-    ) {
-        Box(Modifier.touchTarget().size(WZ.Space.space10).clip(CircleShape).clickable { recorder.cancel() }, contentAlignment = Alignment.Center) {
-            PhIcon("trash", size = WZ.SizeIcon.md, tint = theme.error, contentDescription = tr("composer.voice.cancel"))
-        }
-        Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(if (recording) theme.danger else theme.textMuted))
-        val seconds = recorder.elapsed.toInt()
-        Text(
-            "%d:%02d".format(seconds / 60, seconds % 60),
-            style = wizardFont(WZ.FontSize.md).copy(fontFeatureSettings = "tnum"),
-            color = theme.textPrimary,
-        )
-        RecordingWaveform(recorder.samples.takeLast(60), Modifier.weight(1f).height(WZ.Space.space8))
-        Box(
-            Modifier.size(WZ.Space.space9, WZ.Space.space10).clip(CircleShape).clickable { recorder.togglePause() },
-            contentAlignment = Alignment.Center,
+private fun VoiceRow(recorder: VoiceRecorder, onSend: () -> Unit) {
+    val recording = recorder.recording
+    val activeRecording = recorder.state == VoiceRecorder.State.recording
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+        Bubble("trash", tr("composer.voice.cancel"), tint = theme.error) { recorder.cancel() }
+        Row(
+            Modifier
+                .weight(1f)
+                .height(COMPOSER_HEIGHT)
+                .floatingGlass(CircleShape, theme.bgTertiary)
+                .padding(
+                    start = if (recording == null) WZ.Space.space5 else 0.dp,
+                    end = if (recording == null) WZ.Space.space2 else WZ.Space.space5,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PhIcon(
-                if (recording) "pause" else "record",
-                if (recording) PhWeight.fill else PhWeight.regular,
-                size = WZ.SizeIcon.md,
-                tint = theme.textMuted,
-                contentDescription = if (recording) tr("composer.voice.pause") else tr("composer.voice.resume"),
-            )
+            if (recording == null) {
+                Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(if (activeRecording) theme.danger else theme.textMuted))
+                Spacer(Modifier.width(WZ.Space.space4))
+                VoiceTime(recorder.elapsed)
+                Spacer(Modifier.width(WZ.Space.space4))
+                RecordingWaveform(recorder.samples.takeLast(60), Modifier.weight(1f).height(WZ.Space.space8))
+                Spacer(Modifier.width(WZ.Space.space2))
+                val pauseLabel = if (activeRecording) tr("composer.voice.pause") else tr("composer.voice.resume")
+                Box(
+                    Modifier
+                        .touchTarget()
+                        .size(WZ.Space.space9, WZ.Space.space10)
+                        .clip(CircleShape)
+                        .clickable { recorder.togglePause() }
+                        .semantics { contentDescription = pauseLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PhIcon(
+                        if (activeRecording) "pause" else "record",
+                        if (activeRecording) PhWeight.fill else PhWeight.regular,
+                        size = WZ.SizeIcon.md,
+                        tint = if (activeRecording) theme.textMuted else theme.danger,
+                    )
+                }
+            } else {
+                VoicePreview(recorder.playback, recording)
+            }
         }
-        Box(Modifier.clip(CircleShape).clickable(onClick = onSend)) {
-            PhIcon("arrow-circle-up", PhWeight.fill, size = WZ.SizeIcon.xl, tint = theme.accent, contentDescription = tr("composer.voice.send"))
+        AnimatedContent(
+            recording != null,
+            transitionSpec = { scaleIn() + fadeIn() togetherWith scaleOut() + fadeOut() },
+            label = "voice",
+        ) { recorded ->
+            if (!recorded) {
+                Bubble("stop", tr("composer.voice.stop"), weight = PhWeight.fill, onClick = recorder::stop)
+                return@AnimatedContent
+            }
+            val label = tr("composer.voice.send")
+            Box(
+                Modifier
+                    .size(COMPOSER_HEIGHT)
+                    .clip(CircleShape)
+                    .background(theme.accent)
+                    .clickable(onClick = onSend)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("paper-plane-right", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textOnAccent)
+            }
         }
     }
+}
+
+@Composable
+private fun RowScope.VoicePreview(playback: AudioPlayback, recording: VoiceRecorder.Recording) {
+    LaunchedEffect(playback, playback.isPlaying) {
+        while (playback.isPlaying && isActive) {
+            playback.tick()
+            delay(50)
+        }
+    }
+    val label = if (playback.isPlaying) tr("voiceMessagePlayer.pause") else tr("voiceMessagePlayer.play")
+    Box(
+        Modifier
+            .size(COMPOSER_HEIGHT)
+            .clip(CircleShape)
+            .clickable { playback.toggle { recording.file } }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon(if (playback.isPlaying) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textPrimary)
+    }
+    Spacer(Modifier.width(WZ.Space.space2))
+    VoiceTime(recording.duration * if (playback.progress > 0f) playback.progress else 1f)
+    Spacer(Modifier.width(WZ.Space.space4))
+    WaveformView(recording.waveform, playback.progress, Modifier.weight(1f).height(WZ.Space.space8))
+}
+
+@Composable
+private fun VoiceTime(duration: Double) {
+    val seconds = duration.toInt()
+    Text(
+        "%d:%02d".format(seconds / 60, seconds % 60),
+        style = wizardFont(WZ.FontSize.md).copy(fontFeatureSettings = "tnum"),
+        color = theme.textPrimary,
+    )
 }
 
 private fun isAnimatedImage(data: ByteArray): Boolean {

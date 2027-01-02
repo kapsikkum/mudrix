@@ -1,7 +1,5 @@
 package chat.mudrix.android.ui.settings
 
-import chat.mudrix.android.matrix.deviceId
-import chat.mudrix.android.LocalPrefs
 import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -46,6 +44,7 @@ import chat.mudrix.android.ui.DialogSystemBars
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
+import chat.mudrix.android.matrix.ConfirmChoice
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.cancelIdentityReset
 import chat.mudrix.android.matrix.enableRecovery
@@ -222,7 +221,6 @@ private fun EncryptionHero(icon: String, title: String, body: String) {
 @Composable
 fun EncryptionSetupScreen(state: EncryptionSetupState) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var confirmSkip by remember { mutableStateOf(false) }
     val key = state.recoveryKey
@@ -278,7 +276,7 @@ fun EncryptionSetupScreen(state: EncryptionSetupState) {
             ConfirmDialog(
                 tr("verification.session.skipConfirmTitle"),
                 tr("verification.session.skipConfirm"),
-                { prefs.verifySkippedDevice = session.deviceId ?: "" },
+                { session.choose(ConfirmChoice.skipped) },
                 { confirmSkip = false },
                 message = tr("verification.session.skipConfirmBody"),
             )

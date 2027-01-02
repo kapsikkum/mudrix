@@ -26,6 +26,7 @@ import type { ThemeName } from '@/theme/themeTokens';
 import { isMobileDevice } from '@/util/desktop';
 import { effectiveNotificationBanners } from '@/util/notificationBanners';
 import { dictionaryForLocale, isSpellcheckAvailable } from '@/util/spellcheck/languages';
+import { detectBrowserLanguage } from '@/i18n/languages';
 import {
   STORAGE_KEY_THEME,
   STORAGE_KEY_CUSTOM_THEMES,
@@ -577,7 +578,12 @@ const rawStringStorage = {
   removeItem: (key: string) => localStorage.removeItem(key),
 };
 
-export const languageAtom = atomWithStorage<string>(STORAGE_KEY_LANGUAGE, 'en', rawStringStorage);
+/** Starts as the language i18n shows, because the first sign-in saves it to the account */
+export const languageAtom = atomWithStorage<string>(
+  STORAGE_KEY_LANGUAGE,
+  detectBrowserLanguage(),
+  rawStringStorage
+);
 
 /** Right-to-left languages mirror the layout unless this is off; read by i18n at startup too */
 export const mirrorRtlAtom = atomWithStorage<boolean>(STORAGE_KEY_MIRROR_RTL, true);

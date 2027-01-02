@@ -13,6 +13,7 @@ data class RoomPreviewLabels(
     val sticker: String,
     val poll: String,
     val call: String,
+    val liveLocation: String,
     val newMessage: String,
 )
 
@@ -30,6 +31,7 @@ object RoomPreview {
             LastMessageKind.sticker -> labels.sticker
             LastMessageKind.poll -> labels.poll
             LastMessageKind.call -> labels.call
+            LastMessageKind.liveLocation -> labels.liveLocation
             LastMessageKind.other -> labels.newMessage
         }
         val sender = when {

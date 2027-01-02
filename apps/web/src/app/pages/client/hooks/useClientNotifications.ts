@@ -9,6 +9,7 @@ import {
   notificationBannersAtom,
 } from '@/app/store/atoms/settings';
 import { useSoundSettings } from '@/app/hooks/useSoundSettings';
+import { useWebPush } from '@/app/hooks/useWebPush';
 import {
   showBrowserNotification,
   notificationAvatar,
@@ -81,6 +82,8 @@ function notificationBody(
       return t('common.fileNotification');
     case 'location':
       return t('common.locationNotification');
+    case 'liveLocation':
+      return t('common.liveLocationNotification');
     case 'sticker':
       return t('common.stickerNotification');
     case 'message':
@@ -107,6 +110,12 @@ export function useClientNotifications() {
 
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+
+  useWebPush(client, (url) => {
+    const path = notificationRoute(url);
+    if (path) navigateRef.current(path);
+    return path;
+  });
 
   const currentRoomIdRef = useRef<string | null>(null);
   const [currentRoomId] = useAtom(currentRoomIdAtom);
