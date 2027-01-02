@@ -54,7 +54,11 @@ import { useVerification } from '@/app/hooks/useVerification';
 import { useSessionVerification } from '@/app/hooks/useSessionVerification';
 import { useSessionKeysCheck } from '@/app/hooks/useSessionKeysCheck';
 import { useSignInVerificationPrompt } from '@/app/hooks/useSignInVerificationPrompt';
-import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
+import {
+  isEditableTarget,
+  isModOnly,
+  shortcutKey,
+} from '@/app/features/keyboardShortcuts/keyEvents';
 import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
 import { IS_MAC } from '@/app/util/platform';
 import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
@@ -100,6 +104,7 @@ import { useCustomStatusSync } from '@/app/features/status/customStatus';
 import { useSavedMessagesSync } from '@/app/hooks/useSavedMessagesSync';
 import { useReminderDelivery } from '@/app/hooks/useReminderDelivery';
 import { useAutoJoinSpaceRooms } from '@/app/hooks/useAutoJoinSpaceRooms';
+import { useFollowSpaceUpgrades } from '@/app/features/space/upgrade/useFollowSpaceUpgrades';
 import { useVoiceMoves } from '@/app/features/voice/useVoiceMoves';
 import { UpdateButton } from '@/app/components/UpdateButton/UpdateButton';
 import { EncryptionWarningButton } from '@/app/components/EncryptionWarningButton/EncryptionWarningButton';
@@ -325,6 +330,7 @@ export function ClientLayout() {
 
   const location = useLocation();
   useRecordLastRoom();
+  useFollowSpaceUpgrades();
 
   useDocumentTitle();
   // Close the mobile sidebar drawer whenever the route changes, except on Home/DMs/space
@@ -444,7 +450,7 @@ export function ClientLayout() {
   const openGlobalSearch = useSetAtom(globalSearchOpenAtom);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && shortcutKey(e) === 'k') {
         e.preventDefault();
         openGlobalSearch(true);
       }
@@ -486,7 +492,7 @@ export function ClientLayout() {
   const setSettingsPage = useSetAtom(settingsPageAtom);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+      if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === '/') {
         e.preventDefault();
         setSettingsPage('keybinds');
         openSettings(true);
@@ -501,7 +507,7 @@ export function ClientLayout() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !isModOnly(e) || e.altKey) return;
-      const key = e.key.toLowerCase();
+      const key = shortcutKey(e);
       if (key === 'i' && !e.shiftKey && !isEditableTarget(e)) {
         e.preventDefault();
         setInboxOpen((open) => !open);

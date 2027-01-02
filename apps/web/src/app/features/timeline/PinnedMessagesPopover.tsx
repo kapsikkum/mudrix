@@ -151,6 +151,8 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
     content = <div className={css.textMuted}>{t('timeline.messageDeleted')}</div>;
   } else if (event.content.type === 'unableToDecrypt') {
     content = <div className={css.textMuted}>{t('timeline.couldNotDecrypt')}</div>;
+  } else if (event.content.type === 'liveLocation') {
+    content = <div className={css.text}>{t('timeline.liveLocation.title')}</div>;
   } else if (isReplyMediaEvent(event)) {
     content = (
       <ReplyMediaThumb

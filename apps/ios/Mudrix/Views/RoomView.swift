@@ -281,11 +281,13 @@ struct RoomView: View {
                         Task {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
+                            if isAtBottom, !timeline.isLive { loadNewer() }
                         }
                     }
                     // A task, so leaving the thread while it loads also ends the jump
                     .task(id: threadJump) {
                         guard let eventId = threadJump else { return }
+                        await timeline.start()
                         let isOutside = await timeline.isOutsideThread(eventId: eventId)
                         guard !Task.isCancelled else { return }
                         if isOutside {
@@ -465,9 +467,14 @@ struct RoomView: View {
         }
         .sheet(isPresented: $showSearch) {
             NavigationStack {
-                RoomSearchView(room: room, client: timeline.client) { eventId in
+                RoomSearchView(room: room, client: timeline.client) { eventId, root in
                     showSearch = false
-                    notifier.eventToFocus = (room.id, eventId)
+                    if let root {
+                        notifier.replyToFocus = (root, eventId)
+                        openThread = IdentifiedString(id: root)
+                    } else {
+                        notifier.eventToFocus = (room.id, eventId)
+                    }
                 }
             }
         }
@@ -484,6 +491,9 @@ struct RoomView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { callBarHeight = $0 }
                     .onDisappear { callBarHeight = 0 }
             }
+        }
+        .safeAreaInset(edge: .top, spacing: WZ.Space.space0) {
+            LiveLocationBar(shares: timeline.liveLocations) { await timeline.stopLiveLocation() }
         }
         .sheet(isPresented: $showInfo, onDismiss: { Task { await timeline.loadPinned() } }) {
             RoomInfoView(room: room, client: timeline.client, onRoomReplaced: { newRoom in
@@ -618,6 +628,10 @@ struct RoomView: View {
             if threadRoot == nil { notifier.activeRoomId = room.id }
             // Opening a thread, from the inbox or anywhere, marks it seen
             if let threadRoot { ThreadLastSeen.shared.markSeen(threadRoot) }
+            if let focus = notifier.replyToFocus, focus.rootId == threadRoot {
+                notifier.replyToFocus = nil
+                threadJump = focus.eventId
+            }
         }
         .onDisappear {
             isTopPage = false
@@ -689,6 +703,7 @@ struct RoomView: View {
             delete: { deleting = $0 },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
+            stopLiveLocation: { await timeline.stopLiveLocation() },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
             jump: { if threadRoot == nil { notifier.eventToFocus = (room.id, $0) } else { threadJump = $0 } },
@@ -976,7 +991,7 @@ struct RoomView: View {
 
     /// Loads newer messages while the room shows the ones around the read marker
     private func loadNewer() {
-        guard positioned, !opening, !loadingNewer else { return }
+        guard positioned, !opening, !jumping, !loadingNewer else { return }
         loadingNewer = true
         Task {
             _ = await timeline.paginateForwards()
@@ -990,7 +1005,7 @@ struct RoomView: View {
             try? await Task.sleep(for: .milliseconds(50))
         }
         if notifier.opensAtMessage(room.id) || timeline.entry(eventId: eventId) == nil { await timeline.goLive() }
-        guard await timeline.loadUntil(eventId: eventId),
+        guard await timeline.show(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
             CopyToast.shared.show(String(localized: "timeline.messageNotFound"), .note)
@@ -1106,7 +1121,7 @@ private struct FloatingDatePill: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { floatingDate.bottom = $0 }
             .overlay {
                 if let day = floatingDate.shownDay {
-                    Text(TimelineRow.dateText(day, prefs.dateFormat))
+                    Text(TimelineRow.dateText(day, prefs.dateFormat, weekday: true))
                         .font(.wizard(WZ.FontSize.sm, .semibold))
                         .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, WZ.Space.space5)
@@ -1871,10 +1886,10 @@ private struct TimelineRow: View, Equatable {
         }
     }
 
-    static func dateText(_ date: Date, _ style: DateFormatStyle) -> String {
+    static func dateText(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
         if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
         if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
-        return Formats.longDate(date, style)
+        return Formats.longDate(date, style, weekday: weekday)
     }
 }
 
@@ -2512,6 +2527,8 @@ struct MessageRow: View {
             }
         case .location(_, let geoUri, let description):
             LocationMessageView(geoUri: geoUri, description: description)
+        case .liveLocation(let share):
+            LiveLocationMessageView(share: share, stop: actions?.stopLiveLocation)
         case .poll(let poll):
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
@@ -2853,6 +2870,7 @@ struct MessageActions {
     let delete: (ChatEntry) -> Void
     let vote: (String, ChatEntry) -> Void
     let endPoll: (ChatEntry) -> Void
+    var stopLiveLocation: () async -> Void = {}
     let roomId: String
     let openProfile: (String) -> Void
     /// Goes to a message by event ID, e.g. the one a reply quotes

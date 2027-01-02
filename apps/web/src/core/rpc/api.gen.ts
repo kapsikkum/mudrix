@@ -397,6 +397,7 @@ export type EntryContent =
       geoUri: string;
       description: string | null;
     }
+  | { type: 'liveLocation'; share: LiveLocationView }
   | { type: 'verificationRequest'; to: string }
   | { type: 'redacted'; by: string | null }
   | { type: 'unableToDecrypt'; reason: UtdReason }
@@ -745,7 +746,16 @@ export type LastMessage = {
  * [`body`]: LastMessage::body
  */
 export type LastMessageKind =
-  'text' | 'image' | 'video' | 'audio' | 'file' | 'sticker' | 'poll' | 'call' | 'other';
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'file'
+  | 'sticker'
+  | 'poll'
+  | 'call'
+  | 'liveLocation'
+  | 'other';
 
 export type LinkEmbedBlock =
   | { type: 'text'; markdown: string; thumbnail: LinkEmbedMedia | null }
@@ -816,6 +826,44 @@ export type ListDiff<T> =
   | { op: 'remove'; index: number }
   | { op: 'truncate'; length: number }
   | { op: 'reset'; values: Array<T> };
+
+/**
+ * Someone sharing where they are for a while (MSC3489)
+ */
+export type LiveLocationView = {
+  /**
+   * The event that started it: its message in the timeline, if that is loaded
+   */
+  eventId: string;
+  userId: string;
+  userName: string | null;
+  isOwn: boolean;
+  /**
+   * Milliseconds since the Unix epoch
+   */
+  startedAt: number;
+  /**
+   * When it ends unless stopped before, in milliseconds since the Unix epoch
+   */
+  until: number;
+  /**
+   * Over: its time is up, it was stopped, or the same person started another one
+   */
+  ended: boolean;
+  /**
+   * The last place sent, as long as the share runs
+   */
+  place: LivePlace | null;
+};
+
+export type LivePlace = {
+  latitude: number;
+  longitude: number;
+  /**
+   * When they were there, in milliseconds since the Unix epoch
+   */
+  timestamp: number;
+};
 
 /**
  * How far the account's data has loaded, for the loading screen and for anything that must
@@ -977,6 +1025,24 @@ export type MentionsView = { userIds: Array<string>; room: boolean };
 export type MessageKind = 'text' | 'emote' | 'notice';
 
 /**
+ * What a message search has found so far
+ */
+export type MessageSearch = {
+  /**
+   * Newest first, each message once
+   */
+  hits: Array<SearchHit>;
+  /**
+   * There are more than `limit`: search again with a higher one
+   */
+  more: boolean;
+  /**
+   * How far back the search went, once it is over
+   */
+  reach: SearchReach | null;
+};
+
+/**
  * Something that should notify the user, decided by their push rules
  */
 export type Notification = {
@@ -1035,6 +1101,7 @@ export type NotificationKind =
   | 'voice'
   | 'file'
   | 'location'
+  | 'liveLocation'
   | 'sticker'
   | 'poll'
   | 'invite'
@@ -1621,14 +1688,48 @@ export type SearchDirection = 'forward' | 'backward';
  */
 export type SearchHit = {
   roomId: string;
+  /**
+   * Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+   * filled in by `watchMessageSearch`
+   */
+  roomName: string | null;
   eventId: string;
+  /**
+   * The first message of the thread this one is in
+   */
+  threadRoot: string | null;
   sender: string;
+  senderName: string | null;
+  senderAvatar: string | null;
   /**
    * Per-message profile (MSC4144) the message was sent with
    */
   persona: PersonaView | null;
   body: string;
   timestamp: number;
+};
+
+/**
+ * What a finished search could not look at, so "nothing found" isn't taken for "doesn't exist"
+ */
+export type SearchReach = {
+  /**
+   * Rooms with older messages that aren't on this device, so they weren't searched
+   */
+  partialRooms: number;
+  /**
+   * Everything since this time was searched, in every room. Missing without partial rooms, or
+   * when one of them has no messages on this device at all
+   */
+  since: number | null;
+  /**
+   * Messages this device has but can't decrypt
+   */
+  undecryptable: number;
+  /**
+   * The server didn't answer, so unencrypted rooms were searched only on this device
+   */
+  serverFailed: boolean;
 };
 
 /**
@@ -1938,6 +2039,83 @@ export type SpaceSummary = {
   childrenCount: number;
   memberCount: number;
   topic: string | null;
+  /**
+   * What an upgrade to a newer version left the user to do
+   */
+  upgrade: SpaceUpgradeState | null;
+  /**
+   * Upgraded spaces this one took the place of
+   */
+  replaces: Array<string>;
+};
+
+/**
+ * A finished upgrade and what it couldn't bring along
+ */
+export type SpaceUpgrade = {
+  roomId: string;
+  /**
+   * Names of the spaces and rooms that still refer to the old space
+   */
+  outOfReach: Array<string>;
+  /**
+   * Addresses, bans and other apps' settings that couldn't be moved
+   */
+  notMoved: Array<string>;
+  /**
+   * False when the connection failed after the switch: `upgradeSpace` does the rest
+   */
+  finished: boolean;
+  /**
+   * How many people of the old space could be invited
+   */
+  toInvite: number;
+};
+
+/**
+ * What a space's settings say about upgrading it
+ */
+export type SpaceUpgradeInfo = {
+  version: string;
+  /**
+   * Newer versions, oldest first; empty when there are none, it was upgraded already or the
+   * user isn't allowed to
+   */
+  versions: Array<SpaceVersion>;
+  state: SpaceUpgradeState | null;
+  /**
+   * Names of spaces that will keep listing the old space, and of rooms that will only let in
+   * its members, because the user can't change them
+   */
+  outOfReach: Array<string>;
+  /**
+   * How many other people are in the space
+   */
+  members: number;
+  /**
+   * How many people of the space this one replaced could be invited here
+   */
+  toInvite: number;
+};
+
+/**
+ * What an upgrade means for a space in the space list
+ */
+export type SpaceUpgradeState = 'moved' | 'running' | 'unfinished' | 'finishing' | 'unused';
+
+/**
+ * A room version a space can be upgraded to
+ */
+export type SpaceVersion = {
+  version: string;
+  /**
+   * What the homeserver suggests, or else the newest one
+   */
+  recommended: boolean;
+  /**
+   * Whoever upgrades becomes the owner for good: nobody can take their rights away
+   */
+  permanentOwner: boolean;
 };
 
 /**
@@ -2493,6 +2671,33 @@ export type VerificationStatus =
       reason: string;
       byUs: boolean;
     };
+
+/**
+ * The browser's push subscription, and how the account's list of pushers names it.
+ */
+export type WebPusherConfig = {
+  appId: string;
+  /**
+   * The subscription's `p256dh` key, URL-safe Base64 without padding
+   */
+  pushkey: string;
+  /**
+   * The push service's address for this subscription
+   */
+  endpoint: string;
+  /**
+   * The subscription's `auth` secret, URL-safe Base64 without padding
+   */
+  auth: string;
+  appName: string;
+  deviceName: string;
+  lang: string;
+};
+
+/**
+ * What the homeserver does with a web push pusher
+ */
+export type WebPusherState = 'missing' | 'pending' | 'active';
 
 export type Widget = {
   id: string;
@@ -3116,6 +3321,33 @@ export class MudrixClient extends Remote {
     return runtime.watch('MudrixClient.watchOwnDevices', this, [listener], Subscription);
   }
 
+  /**
+   * Searches one room's messages, or every joined room's, for the newest `limit` with all the
+   * words of `term`: those stored on this device, also in encrypted rooms, and for
+   * unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+   */
+  watchMessageSearch(
+    term: string,
+    roomId: string | null | undefined,
+    limit: number,
+    listener: (value: MessageSearch) => void
+  ): Subscription {
+    return runtime.watch(
+      'MudrixClient.watchMessageSearch',
+      this,
+      [term, roomId, limit, listener],
+      Subscription
+    );
+  }
+
+  /**
+   * Loads a page of messages older than those stored on this device, for searching further
+   * back; whether the start of the room is reached.
+   */
+  loadOlderMessages(roomId: string): Promise<boolean> {
+    return runtime.call('MudrixClient.loadOlderMessages', this, [roomId]) as Promise<boolean>;
+  }
+
   /** Searches messages on the server (not possible for encrypted rooms). */
   searchMessages(term: string, roomId?: string | null): Promise<Array<SearchHit>> {
     return runtime.call('MudrixClient.searchMessages', this, [term, roomId]) as Promise<
@@ -3395,6 +3627,38 @@ export class MudrixClient extends Remote {
   /** Moves the room to a new version; returns the new room's id. */
   upgradeRoom(roomId: string, version: string): Promise<string> {
     return runtime.call('MudrixClient.upgradeRoom', this, [roomId, version]) as Promise<string>;
+  }
+
+  /** What a space's settings say about upgrading it, read from the server. */
+  spaceUpgradeInfo(spaceId: string): Promise<SpaceUpgradeInfo> {
+    return runtime.call('MudrixClient.spaceUpgradeInfo', this, [
+      spaceId,
+    ]) as Promise<SpaceUpgradeInfo>;
+  }
+
+  /**
+   * Replaces a space with one of a newer version (the recommended one without `version`)
+   * and moves everything over; its members have to join it themselves. Called again after
+   * it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+   */
+  upgradeSpace(spaceId: string, version?: string | null): Promise<SpaceUpgrade> {
+    return runtime.call('MudrixClient.upgradeSpace', this, [
+      spaceId,
+      version,
+    ]) as Promise<SpaceUpgrade>;
+  }
+
+  /**
+   * Invites everyone from the space this one replaced who isn't here yet; returns how
+   * many couldn't be invited. Cancelling doesn't stop it.
+   */
+  inviteFromUpgradedSpace(spaceId: string): Promise<number> {
+    return runtime.call('MudrixClient.inviteFromUpgradedSpace', this, [spaceId]) as Promise<number>;
+  }
+
+  /** Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses. */
+  discardSpaceUpgrade(spaceId: string): Promise<void> {
+    return runtime.call('MudrixClient.discardSpaceUpgrade', this, [spaceId]) as Promise<void>;
   }
 
   serverCapabilities(): Promise<ServerCapabilities> {
@@ -4022,6 +4286,37 @@ export class MudrixClient extends Remote {
 
   removePusher(appId: string, pushkey: string): Promise<void> {
     return runtime.call('MudrixClient.removePusher', this, [appId, pushkey]) as Promise<void>;
+  }
+
+  /**
+   * The key a browser's push subscription has to be made with. `null` means the homeserver
+   * doesn't push to browsers.
+   */
+  webPushKey(): Promise<string | null> {
+    return runtime.call('MudrixClient.webPushKey', this, []) as Promise<string | null>;
+  }
+
+  /**
+   * Has the homeserver push to this browser. A new subscription first gets a push with an
+   * `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+   */
+  setWebPusher(config: WebPusherConfig): Promise<void> {
+    return runtime.call('MudrixClient.setWebPusher', this, [config]) as Promise<void>;
+  }
+
+  webPusherState(appId: string, pushkey: string): Promise<WebPusherState> {
+    return runtime.call('MudrixClient.webPusherState', this, [
+      appId,
+      pushkey,
+    ]) as Promise<WebPusherState>;
+  }
+
+  /**
+   * Answers the token pushed to a new subscription. `false` when it isn't this account's or
+   * is too old; setting the pusher again sends another.
+   */
+  ackWebPusher(appId: string, ackToken: string): Promise<boolean> {
+    return runtime.call('MudrixClient.ackWebPusher', this, [appId, ackToken]) as Promise<boolean>;
   }
 
   /**
@@ -4880,6 +5175,14 @@ export class RoomTimeline extends Remote {
   }
 
   /**
+   * Shows the part of the room with this message, however old it is (`Unread` timelines
+   * only); whether it is there.
+   */
+  showEvent(eventId: string): Promise<boolean> {
+    return runtime.call('RoomTimeline.showEvent', this, [eventId]) as Promise<boolean>;
+  }
+
+  /**
    * Loads a thread's older replies until `eventId` shows; resolves `false` when the message
    * isn't part of this thread, so it is in the room.
    */
@@ -5077,6 +5380,20 @@ export class RoomTimeline extends Remote {
   /** Calls `listener` with the other users currently typing. */
   watchTyping(listener: (value: Array<TypingUser>) => void): Subscription {
     return runtime.watch('RoomTimeline.watchTyping', this, [listener], Subscription);
+  }
+
+  /**
+   * Calls `listener` with the live locations shared in the room now, first at once and then
+   * on every change, while the timeline is watched. The event that started one may be
+   * further up than the loaded messages.
+   */
+  watchLiveLocations(listener: (value: Array<LiveLocationView>) => void): Subscription {
+    return runtime.watch('RoomTimeline.watchLiveLocations', this, [listener], Subscription);
+  }
+
+  /** Ends the user's own live location in this room, whichever of their devices shares it. */
+  stopLiveLocation(): Promise<void> {
+    return runtime.call('RoomTimeline.stopLiveLocation', this, []) as Promise<void>;
   }
 
   /**

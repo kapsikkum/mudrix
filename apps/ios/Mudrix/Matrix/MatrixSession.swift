@@ -28,6 +28,8 @@ final class MatrixSession: ObservableObject {
     @Published private(set) var encryption: EncryptionStatus?
     @Published private(set) var needsEncryptionSetup = false
     @Published private(set) var needsVerification = false
+    /// This account's confirmation choices on this device, reloaded when the account starts
+    @Published private(set) var confirmChoices: Set<ConfirmChoice> = []
     @Published private(set) var accounts: [Account] = []
 
     /// What an upload may be until the homeserver says (or when it will not say)
@@ -102,7 +104,7 @@ final class MatrixSession: ObservableObject {
                 // Only forget the account when the server says it's gone; anything else (offline,
                 // a bug) keeps it so the user isn't signed out
                 SessionStore.remove(stored.session.userId)
-                Self.purgeAccount(stored.session.userId)
+                Self.purgeAccount(stored.session.userId, deviceId: stored.session.deviceId)
                 reloadAccounts()
             } catch let error as WizardError where error.code == "storeMissing" {
                 // Without the app group the store can't be looked for in the right place, which says
@@ -116,7 +118,7 @@ final class MatrixSession: ObservableObject {
                 let orphan = stored.session
                 Task.detached { try? await MudrixClient.logoutSession(session: orphan) }
                 SessionStore.remove(stored.session.userId)
-                Self.purgeAccount(stored.session.userId)
+                Self.purgeAccount(stored.session.userId, deviceId: stored.session.deviceId)
                 reloadAccounts()
             } catch {
                 state = .restoreFailed(error.localizedDescription)
@@ -341,6 +343,13 @@ final class MatrixSession: ObservableObject {
         }
     }
 
+    /// Remembers [choice] for the open account and this device; it never marks the device verified
+    func choose(_ choice: ConfirmChoice) {
+        guard let userId, let deviceId, !deviceId.isEmpty else { return }
+        choice.write(userId, deviceId: deviceId)
+        confirmChoices.insert(choice)
+    }
+
     func logout() async {
         try? await client?.logout()
         if let stored { await forget(stored) }
@@ -353,7 +362,7 @@ final class MatrixSession: ObservableObject {
         try? await MudrixClient.logoutSession(session: other.session)
         SessionStore.remove(userId)
         // A saved account signs out through the same purge as the open one
-        Self.purgeAccount(userId)
+        Self.purgeAccount(userId, deviceId: other.session.deviceId)
         reloadAccounts()
     }
 
@@ -444,6 +453,7 @@ final class MatrixSession: ObservableObject {
         encryption = nil
         needsEncryptionSetup = false
         needsVerification = false
+        confirmChoices = []
         syncState = .idle
         try? await client?.pause(finishSending: false)
     }
@@ -452,6 +462,7 @@ final class MatrixSession: ObservableObject {
         self.client = client
         self.stored = stored
         userId = client.userId
+        confirmChoices = ConfirmChoiceStore().readAll(userId: stored.session.userId, deviceId: stored.session.deviceId)
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         roomList = RoomListModel(client: client)
@@ -514,7 +525,7 @@ final class MatrixSession: ObservableObject {
     private func forget(_ stored: StoredSession) async {
         await close()
         SessionStore.remove(stored.session.userId)
-        Self.purgeAccount(stored.session.userId)
+        Self.purgeAccount(stored.session.userId, deviceId: stored.session.deviceId)
         reloadAccounts()
         state = .restoring
         await restore()
@@ -534,13 +545,15 @@ final class MatrixSession: ObservableObject {
         VoiceRecorder.purgeRecordings()
     }
 
-    /// [discardAccountData] plus the account's own chat background, last chat and shown notifications: the
+    /// [discardAccountData] plus the account's own chat background, last chat, recent searches and shown notifications: the
     /// one cleanup a sign-out runs, whether the account was open or only saved on the device.
     /// Only a real sign-out drops the chat background, not switching away from the account.
-    private static func purgeAccount(_ userId: String) {
+    private static func purgeAccount(_ userId: String, deviceId: String?) {
         discardAccountData(userId)
+        ConfirmChoice.forget(userId, deviceId: deviceId)
         AppPreferences.forgetChatBackground(userId)
         AppPreferences.forgetLastChat(userId)
+        RecentSearches.forget(userId)
         MessageNotifier.removeDelivered(userId: userId)
     }
 }

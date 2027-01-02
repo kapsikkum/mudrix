@@ -72,6 +72,8 @@ class MessageNotifier {
     var opensChat = false
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
+    /** The first message of a thread, and its reply to scroll to */
+    var replyToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
     var linkToOpen by mutableStateOf<String?>(null)
     /** The message a tapped notification was for, until it is in its room */
@@ -563,6 +565,7 @@ class MessageNotifier {
             NotificationKind.voice -> L10n.format("common.voiceNotification")
             NotificationKind.file -> L10n.format("common.fileNotification")
             NotificationKind.location -> L10n.format("common.locationNotification")
+            NotificationKind.liveLocation -> L10n.format("common.liveLocationNotification")
             NotificationKind.sticker -> L10n.format("common.stickerNotification")
             NotificationKind.message -> when {
                 notification.spoiler -> L10n.format("common.spoilerNotification")

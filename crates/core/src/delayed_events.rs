@@ -453,7 +453,7 @@ impl MudrixClient {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use matrix_sdk::ruma::{owned_event_id, owned_room_id, MilliSecondsSinceUnixEpoch, UInt};
     use serde_json::json;
 
@@ -628,7 +628,9 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn serve_status(answer: impl Fn(&str) -> (u16, Value) + Send + Sync + 'static) -> String {
+    pub(crate) fn serve_status(
+        answer: impl Fn(&str) -> (u16, Value) + Send + Sync + 'static,
+    ) -> String {
         use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::sync::Arc;

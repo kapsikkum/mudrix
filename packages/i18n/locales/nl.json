@@ -31,6 +31,7 @@
     "hide": "Verbergen",
     "show": "Tonen",
     "newMessage": "Nieuw bericht",
+    "newActivity": "Nieuwe activiteit",
     "newDm": "Nieuwe DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Heeft een sticker gestuurd",
@@ -40,6 +41,7 @@
     "voiceNotification": "Heeft een spraakbericht gestuurd",
     "fileNotification": "Heeft een bestand gestuurd",
     "locationNotification": "Heeft een locatie gedeeld",
+    "liveLocationNotification": "Heeft de live locatie gedeeld",
     "pollNotification": "Peiling: {{question}}",
     "inviteNotification": "{{name}} heeft je uitgenodigd",
     "friendRequestNotification": "{{name}} heeft je een vriendschapsverzoek gestuurd",
@@ -318,7 +320,8 @@
       "file": "Bestand",
       "sticker": "Sticker",
       "poll": "Peiling",
-      "call": "Oproep"
+      "call": "Oproep",
+      "liveLocation": "Live locatie"
     }
   },
   "room": {
@@ -1121,7 +1124,37 @@
     "settingsTitle": "Space-instellingen",
     "addSpace": "Een space toevoegen",
     "addSpaceHint": "Groepeer kamers voor een community, team of project.",
-    "joinHint": "Plak een uitnodigingslink of het adres van een space of kamer."
+    "joinHint": "Plak een uitnodigingslink of het adres van een space of kamer.",
+    "upgrade": {
+      "title": "Space upgraden",
+      "note": "Zet de space over naar een nieuwere versie van Matrix-kamers, die nodig is voor nieuwere functies en verbeteringen.",
+      "version": "Nieuwe versie",
+      "recommended": "{{version}} (aanbevolen)",
+      "confirmTitle": "“{{name}}” upgraden naar versie {{version}}?",
+      "confirm": "Een nieuwe space komt ervoor in de plaats, met dezelfde kamers, rollen, instellingen en verbanningen. Deze space wordt daarna voorgoed gesloten. Dit kan niet ongedaan worden gemaakt.",
+      "confirmMembers": "Niemand verhuist automatisch mee: iedereen moet zelf lid worden van de nieuwe space. Je kunt ze daarna uitnodigen.",
+      "confirmOwner": "In deze versie is degene die een space upgradet voorgoed de eigenaar. Niemand kan je dat later afnemen.",
+      "confirmOutOfReach": "Deze kun je niet wijzigen, dus ze blijven naar de oude space verwijzen: {{names}}",
+      "running": "Deze space wordt geüpgraded. Houd Mudrix open tot het klaar is.",
+      "done": "Space geüpgraded",
+      "incomplete": "Niet alles kon worden overgezet",
+      "notMoved": "Niet overgezet: {{names}}",
+      "outOfReach": "Verwijzen nog naar de oude space: {{names}}",
+      "inviteTitle": "De leden uitnodigen?",
+      "invite": "Mensen uit de oude space die je kunt uitnodigen: {{number}}. Ze beslissen zelf of ze lid worden.",
+      "inviteAction": "Iedereen uitnodigen",
+      "invited": "Uitnodigingen verstuurd",
+      "inviteFailed": "Konden niet worden uitgenodigd: {{number}}",
+      "moved": "Deze space is overgezet naar een nieuwe versie. Word daar lid van om bij te blijven. Kun je geen lid worden, vraag een beheerder dan om een uitnodiging.",
+      "unfinished": "De upgrade van deze space is halverwege gestopt. Voor de leden is er nog niets veranderd.",
+      "finishing": "Dit is de nieuwe space, maar nog niet alles is hierheen verhuisd.",
+      "discard": "Upgrade annuleren",
+      "discardConfirm": "De onvoltooide nieuwe space wordt verwijderd en deze blijft zoals hij is.",
+      "unused": "Deze kopie is overgebleven van een upgrade en niemand gebruikt hem. Je kunt hem verlaten.",
+      "stopped": "De upgrade is gestopt: {{error}}. Je kunt het op elk moment opnieuw proberen.",
+      "errorRunning": "Een andere beheerder of een ander apparaat is deze space nu aan het upgraden. Probeer het over een paar minuten opnieuw.",
+      "errorUpgraded": "Iemand anders heeft deze space al geüpgraded."
+    }
   },
   "composer": {
     "showKeyboard": "Toetsenbord tonen",
@@ -1347,6 +1380,15 @@
     "locationShared": "Heeft een locatie gedeeld",
     "audioFile": "Audiobestand",
     "openInOpenStreetMap": "Bekijken in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live locatie",
+      "until": "Live tot {{time}}",
+      "updated": "Bijgewerkt: {{time}}",
+      "waiting": "Wachten op de eerste locatie…",
+      "ended": "Live locatie beëindigd",
+      "stop": "Stoppen met delen",
+      "stopFailed": "Kan het delen van je locatie niet stoppen: {{error}}"
+    },
     "couldNotDecrypt": "Dit bericht kon op dit apparaat niet worden ontsleuteld",
     "mediaLoadFailed": "Kan dit bestand niet laden",
     "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
@@ -2720,6 +2762,10 @@
       "notificationSoundsNote": "Speel een geluid af wanneer er een melding binnenkomt",
       "notificationBanners": "Meldingsbanners",
       "notificationBannersNote": "Bureaubladmeldingen tonen",
+      "closedPush": "Mij een melding geven als Mudrix gesloten is",
+      "closedPushNote": "Mudrix kan je ook zonder open tabblad meldingen geven, via de pushdienst van je browser. De berichttekst wordt nooit op deze manier verstuurd.",
+      "closedPushBlocked": "Je browser blokkeert meldingen van Mudrix. Sta ze toe in de browserinstellingen voor deze site.",
+      "closedPushFailed": "Inschakelen is niet gelukt. Controleer of je browser pushberichten toestaat en probeer het opnieuw.",
       "messagesLabel": "Berichten",
       "silentChannel": "Stille meldingen",
       "dms": "Directe berichten",
@@ -3244,6 +3290,7 @@
     "setupOverwritesConfirm": "Je account heeft al versleuteling ingesteld. Als je hier een nieuwe herstelsleutel en cross-signing-identiteit aanmaakt, wordt de bestaande vervangen en kunnen je andere apparaten de toegang tot je versleutelde berichten verliezen. Herstel of verifieer liever als dat kan. Doorgaan met een nieuwe instelling?",
     "session": {
       "title": "Deze sessie verifiëren",
+      "dismissReminder": "Verificatieherinnering sluiten",
       "body": "Bevestig dat jij het bent om je versleutelde berichten te lezen. Tot die tijd delen de apps van anderen geen berichtsleutels met deze sessie.",
       "useOtherDevice": "Ander apparaat gebruiken",
       "useRecoveryKey": "Herstelsleutel gebruiken",
@@ -3315,7 +3362,16 @@
     "thisRoom": "Deze kamer doorzoeken",
     "searchingOlder": "Oudere berichten doorzoeken…",
     "roomsAndDms": "Kamers en DM's",
-    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer."
+    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer.",
+    "reach": {
+      "since": "Alle berichten sinds {{date}} zijn doorzocht. Oudere staan niet allemaal op dit apparaat.",
+      "unknown": "Sommige oudere berichten staan niet op dit apparaat en zijn dus niet doorzocht.",
+      "inRoom": "Zoek binnen een kamer om verder terug te gaan.",
+      "older": "Oudere berichten doorzoeken",
+      "undecryptable_one": "{{count}} bericht kan niet worden ontsleuteld en is dus niet doorzocht.",
+      "undecryptable_other": "{{count}} berichten kunnen niet worden ontsleuteld en zijn dus niet doorzocht.",
+      "serverFailed": "De server heeft niet geantwoord. Alleen berichten op dit apparaat zijn doorzocht."
+    }
   },
   "explore": {
     "title": "Verkennen",

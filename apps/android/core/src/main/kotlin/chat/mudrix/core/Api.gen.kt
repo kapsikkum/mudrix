@@ -433,6 +433,11 @@ sealed interface EntryContent {
         val geoUri: String,
         val description: String? = null,
     ) : EntryContent
+    /** Someone sharing where they are for a while, shown on the event that started it */
+    @Serializable
+    data class LiveLocation(
+        val share: LiveLocationView,
+    ) : EntryContent
     /** An in-room request to verify, from the sender to `to` */
     @Serializable
     data class VerificationRequest(
@@ -515,6 +520,7 @@ sealed interface EntryContent {
             "poll" -> CoreJson.decodeFromJsonElement(Poll.serializer(), json)
             "gallery" -> CoreJson.decodeFromJsonElement(Gallery.serializer(), json)
             "location" -> CoreJson.decodeFromJsonElement(Location.serializer(), json)
+            "liveLocation" -> CoreJson.decodeFromJsonElement(LiveLocation.serializer(), json)
             "verificationRequest" -> CoreJson.decodeFromJsonElement(VerificationRequest.serializer(), json)
             "redacted" -> CoreJson.decodeFromJsonElement(Redacted.serializer(), json)
             "unableToDecrypt" -> CoreJson.decodeFromJsonElement(UnableToDecrypt.serializer(), json)
@@ -540,6 +546,7 @@ sealed interface EntryContent {
             is Poll -> tagged(CoreJson.encodeToJsonElement(Poll.serializer(), value), "type", "poll")
             is Gallery -> tagged(CoreJson.encodeToJsonElement(Gallery.serializer(), value), "type", "gallery")
             is Location -> tagged(CoreJson.encodeToJsonElement(Location.serializer(), value), "type", "location")
+            is LiveLocation -> tagged(CoreJson.encodeToJsonElement(LiveLocation.serializer(), value), "type", "liveLocation")
             is VerificationRequest -> tagged(CoreJson.encodeToJsonElement(VerificationRequest.serializer(), value), "type", "verificationRequest")
             is Redacted -> tagged(CoreJson.encodeToJsonElement(Redacted.serializer(), value), "type", "redacted")
             is UnableToDecrypt -> tagged(CoreJson.encodeToJsonElement(UnableToDecrypt.serializer(), value), "type", "unableToDecrypt")
@@ -824,6 +831,7 @@ enum class LastMessageKind {
     @SerialName("sticker") sticker,
     @SerialName("poll") poll,
     @SerialName("call") call,
+    @SerialName("liveLocation") liveLocation,
     @SerialName("other") other,
 }
 
@@ -1005,6 +1013,32 @@ sealed interface ListDiff<out T> {
         }
     }
 }
+
+/** Someone sharing where they are for a while (MSC3489) */
+@Serializable
+data class LiveLocationView(
+    /** The event that started it: its message in the timeline, if that is loaded */
+    val eventId: String,
+    val userId: String,
+    val userName: String? = null,
+    val isOwn: Boolean,
+    /** Milliseconds since the Unix epoch */
+    val startedAt: Long,
+    /** When it ends unless stopped before, in milliseconds since the Unix epoch */
+    val until: Long,
+    /** Over: its time is up, it was stopped, or the same person started another one */
+    val ended: Boolean,
+    /** The last place sent, as long as the share runs */
+    val place: LivePlace? = null,
+)
+
+@Serializable
+data class LivePlace(
+    val latitude: Double,
+    val longitude: Double,
+    /** When they were there, in milliseconds since the Unix epoch */
+    val timestamp: Long,
+)
 
 /**
  * How far the account's data has loaded, for the loading screen and for anything that must
@@ -1213,6 +1247,17 @@ enum class MessageKind {
     @SerialName("notice") notice,
 }
 
+/** What a message search has found so far */
+@Serializable
+data class MessageSearch(
+    /** Newest first, each message once */
+    val hits: List<SearchHit>,
+    /** There are more than `limit`: search again with a higher one */
+    val more: Boolean,
+    /** How far back the search went, once it is over */
+    val reach: SearchReach? = null,
+)
+
 /** Something that should notify the user, decided by their push rules */
 @Serializable
 data class Notification(
@@ -1254,6 +1299,7 @@ enum class NotificationKind {
     @SerialName("voice") voice,
     @SerialName("file") file,
     @SerialName("location") location,
+    @SerialName("liveLocation") liveLocation,
     @SerialName("sticker") sticker,
     @SerialName("poll") poll,
     @SerialName("invite") invite,
@@ -1919,12 +1965,37 @@ enum class SearchDirection {
 @Serializable
 data class SearchHit(
     val roomId: String,
+    /**
+     * Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+     * filled in by `watchMessageSearch`
+     */
+    val roomName: String? = null,
     val eventId: String,
+    /** The first message of the thread this one is in */
+    val threadRoot: String? = null,
     val sender: String,
+    val senderName: String? = null,
+    val senderAvatar: String? = null,
     /** Per-message profile (MSC4144) the message was sent with */
     val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
+)
+
+/** What a finished search could not look at, so "nothing found" isn't taken for "doesn't exist" */
+@Serializable
+data class SearchReach(
+    /** Rooms with older messages that aren't on this device, so they weren't searched */
+    val partialRooms: Long,
+    /**
+     * Everything since this time was searched, in every room. Missing without partial rooms, or
+     * when one of them has no messages on this device at all
+     */
+    val since: Long? = null,
+    /** Messages this device has but can't decrypt */
+    val undecryptable: Long,
+    /** The server didn't answer, so unencrypted rooms were searched only on this device */
+    val serverFailed: Boolean,
 )
 
 /** One page of server-side search results */
@@ -2231,6 +2302,65 @@ data class SpaceSummary(
     val childrenCount: Long,
     val memberCount: Long,
     val topic: String? = null,
+    /** What an upgrade to a newer version left the user to do */
+    val upgrade: SpaceUpgradeState? = null,
+    /** Upgraded spaces this one took the place of */
+    val replaces: List<String>,
+)
+
+/** A finished upgrade and what it couldn't bring along */
+@Serializable
+data class SpaceUpgrade(
+    val roomId: String,
+    /** Names of the spaces and rooms that still refer to the old space */
+    val outOfReach: List<String>,
+    /** Addresses, bans and other apps' settings that couldn't be moved */
+    val notMoved: List<String>,
+    /** False when the connection failed after the switch: `upgradeSpace` does the rest */
+    val finished: Boolean,
+    /** How many people of the old space could be invited */
+    val toInvite: Long,
+)
+
+/** What a space's settings say about upgrading it */
+@Serializable
+data class SpaceUpgradeInfo(
+    val version: String,
+    /**
+     * Newer versions, oldest first; empty when there are none, it was upgraded already or the
+     * user isn't allowed to
+     */
+    val versions: List<SpaceVersion>,
+    val state: SpaceUpgradeState? = null,
+    /**
+     * Names of spaces that will keep listing the old space, and of rooms that will only let in
+     * its members, because the user can't change them
+     */
+    val outOfReach: List<String>,
+    /** How many other people are in the space */
+    val members: Long,
+    /** How many people of the space this one replaced could be invited here */
+    val toInvite: Long,
+)
+
+/** What an upgrade means for a space in the space list */
+@Serializable
+enum class SpaceUpgradeState {
+    @SerialName("moved") moved,
+    @SerialName("running") running,
+    @SerialName("unfinished") unfinished,
+    @SerialName("finishing") finishing,
+    @SerialName("unused") unused,
+}
+
+/** A room version a space can be upgraded to */
+@Serializable
+data class SpaceVersion(
+    val version: String,
+    /** What the homeserver suggests, or else the newest one */
+    val recommended: Boolean,
+    /** Whoever upgrades becomes the owner for good: nobody can take their rights away */
+    val permanentOwner: Boolean,
 )
 
 /** A state change seen in sync, so cached settings can be refreshed */
@@ -2855,6 +2985,29 @@ sealed interface VerificationStatus {
     }
 }
 
+/** The browser's push subscription, and how the account's list of pushers names it. */
+@Serializable
+data class WebPusherConfig(
+    val appId: String,
+    /** The subscription's `p256dh` key, URL-safe Base64 without padding */
+    val pushkey: String,
+    /** The push service's address for this subscription */
+    val endpoint: String,
+    /** The subscription's `auth` secret, URL-safe Base64 without padding */
+    val auth: String,
+    val appName: String,
+    val deviceName: String,
+    val lang: String,
+)
+
+/** What the homeserver does with a web push pusher */
+@Serializable
+enum class WebPusherState {
+    @SerialName("missing") missing,
+    @SerialName("pending") pending,
+    @SerialName("active") active,
+}
+
 @Serializable
 data class Widget(
     val id: String,
@@ -3367,6 +3520,21 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchOwnDevices(listener: () -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchOwnDevices", handle, listOf(Arg.listener<Empty> { listener() }), ::Subscription)
 
+    /**
+     * Searches one room's messages, or every joined room's, for the newest `limit` with all the
+     * words of `term`: those stored on this device, also in encrypted rooms, and for
+     * unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+     */
+    fun watchMessageSearch(term: String, roomId: String?, limit: Long, listener: (MessageSearch) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchMessageSearch", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId), Arg.value<Long>(limit), Arg.listener<MessageSearch>(listener)), ::Subscription)
+
+    /**
+     * Loads a page of messages older than those stored on this device, for searching further
+     * back; whether the start of the room is reached.
+     */
+    suspend fun loadOlderMessages(roomId: String): Boolean =
+        Runtime.call("MudrixClient.loadOlderMessages", handle, listOf(Arg.value<String>(roomId)))
+
     /** Searches messages on the server (not possible for encrypted rooms). */
     suspend fun searchMessages(term: String, roomId: String? = null): List<SearchHit> =
         Runtime.call("MudrixClient.searchMessages", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId)))
@@ -3554,6 +3722,30 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Moves the room to a new version; returns the new room's id. */
     suspend fun upgradeRoom(roomId: String, version: String): String =
         Runtime.call("MudrixClient.upgradeRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(version)))
+
+    /** What a space's settings say about upgrading it, read from the server. */
+    suspend fun spaceUpgradeInfo(spaceId: String): SpaceUpgradeInfo =
+        Runtime.call("MudrixClient.spaceUpgradeInfo", handle, listOf(Arg.value<String>(spaceId)))
+
+    /**
+     * Replaces a space with one of a newer version (the recommended one without `version`)
+     * and moves everything over; its members have to join it themselves. Called again after
+     * it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+     */
+    suspend fun upgradeSpace(spaceId: String, version: String? = null): SpaceUpgrade =
+        Runtime.call("MudrixClient.upgradeSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<String?>(version)))
+
+    /**
+     * Invites everyone from the space this one replaced who isn't here yet; returns how
+     * many couldn't be invited. Cancelling doesn't stop it.
+     */
+    suspend fun inviteFromUpgradedSpace(spaceId: String): Long =
+        Runtime.call("MudrixClient.inviteFromUpgradedSpace", handle, listOf(Arg.value<String>(spaceId)))
+
+    /** Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses. */
+    suspend fun discardSpaceUpgrade(spaceId: String) {
+        Runtime.callUnit("MudrixClient.discardSpaceUpgrade", handle, listOf(Arg.value<String>(spaceId)))
+    }
 
     suspend fun serverCapabilities(): ServerCapabilities =
         Runtime.call("MudrixClient.serverCapabilities", handle, listOf())
@@ -3979,6 +4171,31 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun removePusher(appId: String, pushkey: String) {
         Runtime.callUnit("MudrixClient.removePusher", handle, listOf(Arg.value<String>(appId), Arg.value<String>(pushkey)))
     }
+
+    /**
+     * The key a browser's push subscription has to be made with. `null` means the homeserver
+     * doesn't push to browsers.
+     */
+    suspend fun webPushKey(): String? =
+        Runtime.call("MudrixClient.webPushKey", handle, listOf())
+
+    /**
+     * Has the homeserver push to this browser. A new subscription first gets a push with an
+     * `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+     */
+    suspend fun setWebPusher(config: WebPusherConfig) {
+        Runtime.callUnit("MudrixClient.setWebPusher", handle, listOf(Arg.value<WebPusherConfig>(config)))
+    }
+
+    suspend fun webPusherState(appId: String, pushkey: String): WebPusherState =
+        Runtime.call("MudrixClient.webPusherState", handle, listOf(Arg.value<String>(appId), Arg.value<String>(pushkey)))
+
+    /**
+     * Answers the token pushed to a new subscription. `false` when it isn't this account's or
+     * is too old; setting the pusher again sends another.
+     */
+    suspend fun ackWebPusher(appId: String, ackToken: String): Boolean =
+        Runtime.call("MudrixClient.ackWebPusher", handle, listOf(Arg.value<String>(appId), Arg.value<String>(ackToken)))
 
     /**
      * The notification for a push. `null` means the event isn't worth one (a reaction,
@@ -4487,6 +4704,13 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.call("RoomTimeline.showUnread", handle, listOf())
 
     /**
+     * Shows the part of the room with this message, however old it is (`Unread` timelines
+     * only); whether it is there.
+     */
+    suspend fun showEvent(eventId: String): Boolean =
+        Runtime.call("RoomTimeline.showEvent", handle, listOf(Arg.value<String>(eventId)))
+
+    /**
      * Loads a thread's older replies until `eventId` shows; resolves `false` when the message
      * isn't part of this thread, so it is in the room.
      */
@@ -4622,6 +4846,19 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with the other users currently typing. */
     fun watchTyping(listener: (List<TypingUser>) -> Unit): Subscription =
         Runtime.watch("RoomTimeline.watchTyping", handle, listOf(Arg.listener<List<TypingUser>>(listener)), ::Subscription)
+
+    /**
+     * Calls `listener` with the live locations shared in the room now, first at once and then
+     * on every change, while the timeline is watched. The event that started one may be
+     * further up than the loaded messages.
+     */
+    fun watchLiveLocations(listener: (List<LiveLocationView>) -> Unit): Subscription =
+        Runtime.watch("RoomTimeline.watchLiveLocations", handle, listOf(Arg.listener<List<LiveLocationView>>(listener)), ::Subscription)
+
+    /** Ends the user's own live location in this room, whichever of their devices shares it. */
+    suspend fun stopLiveLocation() {
+        Runtime.callUnit("RoomTimeline.stopLiveLocation", handle, listOf())
+    }
 
     /**
      * Marks the room read up to its latest message (unthreaded receipt and fully-read

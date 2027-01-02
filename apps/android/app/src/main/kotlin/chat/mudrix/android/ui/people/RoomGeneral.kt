@@ -309,7 +309,9 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
             }
             item { SoundboardSettingsSection(roomId, can(RoomSoundboards.SETTINGS_TYPE)) }
 
-            if (can("m.room.tombstone")) {
+            if (room.isSpace) {
+                item { SpaceUpgradeSection(roomId) }
+            } else if (can("m.room.tombstone")) {
                 item {
                     GroupedSection(header = tr("room.upgrade.title"), footer = tr("room.upgrade.currentVersion", room.roomVersion)) {
                         ActionRow(tr("room.upgrade.title"), "arrow-circle-up", { confirmUpgrade = true }, enabled = !busy)

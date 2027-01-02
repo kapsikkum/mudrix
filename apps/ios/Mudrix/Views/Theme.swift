@@ -50,17 +50,25 @@ struct MudrixTheme {
     let id: WZ.Theme
     let colorScheme: ColorScheme
     private let colors: WZ.ThemeColors
+    /// Row timestamp tints, readable on `bgPrimary`; computed once per built-in or custom theme
+    let mentionTimeColor: Color
+    let unreadTimeColor: Color
 
     init(_ theme: WZ.Theme) {
+        let palette = theme.colors
         id = theme
         colorScheme = theme.colorScheme
-        colors = theme.colors
+        colors = palette
+        mentionTimeColor = ThemeDerive.readableOn(palette.statusDanger, background: palette.bgApp)
+        unreadTimeColor = ThemeDerive.readableOn(palette.accentDefault, background: palette.bgApp)
     }
 
     init(colors: WZ.ThemeColors, isLight: Bool) {
         id = isLight ? WZ.Theme.ethereal : WZ.Theme.default
         colorScheme = isLight ? ColorScheme.light : ColorScheme.dark
         self.colors = colors
+        mentionTimeColor = ThemeDerive.readableOn(colors.statusDanger, background: colors.bgApp)
+        unreadTimeColor = ThemeDerive.readableOn(colors.accentDefault, background: colors.bgApp)
     }
 
     var bgPrimary: Color { colors.bgApp }

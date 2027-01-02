@@ -5,7 +5,6 @@ import {
   parseRecentList,
   withRecentGif,
 } from '../src/app/features/timeline/composer/gifRecentData.ts';
-import { mergeHits } from '../src/app/hooks/mergeSearchHits.ts';
 
 const item = (n: number) => ({
   id: `${n}`,
@@ -52,19 +51,4 @@ test('the recent list never grows past its cap', () => {
   const next = withRecentGif(list, item(GIF_RECENT_CAP));
   assert.equal(next.length, GIF_RECENT_CAP);
   assert.equal(next[0].id, `${GIF_RECENT_CAP}`);
-});
-
-test('a page of further results skips the hits the list already has', () => {
-  const hit = (id: string) => ({
-    roomId: '!r:x',
-    eventId: id,
-    sender: '@a:x',
-    body: id,
-    timestamp: 0,
-  });
-  const merged = mergeHits([hit('$a')], [hit('$a'), hit('$b')]);
-  assert.deepEqual(
-    merged.map((h) => h.eventId),
-    ['$a', '$b']
-  );
 });

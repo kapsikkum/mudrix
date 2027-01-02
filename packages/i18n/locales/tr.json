@@ -31,6 +31,7 @@
     "hide": "Gizle",
     "show": "Göster",
     "newMessage": "Yeni mesaj",
+    "newActivity": "Yeni etkinlik",
     "newDm": "Yeni DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Bir çıkartma gönderdi",
@@ -40,6 +41,7 @@
     "voiceNotification": "Bir sesli mesaj gönderdi",
     "fileNotification": "Bir dosya gönderdi",
     "locationNotification": "Bir konum paylaştı",
+    "liveLocationNotification": "Canlı konum paylaştı",
     "pollNotification": "Anket: {{question}}",
     "inviteNotification": "{{name}} seni davet etti",
     "friendRequestNotification": "{{name}} sana bir arkadaşlık isteği gönderdi",
@@ -318,7 +320,8 @@
       "file": "Dosya",
       "sticker": "Çıkartma",
       "poll": "Anket",
-      "call": "Arama"
+      "call": "Arama",
+      "liveLocation": "Canlı konum"
     }
   },
   "room": {
@@ -1121,7 +1124,37 @@
     "settingsTitle": "Alan ayarları",
     "addSpace": "Bir alan ekle",
     "addSpaceHint": "Bir topluluk, ekip veya proje için odaları bir araya getir.",
-    "joinHint": "Bir davet bağlantısı ya da alan veya oda adresi yapıştır."
+    "joinHint": "Bir davet bağlantısı ya da alan veya oda adresi yapıştır.",
+    "upgrade": {
+      "title": "Alanı yükselt",
+      "note": "Alanı, yeni özellikler ve düzeltmeler için gereken daha yeni bir Matrix oda sürümüne taşır.",
+      "version": "Yeni sürüm",
+      "recommended": "{{version}} (önerilen)",
+      "confirmTitle": "“{{name}}” {{version}} sürümüne yükseltilsin mi?",
+      "confirm": "Yerini aynı odalara, rollere, ayarlara ve yasaklara sahip yeni bir alan alır. Bu alan daha sonra kalıcı olarak kapatılır. Bu işlem geri alınamaz.",
+      "confirmMembers": "Kimse otomatik olarak taşınmaz: Herkesin yeni alana kendisinin katılması gerekir. Onları daha sonra davet edebilirsiniz.",
+      "confirmOwner": "Bu sürümde, alanı yükselten kişi kalıcı olarak alanın sahibi olur. Bunu daha sonra kimse sizden alamaz.",
+      "confirmOutOfReach": "Bunları değiştiremediğiniz için eski alanı göstermeye devam edecekler: {{names}}",
+      "running": "Bu alan yükseltiliyor. Bitene kadar Mudrix'i açık tutun.",
+      "done": "Alan yükseltildi",
+      "incomplete": "Her şey taşınamadı",
+      "notMoved": "Taşınamayanlar: {{names}}",
+      "outOfReach": "Hâlâ eski alanı gösterenler: {{names}}",
+      "inviteTitle": "Üyeler davet edilsin mi?",
+      "invite": "Eski alandan davet edebileceğiniz kişi sayısı: {{number}}. Katılıp katılmayacağına herkes kendisi karar verir.",
+      "inviteAction": "Herkesi davet et",
+      "invited": "Davetler gönderildi",
+      "inviteFailed": "Davet edilemeyen kişi sayısı: {{number}}",
+      "moved": "Bu alan yeni bir sürüme taşındı. Güncel kalmak için ona katılın. Katılamıyorsanız bir yöneticiden davet isteyin.",
+      "unfinished": "Bu alanın yükseltmesi yarıda kaldı. Üyeler için henüz hiçbir şey değişmedi.",
+      "finishing": "Bu yeni alan, ancak henüz her şey buraya taşınmadı.",
+      "discard": "Yükseltmeyi iptal et",
+      "discardConfirm": "Tamamlanmamış yeni alan kaldırılır ve bu alan olduğu gibi kalır.",
+      "unused": "Bu kopya bir yükseltmeden kaldı ve kimse kullanmıyor. Ayrılabilirsiniz.",
+      "stopped": "Yükseltme durdu: {{error}}. İstediğiniz zaman tekrar deneyebilirsiniz.",
+      "errorRunning": "Başka bir yönetici veya cihaz şu anda bu alanı yükseltiyor. Birkaç dakika sonra tekrar deneyin.",
+      "errorUpgraded": "Bu alanı başka biri zaten yükseltti."
+    }
   },
   "composer": {
     "showKeyboard": "Klavyeyi göster",
@@ -1347,6 +1380,15 @@
     "locationShared": "Bir konum paylaştı",
     "audioFile": "Ses dosyası",
     "openInOpenStreetMap": "OpenStreetMap'te görüntüle",
+    "liveLocation": {
+      "title": "Canlı konum",
+      "until": "Bitiş: {{time}}",
+      "updated": "Güncellendi: {{time}}",
+      "waiting": "İlk konum bekleniyor…",
+      "ended": "Canlı konum sona erdi",
+      "stop": "Paylaşımı durdur",
+      "stopFailed": "Konum paylaşımı durdurulamadı: {{error}}"
+    },
     "couldNotDecrypt": "Bu mesajın şifresi bu cihazda çözülemedi",
     "mediaLoadFailed": "Bu dosya yüklenemedi",
     "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
@@ -2720,6 +2762,10 @@
       "notificationSoundsNote": "Bir bildirim geldiğinde ses çal",
       "notificationBanners": "Bildirim afişleri",
       "notificationBannersNote": "Masaüstü bildirimlerini göster",
+      "closedPush": "Mudrix kapalıyken bana bildir",
+      "closedPushNote": "Mudrix, tarayıcınızın anlık bildirim hizmeti üzerinden açık sekme olmadan da size bildirim gönderebilir. İleti metni hiçbir zaman bu yolla gönderilmez.",
+      "closedPushBlocked": "Tarayıcınız Mudrix bildirimlerini engelliyor. Tarayıcının bu siteye ait ayarlarından izin verin.",
+      "closedPushFailed": "Bu açılamadı. Tarayıcınızın anlık iletilere izin verdiğini denetleyip yeniden deneyin.",
       "messagesLabel": "Mesajlar",
       "silentChannel": "Sessiz bildirimler",
       "dms": "Doğrudan mesajlar",
@@ -3244,6 +3290,7 @@
     "setupOverwritesConfirm": "Hesabında zaten bir şifreleme kurulumu var. Burada yeni bir kurtarma anahtarı ve çapraz imzalama kimliği oluşturmak mevcut olanın yerini alır ve diğer cihazların şifreli mesajlarına erişimini kaybedebilir. Mümkünse bunun yerine geri yükle veya doğrula. Yeni kuruluma devam edilsin mi?",
     "session": {
       "title": "Bu oturumu doğrula",
+      "dismissReminder": "Doğrulama hatırlatıcısını kapat",
       "body": "Şifreli mesajlarını okumak için kendin olduğunu onayla. O zamana kadar başkalarının uygulamaları mesaj anahtarlarını bu oturumla paylaşmaz.",
       "useOtherDevice": "Başka bir cihaz kullan",
       "useRecoveryKey": "Kurtarma anahtarını kullan",
@@ -3315,7 +3362,16 @@
     "thisRoom": "Bu odada ara",
     "searchingOlder": "Eski mesajlar aranıyor…",
     "roomsAndDms": "Odalar ve DM'ler",
-    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan."
+    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan.",
+    "reach": {
+      "since": "Şu tarihten bu yana tüm mesajlar arandı: {{date}}. Daha eskilerin hepsi bu cihazda değil.",
+      "unknown": "Bazı eski mesajlar bu cihazda olmadığı için aranmadı.",
+      "inRoom": "Daha geriye gitmek için bir odanın içinde ara.",
+      "older": "Daha eski mesajlarda ara",
+      "undecryptable_one": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "undecryptable_other": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "serverFailed": "Sunucu yanıt vermedi. Yalnızca bu cihazdaki mesajlar arandı."
+    }
   },
   "explore": {
     "title": "Keşfet",

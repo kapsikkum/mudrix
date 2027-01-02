@@ -52,5 +52,6 @@ export const SPACE_SETTINGS_INDEX: SettingsIndexEntry<SpaceSettingsTab>[] = [
   ['general', 'space.name'],
   ...SHARED,
   ['general', 'space.settings.general.spaceId'],
+  ['general', 'space.upgrade.title'],
   ...permissions(true),
 ];

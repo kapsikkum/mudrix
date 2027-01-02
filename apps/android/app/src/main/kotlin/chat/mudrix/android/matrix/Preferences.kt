@@ -78,6 +78,15 @@ enum class MediaVisibility { always, private, never }
 /** Which rooms get the homeserver's link previews attached to sent messages (MSC4095) */
 enum class LinkPreviews { off, unencrypted, all }
 
+private const val MAX_RECENT_SEARCHES = 8
+
+/** The recent searches with `query` as the newest. A single character isn't worth keeping. */
+internal fun withRecentSearch(terms: List<String>, query: String): List<String> {
+    val term = query.trim()
+    if (term.length < 2) return terms
+    return (listOf(term) + terms.filterNot { it.equals(term, ignoreCase = true) }).take(MAX_RECENT_SEARCHES)
+}
+
 /** An enum whose synced value is not its Kotlin name (`12h` cannot be one) */
 interface JsonName {
     val json: String
@@ -402,11 +411,11 @@ class AppPreferences(context: Context) {
     var mirrorRtl by pref(defaults.getBoolean("mirrorRtl", true)) { putBoolean("mirrorRtl", it) }
     var developerMode by pref(defaults.getBoolean("developerMode", false)) { putBoolean("developerMode", it) }
     var pushToTalk by pref(defaults.getBoolean("pushToTalk", false)) { putBoolean("pushToTalk", it) }
-    var verifySkippedDevice by pref(defaults.getString("verifySkippedDevice", "") ?: "") {
-        putString("verifySkippedDevice", it)
-    }
-    var verificationBannerDismissed by pref(defaults.getBoolean("verificationBannerDismissed", false)) {
-        putBoolean("verificationBannerDismissed", it)
+    /** The removed global skip of older versions, read only to migrate it for the matching device/account */
+    val legacyVerifySkippedDevice: String? get() = defaults.getString("verifySkippedDevice", null)
+
+    fun clearLegacyVerifySkippedDevice() {
+        defaults.edit().remove("verifySkippedDevice").apply()
     }
 
     // The chat background is kept per account on this device (it doesn't sync): the account it was loaded for
@@ -461,6 +470,19 @@ class AppPreferences(context: Context) {
 
     fun forgetLastChat(userId: String) = defaults.edit().remove(lastChatKey(userId)).apply()
 
+    fun recentSearches(userId: String?): List<String> =
+        userId?.let { defaults.getString(recentSearchesKey(it), null) }
+            ?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }
+            .orEmpty()
+
+    fun addRecentSearch(userId: String?, query: String) {
+        if (userId == null) return
+        val terms = withRecentSearch(recentSearches(userId), query)
+        defaults.edit().putString(recentSearchesKey(userId), Json.encodeToString(terms)).apply()
+    }
+
+    fun forgetRecentSearches(userId: String) = defaults.edit().remove(recentSearchesKey(userId)).apply()
+
     /** Saves the cropped photo for the current account and shows it; call off the main thread */
     fun setChatBackgroundPhoto(image: Bitmap) {
         val file = chatBackgroundFile(chatBackgroundAccount ?: throw IllegalStateException("No account"))
@@ -478,6 +500,8 @@ class AppPreferences(context: Context) {
         chatBackgroundImage = null
         chatBackground = ChatBackgroundStyle.default
     }
+
+    private fun recentSearchesKey(userId: String) = "io.github.kapsikkum.mudrix.recentSearches.$userId"
 
     private fun lastChatKey(userId: String) = "io.github.kapsikkum.mudrix.lastChat.$userId"
 

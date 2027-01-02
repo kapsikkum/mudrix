@@ -31,6 +31,7 @@
     "hide": "Ausblenden",
     "show": "Anzeigen",
     "newMessage": "Neue Nachricht",
+    "newActivity": "Neue Aktivität",
     "newDm": "Neue DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Hat einen Sticker gesendet",
@@ -40,6 +41,7 @@
     "voiceNotification": "Hat eine Sprachnachricht gesendet",
     "fileNotification": "Hat eine Datei gesendet",
     "locationNotification": "Hat einen Standort geteilt",
+    "liveLocationNotification": "Hat den Live-Standort geteilt",
     "pollNotification": "Umfrage: {{question}}",
     "inviteNotification": "{{name}} hat dich eingeladen",
     "friendRequestNotification": "{{name}} hat dir eine Freundschaftsanfrage gesendet",
@@ -318,7 +320,8 @@
       "file": "Datei",
       "sticker": "Sticker",
       "poll": "Umfrage",
-      "call": "Anruf"
+      "call": "Anruf",
+      "liveLocation": "Live-Standort"
     }
   },
   "room": {
@@ -1121,7 +1124,37 @@
     "settingsTitle": "Space-Einstellungen",
     "addSpace": "Space hinzufügen",
     "addSpaceHint": "Fasse Räume für eine Community, ein Team oder ein Projekt zusammen.",
-    "joinHint": "Füge einen Einladungslink oder die Adresse eines Spaces oder Raums ein."
+    "joinHint": "Füge einen Einladungslink oder die Adresse eines Spaces oder Raums ein.",
+    "upgrade": {
+      "title": "Space upgraden",
+      "note": "Bringt den Space auf eine neuere Version von Matrix-Räumen, die neuere Funktionen und Fehlerbehebungen brauchen.",
+      "version": "Neue Version",
+      "recommended": "{{version}} (empfohlen)",
+      "confirmTitle": "„{{name}}“ auf Version {{version}} upgraden?",
+      "confirm": "Ein neuer Space tritt an seine Stelle, mit denselben Räumen, Rollen, Einstellungen und Sperren. Dieser Space wird dann endgültig geschlossen. Das lässt sich nicht rückgängig machen.",
+      "confirmMembers": "Niemand zieht automatisch mit um: Alle müssen dem neuen Space selbst beitreten. Du kannst sie danach einladen.",
+      "confirmOwner": "In dieser Version gehört ein Space dauerhaft der Person, die ihn upgradet. Niemand kann dir das später wegnehmen.",
+      "confirmOutOfReach": "Diese kannst du nicht ändern, sie verweisen daher weiter auf den alten Space: {{names}}",
+      "running": "Für diesen Space läuft gerade ein Upgrade. Lass Mudrix geöffnet, bis es fertig ist.",
+      "done": "Space-Upgrade abgeschlossen",
+      "incomplete": "Nicht alles konnte übernommen werden",
+      "notMoved": "Nicht übernommen: {{names}}",
+      "outOfReach": "Verweisen noch auf den alten Space: {{names}}",
+      "inviteTitle": "Mitglieder einladen?",
+      "invite": "Personen aus dem alten Space, die du einladen kannst: {{number}}. Alle entscheiden selbst, ob sie beitreten.",
+      "inviteAction": "Alle einladen",
+      "invited": "Einladungen gesendet",
+      "inviteFailed": "Konnten nicht eingeladen werden: {{number}}",
+      "moved": "Dieser Space ist auf eine neue Version umgezogen. Tritt ihr bei, um auf dem neuesten Stand zu bleiben. Falls du nicht beitreten kannst, bitte einen Admin um eine Einladung.",
+      "unfinished": "Das Upgrade dieses Space wurde auf halbem Weg unterbrochen. Für die Mitglieder hat sich noch nichts geändert.",
+      "finishing": "Das ist der neue Space, aber es ist noch nicht alles hierher umgezogen.",
+      "discard": "Upgrade abbrechen",
+      "discardConfirm": "Der unfertige neue Space wird entfernt und dieser bleibt, wie er ist.",
+      "unused": "Diese Kopie ist von einem Upgrade übrig geblieben und wird von niemandem genutzt. Du kannst sie verlassen.",
+      "stopped": "Das Upgrade wurde unterbrochen: {{error}}. Du kannst es jederzeit erneut versuchen.",
+      "errorRunning": "Jemand anderes aus der Verwaltung oder ein anderes Gerät führt das Upgrade dieses Space gerade durch. Versuche es in ein paar Minuten erneut.",
+      "errorUpgraded": "Jemand anderes hat das Upgrade dieses Space bereits durchgeführt."
+    }
   },
   "composer": {
     "showKeyboard": "Tastatur anzeigen",
@@ -1347,6 +1380,15 @@
     "locationShared": "Standort geteilt",
     "audioFile": "Audiodatei",
     "openInOpenStreetMap": "In OpenStreetMap ansehen",
+    "liveLocation": {
+      "title": "Live-Standort",
+      "until": "Live bis {{time}}",
+      "updated": "Aktualisiert {{time}}",
+      "waiting": "Warten auf den ersten Standort…",
+      "ended": "Live-Standort beendet",
+      "stop": "Teilen beenden",
+      "stopFailed": "Standortfreigabe konnte nicht beendet werden: {{error}}"
+    },
     "couldNotDecrypt": "Konnte diese Nachricht auf diesem Gerät nicht entschlüsseln",
     "mediaLoadFailed": "Diese Datei konnte nicht geladen werden",
     "mediaDecryptFailed": "Diese Datei konnte nicht entschlüsselt werden",
@@ -2720,6 +2762,10 @@
       "notificationSoundsNote": "Ton abspielen, wenn eine Benachrichtigung eintrifft",
       "notificationBanners": "Benachrichtigungsbanner",
       "notificationBannersNote": "Desktop-Benachrichtigungen anzeigen",
+      "closedPush": "Benachrichtigen, wenn Mudrix geschlossen ist",
+      "closedPushNote": "Mudrix kann dich auch ohne offenen Tab benachrichtigen, über den Push-Dienst deines Browsers. Der Nachrichtentext wird dabei nie übertragen.",
+      "closedPushBlocked": "Dein Browser blockiert Benachrichtigungen von Mudrix. Erlaube sie in den Browsereinstellungen für diese Website.",
+      "closedPushFailed": "Das konnte nicht eingeschaltet werden. Prüfe, ob dein Browser Push-Nachrichten erlaubt, und versuche es erneut.",
       "messagesLabel": "Nachrichten",
       "silentChannel": "Stille Benachrichtigungen",
       "dms": "Direktnachrichten",
@@ -3244,6 +3290,7 @@
     "setupOverwritesConfirm": "Dein Konto hat bereits eine Verschlüsselung. Das Erstellen eines neuen Wiederherstellungsschlüssels und einer neuen Cross-Signing-Identität ersetzt die bestehende und kann deine anderen Geräte von deinen verschlüsselten Nachrichten aussperren. Stelle nach Möglichkeit zuerst wieder her oder verifiziere. Mit neuer Einrichtung fortfahren?",
     "session": {
       "title": "Diese Sitzung verifizieren",
+      "dismissReminder": "Verifizierungserinnerung schließen",
       "body": "Bestätige, dass du es bist, um deine verschlüsselten Nachrichten zu lesen. Bis dahin teilen die Apps anderer keine Nachrichtenschlüssel mit dieser Sitzung.",
       "useOtherDevice": "Anderes Gerät verwenden",
       "useRecoveryKey": "Wiederherstellungsschlüssel verwenden",
@@ -3315,7 +3362,16 @@
     "thisRoom": "Diesen Raum durchsuchen",
     "searchingOlder": "Ältere Nachrichten werden durchsucht…",
     "roomsAndDms": "Räume und Direktnachrichten",
-    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen."
+    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen.",
+    "reach": {
+      "since": "Alle Nachrichten seit {{date}} wurden durchsucht. Ältere sind nicht alle auf diesem Gerät.",
+      "unknown": "Einige ältere Nachrichten sind nicht auf diesem Gerät und wurden deshalb nicht durchsucht.",
+      "inRoom": "Suche in einem Raum, um weiter zurückzugehen.",
+      "older": "Ältere Nachrichten durchsuchen",
+      "undecryptable_one": "{{count}} Nachricht kann nicht entschlüsselt werden und wurde deshalb nicht durchsucht.",
+      "undecryptable_other": "{{count}} Nachrichten können nicht entschlüsselt werden und wurden deshalb nicht durchsucht.",
+      "serverFailed": "Der Server hat nicht geantwortet. Nur Nachrichten auf diesem Gerät wurden durchsucht."
+    }
   },
   "explore": {
     "title": "Entdecken",
