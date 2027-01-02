@@ -28,6 +28,9 @@ struct SpaceOverviewView: View {
 
     var body: some View {
         ThemedForm {
+            if let state = roomList.upgradeState(of: spaceId) {
+                Section { SpaceUpgradeNotice(spaceId: spaceId, state: state, client: roomList.client) }
+            }
             section(String(localized: "space.suggested"), suggested)
             section(String(localized: "nav.rooms"), rooms)
             section(String(localized: "nav.spaces"), spaces)

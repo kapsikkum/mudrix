@@ -87,7 +87,7 @@ struct SpaceSettingsView: View {
 
                 Section {
                     NavigationLink { MembersView(roomId: space.id) } label: { Label(String(localized: "common.members"), image: "ph-users-regular") }
-                    NavigationLink { RoomGeneralView(roomId: space.id) } label: {
+                    NavigationLink { RoomGeneralView(roomId: space.id, onUpgraded: { _ in dismiss() }) } label: {
                         Label(String(localized: "room.settings.general.title"), image: "ph-gear-regular")
                     }
                     NavigationLink { RolesPermissionsView(roomId: space.id) } label: {

@@ -169,6 +169,18 @@ struct MainTabView: View {
             .onChange(of: openChatId) { _, id in
                 if let id { prefs.saveLastChat(id, of: session.userId) }
             }
+            .onChange(of: SpaceUpgrades.replaced(roomList.allSpaces)) { _, replaced in followReplaced(replaced) }
+    }
+
+    /// Joining an upgraded space's replacement leads there
+    private func followReplaced(_ replaced: [String: String]) {
+        for (item, routes) in paths {
+            let followed = routes.map { route -> Route in
+                guard case .space(let id) = route, let next = replaced[id] else { return route }
+                return .space(next)
+            }
+            if followed != routes { paths[item] = followed }
+        }
     }
 
     private var settingsPresentation: some View {

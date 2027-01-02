@@ -98,6 +98,7 @@ struct ModernShell: View {
         .onChange(of: nav.selection) { _, next in RailSelectionStore.save(next) }
         .onChange(of: roomList.isLoaded, initial: true) { _, _ in syncRailWithSpaces() }
         .onChange(of: roomList.spaces.map(\.id)) { _, _ in syncRailWithSpaces() }
+        .onChange(of: SpaceUpgrades.replaced(roomList.spaces)) { _, _ in syncRailWithSpaces() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(reduceMotion ? nil : .easeOut(duration: WZ.MotionDuration.fast)) { keyboardShown = true }
         }
@@ -231,13 +232,19 @@ struct ModernShell: View {
     private func syncRailWithSpaces() {
         guard roomList.isLoaded else { return }
         let ids = roomList.spaces.map(\.id)
+        let replaced = SpaceUpgrades.replaced(roomList.spaces)
+        // Joining an upgraded space's replacement leads there
+        if case .space(let id) = nav.selection, let next = replaced[id], ids.contains(next) {
+            nav.selection = .space(next)
+        }
         if case .space(let id) = nav.selection, !ids.contains(id) {
             nav.selection = .home
         }
         guard !restored, !ids.isEmpty else { return }
         restored = true
+        let last = RailSelectionStore.load()
         guard nav.selection == .home, nav.room == nil,
-              let saved = SpaceRail.selected(RailSelectionStore.load(), in: railSpaces) else { return }
+              let saved = SpaceRail.selected(last.flatMap { replaced[$0] } ?? last, in: railSpaces) else { return }
         nav.selection = .space(saved.id)
     }
 }
