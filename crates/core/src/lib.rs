@@ -39,18 +39,21 @@ mod key_recovery;
 mod link_embed;
 mod link_label;
 mod link_previews;
+mod live_location;
 pub mod logging;
 mod media_download;
 mod media_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod member_profile;
+mod message_search;
 mod net;
 mod persona;
 mod personas;
 mod profile;
 mod push;
 mod qr_login;
+mod readers;
 mod rich_text;
 mod role_tags;
 mod room_admin;
@@ -125,11 +128,13 @@ pub use link_embed::{
 };
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
+pub use live_location::{LiveLocationView, LivePlace};
 pub use media_download::{DownloadProgress, MediaDownloadRequest};
 pub use media_preview::MediaPreviewConfig;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;
+pub use message_search::{MessageSearch, SearchReach};
 pub use persona::PersonaView;
 pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{

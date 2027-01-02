@@ -41,6 +41,7 @@
     "voiceNotification": "Bir sesli mesaj gönderdi",
     "fileNotification": "Bir dosya gönderdi",
     "locationNotification": "Bir konum paylaştı",
+    "liveLocationNotification": "Canlı konum paylaştı",
     "pollNotification": "Anket: {{question}}",
     "inviteNotification": "{{name}} seni davet etti",
     "friendRequestNotification": "{{name}} sana bir arkadaşlık isteği gönderdi",
@@ -319,7 +320,8 @@
       "file": "Dosya",
       "sticker": "Çıkartma",
       "poll": "Anket",
-      "call": "Arama"
+      "call": "Arama",
+      "liveLocation": "Canlı konum"
     }
   },
   "room": {
@@ -1216,6 +1218,7 @@
       "permissionDenied": "Mikrofon erişimi reddedildi. Tarayıcı izinlerinizi kontrol edin.",
       "unsupported": "Bu tarayıcıda sesli mesajlar desteklenmiyor.",
       "failed": "Kayıt başlatılamadı",
+      "tooShort": "Kayıt çok kısaydı",
       "retry": "Yeniden dene",
       "pause": "Kaydı duraklat",
       "resume": "Kaydı sürdür",
@@ -1223,7 +1226,8 @@
       "cancel": "Kaydı sil",
       "send": "Sesli mesajı gönder",
       "sendFailed": "Sesli mesaj gönderilemedi: {{error}}",
-      "playFailed": "Kayıt oynatılamadı: {{error}}"
+      "playFailed": "Kayıt oynatılamadı: {{error}}",
+      "micPermission": "Sesli mesaj kaydetmek için Ayarlar’dan Mudrix için mikrofon erişimine izin verin."
     },
     "favourites": "Favoriler",
     "noFavourites": "Henüz favori yok - herhangi bir GIF'teki yıldıza dokunun, burada görünsün",
@@ -1346,6 +1350,15 @@
     "locationShared": "Bir konum paylaştı",
     "audioFile": "Ses dosyası",
     "openInOpenStreetMap": "OpenStreetMap'te görüntüle",
+    "liveLocation": {
+      "title": "Canlı konum",
+      "until": "Bitiş: {{time}}",
+      "updated": "Güncellendi: {{time}}",
+      "waiting": "İlk konum bekleniyor…",
+      "ended": "Canlı konum sona erdi",
+      "stop": "Paylaşımı durdur",
+      "stopFailed": "Konum paylaşımı durdurulamadı: {{error}}"
+    },
     "couldNotDecrypt": "Bu mesajın şifresi bu cihazda çözülemedi",
     "mediaLoadFailed": "Bu dosya yüklenemedi",
     "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
@@ -3247,6 +3260,7 @@
     "setupOverwritesConfirm": "Hesabında zaten bir şifreleme kurulumu var. Burada yeni bir kurtarma anahtarı ve çapraz imzalama kimliği oluşturmak mevcut olanın yerini alır ve diğer cihazların şifreli mesajlarına erişimini kaybedebilir. Mümkünse bunun yerine geri yükle veya doğrula. Yeni kuruluma devam edilsin mi?",
     "session": {
       "title": "Bu oturumu doğrula",
+      "dismissReminder": "Doğrulama hatırlatıcısını kapat",
       "body": "Şifreli mesajlarını okumak için kendin olduğunu onayla. O zamana kadar başkalarının uygulamaları mesaj anahtarlarını bu oturumla paylaşmaz.",
       "useOtherDevice": "Başka bir cihaz kullan",
       "useRecoveryKey": "Kurtarma anahtarını kullan",
@@ -3318,7 +3332,16 @@
     "thisRoom": "Bu odada ara",
     "searchingOlder": "Eski mesajlar aranıyor…",
     "roomsAndDms": "Odalar ve DM'ler",
-    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan."
+    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan.",
+    "reach": {
+      "since": "Şu tarihten bu yana tüm mesajlar arandı: {{date}}. Daha eskilerin hepsi bu cihazda değil.",
+      "unknown": "Bazı eski mesajlar bu cihazda olmadığı için aranmadı.",
+      "inRoom": "Daha geriye gitmek için bir odanın içinde ara.",
+      "older": "Daha eski mesajlarda ara",
+      "undecryptable_one": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "undecryptable_other": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "serverFailed": "Sunucu yanıt vermedi. Yalnızca bu cihazdaki mesajlar arandı."
+    }
   },
   "explore": {
     "title": "Keşfet",
@@ -3932,5 +3955,34 @@
     "starting": "Başlatılıyor…",
     "saved": "İndirilenler klasörüne kaydedildi",
     "showInFolderFailed": "Dosya gösterilemedi: {{error}}"
+  },
+  "errors": {
+    "title": "Bir sorun oluştu",
+    "inviteTitle": "Davet gönderilemedi",
+    "actionFailedTitle": "İşlem tamamlanamadı",
+    "okay": "Tamam",
+    "generic": "Bir sorun oluştu. Lütfen tekrar deneyin.",
+    "network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+    "serverUnavailable": "Sunucu şu anda yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.",
+    "forbidden": "Bunu yapma izniniz yok.",
+    "forbiddenInvite": "Bu odaya kişi davet etme izniniz yok.",
+    "forbiddenKick": "Bu odadan üye çıkarma izniniz yok.",
+    "forbiddenBan": "Bu odadan üye yasaklama izniniz yok.",
+    "forbiddenPost": "Bu odaya mesaj gönderme izniniz yok.",
+    "forbiddenSettings": "Bu odanın ayarlarını değiştirme izniniz yok.",
+    "forbiddenRedact": "Bu mesajı silme izniniz yok.",
+    "inviteBlocked": "Bu kişi şu anda davet kabul etmiyor.",
+    "alreadyInRoom": "Bu kişi zaten bu odada.",
+    "notInRoom": "Bunu yapmadan önce bu odaya katılmanız gerekiyor.",
+    "userNotFound": "Bu kullanıcı bulunamadı. Kullanıcı kimliğini kontrol edip tekrar deneyin.",
+    "notFound": "Aradığınız şey bulunamadı.",
+    "rateLimited": "Çok hızlı işlem yapıyorsunuz. Biraz bekleyip tekrar deneyin.",
+    "tooLarge": "Bu dosya veya istek bu sunucu için çok büyük.",
+    "invalidId": "Bu geçerli bir Matrix kimliğine benzemiyor (örneğin, @kullanici:sunucu.org).",
+    "invalidCredentials": "Kullanıcı adı veya parola yanlış.",
+    "userDeactivated": "Bu hesap devre dışı bırakılmış.",
+    "roomInUse": "Bu oda adresi zaten kullanımda. Farklı bir ad deneyin.",
+    "unsupportedByServer": "Sunucunuz bu özelliği desteklemiyor.",
+    "showDetails": "Teknik ayrıntılar"
   }
 }

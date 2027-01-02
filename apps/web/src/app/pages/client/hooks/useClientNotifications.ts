@@ -82,6 +82,8 @@ function notificationBody(
       return t('common.fileNotification');
     case 'location':
       return t('common.locationNotification');
+    case 'liveLocation':
+      return t('common.liveLocationNotification');
     case 'sticker':
       return t('common.stickerNotification');
     case 'message':

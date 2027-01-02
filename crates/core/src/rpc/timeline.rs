@@ -7,8 +7,8 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment, UploadedGallery},
-    Attachment, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
-    TimelineDisplay, TimelineEntry, TypingUser, UnreadStart,
+    Attachment, LinkPreviewChoice, ListDiff, LiveLocationView, MentionsInput, MessageKind,
+    ShownUpdate, TimelineDisplay, TimelineEntry, TypingUser, UnreadStart,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -236,6 +236,12 @@ rpc_methods! {
             this.show_unread().await
         }
 
+        /// Shows the part of the room with this message, however old it is (`Unread` timelines
+        /// only); whether it is there.
+        call fn showEvent(event_id: String) -> bool {
+            this.show_event(&event_id).await
+        }
+
         /// Loads a thread's older replies until `eventId` shows; resolves `false` when the message
         /// isn't part of this thread, so it is in the room.
         call fn showInThread(event_id: String) -> bool {
@@ -409,6 +415,21 @@ rpc_methods! {
             Ok(listener.watch(async move {
                 this.watch_typing(|users| events.emit(&users)).await
             }))
+        }
+
+        /// Calls `listener` with the live locations shared in the room now, first at once and then
+        /// on every change, while the timeline is watched. The event that started one may be
+        /// further up than the loaded messages.
+        watch fn watchLiveLocations(listener: Listener<Vec<LiveLocationView>>) -> Subscription {
+            let events = listener.clone();
+            Ok(listener.watch(async move {
+                this.watch_live_locations(|shares| events.emit(&shares)).await
+            }))
+        }
+
+        /// Ends the user's own live location in this room, whichever of their devices shares it.
+        call fn stopLiveLocation() -> () {
+            this.stop_live_location().await
         }
 
         /// Marks the room read up to its latest message (unthreaded receipt and fully-read

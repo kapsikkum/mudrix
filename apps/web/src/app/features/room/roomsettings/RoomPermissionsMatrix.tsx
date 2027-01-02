@@ -11,11 +11,10 @@ import {
   useRoomSettings,
   useUserId,
 } from '@/app/data';
-import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { useMembers } from '@/app/features/room/useMembers';
 import { BASE_ROLE_LEVELS, getRoomCreators, getRoleLabel } from '@/app/features/room/memberRoles';
-import { getErrorMessage } from '@/util/error';
 import { Button } from '@/app/components/Button';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
 import { RolesSection } from './RolesSection';
@@ -38,8 +37,8 @@ const EMPTY_CONTENT: PowerLevelsContent = {};
 
 export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
   const { t } = useTranslation();
-  const toast = useToast();
   const confirmDialog = useConfirm();
+  const { showErrorFrom } = useErrorDialog();
   const client = useClient();
   const queryClient = useQueryClient();
   const myUserId = useUserId();
@@ -155,7 +154,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
       await refreshRoomSettings(queryClient, roomId);
       discard();
     } catch (err) {
-      toast.error(t('room.settings.permissions.saveFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, { title: t('errors.actionFailedTitle'), context: 'settings' });
     } finally {
       setSaving(false);
     }
@@ -170,7 +169,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
     isSpace,
     discard,
     t,
-    toast,
+    showErrorFrom,
     confirmDialog,
   ]);
 

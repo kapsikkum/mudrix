@@ -92,6 +92,52 @@ enum ThemeDerive {
         1.05 / (luminance(accent) + 0.05) >= 2.5 ? "#ffffff" : "#0b0d12"
     }
 
+    /// Relative luminance of a colour, for contrast checks against a known background
+    static func luminance(_ color: Color) -> Double {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        _ = UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func linear(_ value: CGFloat) -> Double {
+            let c = Double(value)
+            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    /// WCAG contrast ratio of two opaque colours
+    static func contrastRatio(_ a: Color, _ b: Color) -> Double {
+        let la = luminance(a)
+        let lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    /// `a` mixed toward `b` by `t` (0..1), on opaque colours
+    static func mix(_ a: Color, _ b: Color, _ t: Double) -> Color {
+        var ar: CGFloat = 0, ag: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        _ = UIColor(a).getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+        _ = UIColor(b).getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let f = CGFloat(t)
+        return Color(.sRGB,
+                     red: Double(ar + (br - ar) * f),
+                     green: Double(ag + (bg - ag) * f),
+                     blue: Double(ab + (bb - ab) * f),
+                     opacity: Double(aa + (ba - aa) * f))
+    }
+
+    /// `tint` as row text on `background`: itself when it reaches `minimum` contrast, else mixed toward black or
+    /// white just far enough to reach it. The badge or dot still carries the state when the tint is adjusted.
+    static func readableOn(_ tint: Color, background: Color, minimum: Double = 4.5) -> Color {
+        if contrastRatio(tint, background) >= minimum { return tint }
+        let target: Color = contrastRatio(.black, background) >= contrastRatio(.white, background) ? .black : .white
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            if contrastRatio(mix(tint, target, mid), background) >= minimum { high = mid } else { low = mid }
+        }
+        return mix(tint, target, high)
+    }
+
     /// `#rrggbb` or `#rrggbbaa` as a colour
     static func parse(_ hex: String) -> Color {
         let value = UInt64(hex.dropFirst(), radix: 16) ?? 0

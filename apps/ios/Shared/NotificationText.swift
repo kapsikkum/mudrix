@@ -17,6 +17,7 @@ enum NotificationText {
         case .voice: return String(localized: "common.voiceNotification")
         case .file: return String(localized: "common.fileNotification")
         case .location: return String(localized: "common.locationNotification")
+        case .liveLocation: return String(localized: "common.liveLocationNotification")
         case .sticker: return String(localized: "common.stickerNotification")
         case .message: return notification.spoiler ? String(localized: "common.spoilerNotification") : notification.body
         }
