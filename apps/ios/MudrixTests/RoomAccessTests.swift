@@ -1,3 +1,4 @@
+import MudrixCore
 import XCTest
 @testable import Mudrix
 
@@ -40,5 +41,26 @@ final class RoomAccessTests: XCTestCase {
         XCTAssertEqual(RoomHistory.invited.labelKey, "room.settings.security.historyInvited")
         XCTAssertEqual(RoomHistory.joined.labelKey, "room.settings.security.historyMembersSinceJoin")
         XCTAssertEqual(RoomHistory(rawValue: "joined"), .joined)
+    }
+
+    func testHistoryStatusChipsUseShortLabelsWithFullDetail() {
+        XCTAssertEqual(
+            HistoryReaders.newMembers.statusChip,
+            HistoryChip(labelKey: "room.header.historyNewMembersShort",
+                        detailKey: "room.header.historyNewMembers",
+                        icon: "ph-clock-counter-clockwise-regular")
+        )
+        XCTAssertEqual(
+            HistoryReaders.anyone.statusChip,
+            HistoryChip(labelKey: "room.header.historyAnyoneShort",
+                        detailKey: "room.header.historyAnyone",
+                        icon: "ph-eye-regular")
+        )
+        XCTAssertEqual(
+            HistoryReaders.members.statusChip,
+            HistoryChip(labelKey: "room.header.historyMembersShort",
+                        detailKey: "room.header.historyMembers",
+                        icon: "ph-eye-slash-regular")
+        )
     }
 }

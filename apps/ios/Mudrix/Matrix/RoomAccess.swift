@@ -1,4 +1,5 @@
 import Foundation
+import MudrixCore
 
 /// Who may join a room, as the room settings offer it (the option list of Android's `matrix/RoomAddresses.kt`).
 enum RoomAccess: String, CaseIterable {
@@ -54,6 +55,32 @@ extension RoomAccess {
         case .spaceMembers: "room.settings.security.accessSpaceMembers"
         case .knock: rule == "knock_restricted" ? "room.settings.auditLog.rule.knock_restricted" : "room.settings.security.accessKnock"
         case .publicAccess: "room.settings.security.accessPublic"
+        }
+    }
+}
+
+/// The short room-info pill for a history policy, with the full explanation kept for VoiceOver.
+struct HistoryChip: Equatable {
+    let labelKey: String
+    let detailKey: String
+    let icon: String
+}
+
+extension HistoryReaders {
+    var statusChip: HistoryChip {
+        switch self {
+        case .newMembers:
+            HistoryChip(labelKey: "room.header.historyNewMembersShort",
+                        detailKey: "room.header.historyNewMembers",
+                        icon: "ph-clock-counter-clockwise-regular")
+        case .anyone:
+            HistoryChip(labelKey: "room.header.historyAnyoneShort",
+                        detailKey: "room.header.historyAnyone",
+                        icon: "ph-eye-regular")
+        case .members:
+            HistoryChip(labelKey: "room.header.historyMembersShort",
+                        detailKey: "room.header.historyMembers",
+                        icon: "ph-eye-slash-regular")
         }
     }
 }

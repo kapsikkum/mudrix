@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -263,6 +264,27 @@ private fun topicRichStyle(align: TextAlign = TextAlign.Start) = RichStyle(
     cover = theme.textMuted,
 )
 
+/** Short room-info pill text, with the full web explanation kept as accessibility detail */
+internal data class RoomHistoryChip(val labelKey: String, val detailKey: String, val icon: String)
+
+internal fun roomHistoryChip(readers: HistoryReaders): RoomHistoryChip = when (readers) {
+    HistoryReaders.newMembers -> RoomHistoryChip(
+        labelKey = "room.header.historyNewMembersShort",
+        detailKey = "room.header.historyNewMembers",
+        icon = "clock-counter-clockwise",
+    )
+    HistoryReaders.anyone -> RoomHistoryChip(
+        labelKey = "room.header.historyAnyoneShort",
+        detailKey = "room.header.historyAnyone",
+        icon = "eye",
+    )
+    HistoryReaders.members -> RoomHistoryChip(
+        labelKey = "room.header.historyMembersShort",
+        detailKey = "room.header.historyMembers",
+        icon = "eye-slash",
+    )
+}
+
 /** The read-only header of room info and space settings: picture, name, address and formatted topic */
 @Composable
 internal fun RoomInfoHeader(
@@ -301,18 +323,17 @@ private fun RoomInfoStatusChips(encrypted: Boolean, historyReaders: HistoryReade
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
     ) {
         StatusChip(tr(if (encrypted) "encryption.encrypted" else "encryption.notEncrypted"), if (encrypted) "lock" else "lock-open")
-        when (historyReaders) {
-            HistoryReaders.newMembers -> StatusChip(tr("room.header.historyNewMembers"), "clock-counter-clockwise")
-            HistoryReaders.anyone -> StatusChip(tr("room.header.historyAnyone"), "eye")
-            HistoryReaders.members -> StatusChip(tr("room.header.historyMembers"), "eye-slash")
-        }
+        val history = roomHistoryChip(historyReaders)
+        StatusChip(tr(history.labelKey), history.icon, tr(history.detailKey))
     }
 }
 
 @Composable
-private fun StatusChip(text: String, icon: String) {
+private fun StatusChip(text: String, icon: String, detail: String? = null) {
+    val description = if (detail == null) text else "$text. $detail"
     Row(
         Modifier
+            .clearAndSetSemantics { contentDescription = description }
             .background(theme.fill, CircleShape)
             .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,
