@@ -35,3 +35,17 @@ test('history labels describe the policy at send time without promising encrypte
   assert.match(header.historyMembers, /invite or join/i);
   assert.doesNotMatch(header.historyMembers, /can't read earlier history/i);
 });
+
+test('history chip labels are concise while the full explanation stays available', () => {
+  const en = JSON.parse(
+    readFileSync(new URL('../../../packages/i18n/locales/en.json', import.meta.url), 'utf8')
+  );
+  const header = en.room.header;
+  assert.equal(header.historyNewMembersShort, 'New members see history');
+  assert.equal(header.historyAnyoneShort, 'Anyone can read history');
+  assert.equal(header.historyMembersShort, 'Members see history after joining');
+  for (const key of ['historyAnyone', 'historyNewMembers', 'historyMembers']) {
+    assert.ok(header[`${key}Short`].length < header[key].length);
+    assert.doesNotMatch(header[`${key}Short`], /;/);
+  }
+});

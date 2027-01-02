@@ -67,21 +67,31 @@ struct RoomInfoView: View {
     @ViewBuilder private func statusChipRow(_ historyReaders: HistoryReaders) -> some View {
         let lockText: LocalizedStringKey = encrypted ? "encryption.encrypted" : "encryption.notEncrypted"
         statusChip(lockText, encrypted ? "ph-lock-regular" : "ph-lock-open-regular")
-        switch historyReaders {
-        case .newMembers: statusChip("room.header.historyNewMembers", "ph-clock-counter-clockwise-regular")
-        case .anyone: statusChip("room.header.historyAnyone", "ph-eye-regular")
-        case .members: statusChip("room.header.historyMembers", "ph-eye-slash-regular")
-        }
+        let history = historyReaders.statusChip
+        statusChip(LocalizedStringKey(history.labelKey),
+                   history.icon,
+                   detail: LocalizedStringKey(history.detailKey))
     }
 
-    private func statusChip(_ text: LocalizedStringKey, _ icon: String) -> some View {
-        HStack(spacing: WZ.Space.space2) {
-            Image(icon).font(.system(size: WZ.SizeIcon.xs))
+    @ViewBuilder private func statusChip(_ text: LocalizedStringKey,
+                                         _ icon: String,
+                                         detail: LocalizedStringKey? = nil) -> some View {
+        let chip = HStack(spacing: WZ.Space.space2) {
+            Image(icon)
+                .font(.system(size: WZ.SizeIcon.xs))
+                .accessibilityHidden(true)
             Text(text).font(.wizard(WZ.FontSize.sm, .medium))
         }
         .padding(.horizontal, WZ.Space.space5)
         .padding(.vertical, WZ.Space.space2)
         .background(theme.fill, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(text))
+        if let detail {
+            chip.accessibilityHint(Text(detail))
+        } else {
+            chip
+        }
     }
 
     var body: some View {
