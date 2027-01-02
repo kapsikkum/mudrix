@@ -673,6 +673,25 @@ fun GroupedRow(
     }
 }
 
+/** One row of a grouped section that is a lazy list's items, so that a long one isn't laid out at once */
+@Composable
+fun GroupedLazyRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val top = if (first) WZ.Radius.xl else 0.dp
+    val bottom = if (last) WZ.Radius.xl else 0.dp
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = WZ.Space.space6)
+            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+            .background(theme.groupedRow),
+    ) {
+        CompositionLocalProvider(LocalInGroupedSection provides true) {
+            if (!first) RowDivider()
+            content()
+        }
+    }
+}
+
 @Composable
 fun RowDivider() {
     if (LocalInGroupedSection.current) {
