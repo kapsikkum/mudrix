@@ -638,7 +638,11 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         val CALLBACK_SCHEMES = setOf(CALLBACK_SCHEME, UPSTREAM_CALLBACK_SCHEME)
 
         const val REDIRECT_URI = "$CALLBACK_SCHEME:/callback"
-        val APP = AppInfo(name = "Mudrix", clientUri = "https://github.com/kapsikkum/mudrix")
+        val APP = AppInfo(
+            name = "Mudrix",
+            clientUri = "https://github.com/kapsikkum/mudrix",
+            logoUri = "https://github.com/kapsikkum/mudrix/raw/main/apps/desktop/src-tauri/icons/icon.png",
+        )
 
         /**
          * Cache entries holding decrypted content or exported keys. `media` is the decrypted
