@@ -5,8 +5,8 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     EventSource, ListDiff, MemberEntry, MudrixClient, RoleTagChange, RoleTagCopy, RoomRoles,
-    RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread,
-    UnreadFeedItem, UnreadMention,
+    RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, SpaceUpgrade, SpaceUpgradeInfo,
+    ThirdPartyId, ThreadUnread, UnreadFeedItem, UnreadMention,
 };
 
 rpc_methods! {
@@ -168,6 +168,39 @@ rpc_methods! {
         /// Moves the room to a new version; returns the new room's id.
         call fn upgradeRoom(room_id: String, version: String) -> String {
             this.upgrade_room(&room_id, &version).await
+        }
+
+        /// What a space's settings say about upgrading it, read from the server.
+        call fn spaceUpgradeInfo(space_id: String) -> SpaceUpgradeInfo {
+            this.space_upgrade_info(&space_id).await
+        }
+
+        /// Replaces a space with one of a newer version (the recommended one without `version`)
+        /// and moves everything over; its members have to join it themselves. Called again after
+        /// it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+        call fn upgradeSpace(space_id: String, version: Option<String>) -> SpaceUpgrade {
+            let client = this.clone();
+            matrix_sdk::executor::spawn(async move {
+                client.upgrade_space(&space_id, version.as_deref()).await
+            })
+            .await
+            .map_err(|e| crate::Error::Sdk(e.to_string()))?
+        }
+
+        /// Invites everyone from the space this one replaced who isn't here yet; returns how
+        /// many couldn't be invited. Cancelling doesn't stop it.
+        call fn inviteFromUpgradedSpace(space_id: String) -> u32 {
+            let client = this.clone();
+            matrix_sdk::executor::spawn(async move {
+                client.invite_from_upgraded_space(&space_id).await
+            })
+            .await
+            .map_err(|e| crate::Error::Sdk(e.to_string()))?
+        }
+
+        /// Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses.
+        call fn discardSpaceUpgrade(space_id: String) -> () {
+            this.discard_space_upgrade(&space_id).await
         }
 
         call fn serverCapabilities() -> ServerCapabilities {

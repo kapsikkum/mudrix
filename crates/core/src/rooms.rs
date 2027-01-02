@@ -1222,7 +1222,16 @@ impl MudrixClient {
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
-        self.leave_room_checked(&self.room(room_id)?).await
+        let room = self.room(room_id)?;
+        let replaced = self.space_replacements().await.replaced_by(room.room_id());
+        self.leave_room_checked(&room).await?;
+        // An upgraded space would show up again without its replacement
+        for old in replaced.iter().filter_map(|id| self.sdk().get_room(id)) {
+            if let Err(error) = self.leave_room_checked(&old).await {
+                tracing::warn!("couldn't leave an upgraded space: {error}");
+            }
+        }
+        Ok(())
     }
 
     /// Leaves (or declines an invite in) a room. A not-found answer can mean a stale local room
@@ -1230,9 +1239,22 @@ impl MudrixClient {
     /// joined rooms and drop the room if this account is not in it. Every other failure — and a
     /// failed or contradictory check — stays an error, never a silent success.
     async fn leave_room_checked(&self, room: &Room) -> Result<()> {
-        use matrix_sdk::ruma::api::client::membership::joined_rooms;
+        use matrix_sdk::ruma::api::client::membership::{joined_rooms, leave_room};
         let room_id = room.room_id().to_owned();
-        match room.leave().await {
+        let replaces_known = room.predecessor_room().is_some_and(|old| {
+            let old = self.sdk().get_room(&old.room_id);
+            old.is_some_and(|old| old.state() == RoomState::Joined)
+        });
+        let left = if room.is_space() && replaces_known {
+            // SDK workaround: `Room::leave` leaves every predecessor too, so declining an invite to
+            // an upgraded space, or dropping an unused copy, would also leave the old space
+            let request = leave_room::v3::Request::new(room_id.clone());
+            let sent = self.sdk().send(request).await;
+            sent.map(drop).map_err(matrix_sdk::Error::from)
+        } else {
+            room.leave().await
+        };
+        match left {
             Ok(()) => Ok(()),
             Err(e) if is_not_found(&e) => {
                 match self.sdk().send(joined_rooms::v3::Request::new()).await {

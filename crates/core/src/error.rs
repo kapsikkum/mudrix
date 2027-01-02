@@ -52,6 +52,11 @@ pub enum Error {
     DmPersonNeeded,
     #[error("the recovery key or passphrase is wrong")]
     WrongRecoveryKey,
+    /// Another admin, or another of the user's devices, is upgrading the space right now
+    #[error("this space is being upgraded right now")]
+    SpaceUpgradeRunning,
+    #[error("this space was already upgraded")]
+    SpaceAlreadyUpgraded,
     /// The homeserver lacks the feature (an unstable MSC it hasn't switched on, an endpoint it
     /// doesn't know); the text names it
     #[error("the homeserver doesn't support {0}")]

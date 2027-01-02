@@ -2302,6 +2302,65 @@ data class SpaceSummary(
     val childrenCount: Long,
     val memberCount: Long,
     val topic: String? = null,
+    /** What an upgrade to a newer version left the user to do */
+    val upgrade: SpaceUpgradeState? = null,
+    /** Upgraded spaces this one took the place of */
+    val replaces: List<String>,
+)
+
+/** A finished upgrade and what it couldn't bring along */
+@Serializable
+data class SpaceUpgrade(
+    val roomId: String,
+    /** Names of the spaces and rooms that still refer to the old space */
+    val outOfReach: List<String>,
+    /** Addresses, bans and other apps' settings that couldn't be moved */
+    val notMoved: List<String>,
+    /** False when the connection failed after the switch: `upgradeSpace` does the rest */
+    val finished: Boolean,
+    /** How many people of the old space could be invited */
+    val toInvite: Long,
+)
+
+/** What a space's settings say about upgrading it */
+@Serializable
+data class SpaceUpgradeInfo(
+    val version: String,
+    /**
+     * Newer versions, oldest first; empty when there are none, it was upgraded already or the
+     * user isn't allowed to
+     */
+    val versions: List<SpaceVersion>,
+    val state: SpaceUpgradeState? = null,
+    /**
+     * Names of spaces that will keep listing the old space, and of rooms that will only let in
+     * its members, because the user can't change them
+     */
+    val outOfReach: List<String>,
+    /** How many other people are in the space */
+    val members: Long,
+    /** How many people of the space this one replaced could be invited here */
+    val toInvite: Long,
+)
+
+/** What an upgrade means for a space in the space list */
+@Serializable
+enum class SpaceUpgradeState {
+    @SerialName("moved") moved,
+    @SerialName("running") running,
+    @SerialName("unfinished") unfinished,
+    @SerialName("finishing") finishing,
+    @SerialName("unused") unused,
+}
+
+/** A room version a space can be upgraded to */
+@Serializable
+data class SpaceVersion(
+    val version: String,
+    /** What the homeserver suggests, or else the newest one */
+    val recommended: Boolean,
+    /** Whoever upgrades becomes the owner for good: nobody can take their rights away */
+    val permanentOwner: Boolean,
 )
 
 /** A state change seen in sync, so cached settings can be refreshed */
@@ -3663,6 +3722,30 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Moves the room to a new version; returns the new room's id. */
     suspend fun upgradeRoom(roomId: String, version: String): String =
         Runtime.call("MudrixClient.upgradeRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(version)))
+
+    /** What a space's settings say about upgrading it, read from the server. */
+    suspend fun spaceUpgradeInfo(spaceId: String): SpaceUpgradeInfo =
+        Runtime.call("MudrixClient.spaceUpgradeInfo", handle, listOf(Arg.value<String>(spaceId)))
+
+    /**
+     * Replaces a space with one of a newer version (the recommended one without `version`)
+     * and moves everything over; its members have to join it themselves. Called again after
+     * it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+     */
+    suspend fun upgradeSpace(spaceId: String, version: String? = null): SpaceUpgrade =
+        Runtime.call("MudrixClient.upgradeSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<String?>(version)))
+
+    /**
+     * Invites everyone from the space this one replaced who isn't here yet; returns how
+     * many couldn't be invited. Cancelling doesn't stop it.
+     */
+    suspend fun inviteFromUpgradedSpace(spaceId: String): Long =
+        Runtime.call("MudrixClient.inviteFromUpgradedSpace", handle, listOf(Arg.value<String>(spaceId)))
+
+    /** Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses. */
+    suspend fun discardSpaceUpgrade(spaceId: String) {
+        Runtime.callUnit("MudrixClient.discardSpaceUpgrade", handle, listOf(Arg.value<String>(spaceId)))
+    }
 
     suspend fun serverCapabilities(): ServerCapabilities =
         Runtime.call("MudrixClient.serverCapabilities", handle, listOf())

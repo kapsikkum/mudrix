@@ -73,6 +73,16 @@ data below is not affected.
 - GIF favourites have their own event and never go in the settings events: an encrypted favourite carries its
   decryption key.
 
+## Upgraded spaces
+
+When a space is upgraded to a newer version and you are in both, each of your devices moves what your account keeps
+under the old space's ID to the new one (`carry_over_space` in
+[`space_upgrade.rs`](../crates/core/src/space_upgrade.rs)): its place in the space list
+(`org.matrix.msc3230.space_order`), its room list sections (`im.vector.web.settings`), the emoji and sound packs used
+everywhere (`im.ponies.emote_rooms`, `m.image_pack.rooms`, `moe.crafty.soundboard_rooms`), your nickname in it
+(`io.github.kapsikkum.mudrix.space_nicknames`) and its notification mode. New account data keyed by a space's ID belongs
+in that list too.
+
 ## Writes
 
 - Settings are saved 500 ms after the last change, and only the keys that changed are replaced: keys another device

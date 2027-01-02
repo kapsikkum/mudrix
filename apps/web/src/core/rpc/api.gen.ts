@@ -2039,6 +2039,83 @@ export type SpaceSummary = {
   childrenCount: number;
   memberCount: number;
   topic: string | null;
+  /**
+   * What an upgrade to a newer version left the user to do
+   */
+  upgrade: SpaceUpgradeState | null;
+  /**
+   * Upgraded spaces this one took the place of
+   */
+  replaces: Array<string>;
+};
+
+/**
+ * A finished upgrade and what it couldn't bring along
+ */
+export type SpaceUpgrade = {
+  roomId: string;
+  /**
+   * Names of the spaces and rooms that still refer to the old space
+   */
+  outOfReach: Array<string>;
+  /**
+   * Addresses, bans and other apps' settings that couldn't be moved
+   */
+  notMoved: Array<string>;
+  /**
+   * False when the connection failed after the switch: `upgradeSpace` does the rest
+   */
+  finished: boolean;
+  /**
+   * How many people of the old space could be invited
+   */
+  toInvite: number;
+};
+
+/**
+ * What a space's settings say about upgrading it
+ */
+export type SpaceUpgradeInfo = {
+  version: string;
+  /**
+   * Newer versions, oldest first; empty when there are none, it was upgraded already or the
+   * user isn't allowed to
+   */
+  versions: Array<SpaceVersion>;
+  state: SpaceUpgradeState | null;
+  /**
+   * Names of spaces that will keep listing the old space, and of rooms that will only let in
+   * its members, because the user can't change them
+   */
+  outOfReach: Array<string>;
+  /**
+   * How many other people are in the space
+   */
+  members: number;
+  /**
+   * How many people of the space this one replaced could be invited here
+   */
+  toInvite: number;
+};
+
+/**
+ * What an upgrade means for a space in the space list
+ */
+export type SpaceUpgradeState = 'moved' | 'running' | 'unfinished' | 'finishing' | 'unused';
+
+/**
+ * A room version a space can be upgraded to
+ */
+export type SpaceVersion = {
+  version: string;
+  /**
+   * What the homeserver suggests, or else the newest one
+   */
+  recommended: boolean;
+  /**
+   * Whoever upgrades becomes the owner for good: nobody can take their rights away
+   */
+  permanentOwner: boolean;
 };
 
 /**
@@ -3550,6 +3627,38 @@ export class MudrixClient extends Remote {
   /** Moves the room to a new version; returns the new room's id. */
   upgradeRoom(roomId: string, version: string): Promise<string> {
     return runtime.call('MudrixClient.upgradeRoom', this, [roomId, version]) as Promise<string>;
+  }
+
+  /** What a space's settings say about upgrading it, read from the server. */
+  spaceUpgradeInfo(spaceId: string): Promise<SpaceUpgradeInfo> {
+    return runtime.call('MudrixClient.spaceUpgradeInfo', this, [
+      spaceId,
+    ]) as Promise<SpaceUpgradeInfo>;
+  }
+
+  /**
+   * Replaces a space with one of a newer version (the recommended one without `version`)
+   * and moves everything over; its members have to join it themselves. Called again after
+   * it stopped half-way, with either space, it continues. Cancelling doesn't stop it.
+   */
+  upgradeSpace(spaceId: string, version?: string | null): Promise<SpaceUpgrade> {
+    return runtime.call('MudrixClient.upgradeSpace', this, [
+      spaceId,
+      version,
+    ]) as Promise<SpaceUpgrade>;
+  }
+
+  /**
+   * Invites everyone from the space this one replaced who isn't here yet; returns how
+   * many couldn't be invited. Cancelling doesn't stop it.
+   */
+  inviteFromUpgradedSpace(spaceId: string): Promise<number> {
+    return runtime.call('MudrixClient.inviteFromUpgradedSpace', this, [spaceId]) as Promise<number>;
+  }
+
+  /** Gives up an upgrade that stopped before the switch, or leaves a copy nobody uses. */
+  discardSpaceUpgrade(spaceId: string): Promise<void> {
+    return runtime.call('MudrixClient.discardSpaceUpgrade', this, [spaceId]) as Promise<void>;
   }
 
   serverCapabilities(): Promise<ServerCapabilities> {
