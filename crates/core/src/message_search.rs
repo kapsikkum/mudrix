@@ -139,6 +139,55 @@ pub(crate) fn hit(room_id: &str, event: &Value, edit: Option<&Value>) -> Option<
     })
 }
 
+/// Original message fields kept when an edit replaces its text
+#[derive(Clone)]
+struct HitMeta {
+    timestamp: u64,
+    thread_root: Option<String>,
+    persona: Option<PersonaView>,
+}
+
+impl HitMeta {
+    fn of_hit(hit: &SearchHit) -> Self {
+        Self {
+            timestamp: hit.timestamp,
+            thread_root: hit.thread_root.clone(),
+            persona: hit.persona.clone(),
+        }
+    }
+
+    fn of_event(event: &Value) -> Option<Self> {
+        let content = event.get("content")?;
+        Some(Self {
+            timestamp: event.get("origin_server_ts")?.as_u64()?,
+            thread_root: thread_root(content),
+            persona: crate::persona::persona_in(Some(content)),
+        })
+    }
+
+    fn apply_to(&self, hit: &mut SearchHit) {
+        hit.timestamp = self.timestamp;
+        hit.thread_root = self.thread_root.clone();
+        hit.persona = self.persona.clone();
+    }
+}
+
+/// A stored edit, even when the message it replaces isn't stored on this device
+struct LocalEdit {
+    at: u64,
+    content: Value,
+}
+
+/// A server result, with enough to reconcile it against a stored edit
+#[derive(Clone)]
+struct ServerHit {
+    hit: SearchHit,
+    /// When the server's latest edit text was sent, if this result is an edit
+    edit_at: Option<u64>,
+    /// The original message fields when this result is the original message
+    original: Option<HitMeta>,
+}
+
 /// Sorts the newest first and keeps `limit` of them, each once; whether there were more
 fn keep_newest(hits: &mut Vec<SearchHit>, limit: usize) -> bool {
     hits.sort_by(|a, b| {
@@ -161,8 +210,8 @@ struct RoomScan<'a> {
     hits: Vec<SearchHit>,
     /// The latest edit of each message by each sender
     edits: HashMap<(String, String), (u64, Value)>,
-    /// Edits whose message was found in the store, so their old text can stay hidden from the server
-    applied_edits: HashSet<(String, String)>,
+    /// Original fields of messages that have a stored edit
+    originals: HashMap<(String, String), HitMeta>,
     deleted: HashSet<String>,
     undecryptable: u32,
     /// The time of the oldest message before the first gap
@@ -181,7 +230,7 @@ impl<'a> RoomScan<'a> {
             ignored,
             hits: Vec::new(),
             edits: HashMap::new(),
-            applied_edits: HashSet::new(),
+            originals: HashMap::new(),
             deleted: HashSet::new(),
             undecryptable: 0,
             since: None,
@@ -232,8 +281,10 @@ impl<'a> RoomScan<'a> {
         }
         let key = (id.to_owned(), sender.to_owned());
         let known = self.edits.get(&key);
-        if known.is_some() {
-            self.applied_edits.insert(key);
+        if known.is_some() && !self.originals.contains_key(&key) {
+            if let Some(meta) = HitMeta::of_event(event) {
+                self.originals.insert(key, meta);
+            }
         }
         let latest = [known.map(|(at, new)| (*at, new)), bundled_edit(event)]
             .into_iter()
@@ -251,9 +302,13 @@ impl<'a> RoomScan<'a> {
         }
         // An edit can be stored before the message it replaces, which was then already read
         let term = self.term;
+        let mut original = None;
         self.hits.retain_mut(|hit| {
             if hit.event_id != target || hit.sender != sender {
                 return true;
+            }
+            if original.is_none() {
+                original = Some(HitMeta::of_hit(hit));
             }
             let name = hit.persona.as_ref().and_then(PersonaView::fallback_name);
             if let Some(body) = crate::content::preview_body(new, name) {
@@ -261,21 +316,14 @@ impl<'a> RoomScan<'a> {
             }
             term.matches(&hit.body)
         });
+        if let Some(meta) = original {
+            self.originals.entry(key.clone()).or_insert(meta);
+        }
         self.edits.insert(key, (timestamp, new.clone()));
     }
 
     fn gap(&mut self) {
         self.complete = false;
-    }
-
-    /// Messages whose stored text is newer than what the server's index may still have
-    fn changed(&self) -> impl Iterator<Item = String> + '_ {
-        // An edit of a message this device doesn't have must not hide the server's copy
-        let edited = self
-            .edits
-            .iter()
-            .filter_map(|(key, _)| self.applied_edits.contains(key).then(|| key.0.clone()));
-        self.deleted.iter().cloned().chain(edited)
     }
 }
 
@@ -331,12 +379,24 @@ fn sdk_error(error: impl std::fmt::Display) -> Error {
     Error::Sdk(error.to_string())
 }
 
+fn newer(left: Option<u64>, right: Option<u64>) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => left > right,
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
 /// What the rooms read so far add up to
 #[derive(Default)]
 struct Found {
     hits: Vec<SearchHit>,
     more: bool,
-    changed: HashSet<String>,
+    deleted: HashSet<String>,
+    /// The latest stored edit of each message by each sender, by room
+    local_edits: HashMap<(String, String, String), LocalEdit>,
+    /// Original fields of locally edited messages, by room
+    local_originals: HashMap<(String, String, String), HitMeta>,
     reach: SearchReach,
     /// A partial room has no messages on this device
     unknown: bool,
@@ -344,45 +404,174 @@ struct Found {
 
 impl Found {
     fn add(&mut self, scan: RoomScan<'_>, on_server: bool, limit: usize) {
-        self.changed.extend(scan.changed());
-        self.reach.undecryptable += scan.undecryptable;
-        if !scan.complete && !on_server {
-            self.reach.partial_rooms += 1;
-            self.unknown |= scan.since.is_none();
-            self.reach.since = self.reach.since.max(scan.since);
+        let RoomScan {
+            room_id,
+            hits,
+            edits,
+            originals,
+            deleted,
+            undecryptable,
+            since,
+            complete,
+            more,
+            ..
+        } = scan;
+        for ((id, sender), (at, content)) in edits {
+            self.local_edits
+                .insert((room_id.clone(), id, sender), LocalEdit { at, content });
         }
-        self.hits.extend(scan.hits);
-        self.more |= scan.more;
+        for ((id, sender), meta) in originals {
+            self.local_originals
+                .insert((room_id.clone(), id, sender), meta);
+        }
+        self.deleted.extend(deleted);
+        self.reach.undecryptable += undecryptable;
+        if !complete && !on_server {
+            self.reach.partial_rooms += 1;
+            self.unknown |= since.is_none();
+            self.reach.since = self.reach.since.max(since);
+        }
+        self.hits.extend(hits);
+        self.more |= more;
         self.more |= keep_newest(&mut self.hits, limit);
     }
 
-    /// The server may still find a message by its old text, which this device knows better
-    fn add_from_server(&mut self, hits: Vec<SearchHit>, limit: usize) {
-        let mut seen: HashSet<String> = self.hits.iter().map(|hit| hit.event_id.clone()).collect();
-        seen.extend(self.changed.iter().cloned());
-        self.hits.extend(
-            hits.into_iter()
-                .filter(|hit| seen.insert(hit.event_id.clone())),
-        );
+    /// Reconciles server hits with stored edits: old text stays hidden, while a newer server edit
+    /// wins and matching server edits aren't rejected just because the device has the same edit.
+    fn add_from_server(&mut self, hits: Vec<ServerHit>, term: &Term, limit: usize) {
+        let mut server_originals: HashMap<(String, String, String), HitMeta> = HashMap::new();
+        for server in &hits {
+            if let Some(original) = &server.original {
+                let key = (
+                    server.hit.room_id.clone(),
+                    server.hit.event_id.clone(),
+                    server.hit.sender.clone(),
+                );
+                server_originals
+                    .entry(key)
+                    .or_insert_with(|| original.clone());
+            }
+        }
+
+        // The latest time of each existing hit's text, for dedup against newer server edits
+        let mut by_id: HashMap<String, (Option<u64>, SearchHit, bool)> = HashMap::new();
+        for hit in self.hits.drain(..) {
+            let key = (
+                hit.room_id.clone(),
+                hit.event_id.clone(),
+                hit.sender.clone(),
+            );
+            let recency = self.local_edits.get(&key).map(|edit| edit.at);
+            by_id.insert(hit.event_id.clone(), (recency, hit, true));
+        }
+
+        for server in hits {
+            let ServerHit {
+                mut hit,
+                edit_at: server_edit_at,
+                original,
+            } = server;
+            if self.deleted.contains(&hit.event_id) {
+                continue;
+            }
+            let key = (
+                hit.room_id.clone(),
+                hit.event_id.clone(),
+                hit.sender.clone(),
+            );
+            let mut has_original = original.is_some();
+            if !has_original {
+                if let Some(meta) = server_originals
+                    .get(&key)
+                    .or_else(|| self.local_originals.get(&key))
+                {
+                    meta.apply_to(&mut hit);
+                    has_original = true;
+                }
+            }
+
+            let mut recency = server_edit_at;
+            if let Some(edit) = self.local_edits.get(&key) {
+                let use_local = server_edit_at.is_none_or(|at| edit.at >= at);
+                if use_local {
+                    let name = hit.persona.as_ref().and_then(PersonaView::fallback_name);
+                    if let Some(body) = crate::content::preview_body(&edit.content, name) {
+                        if !term.matches(&body) {
+                            continue;
+                        }
+                        hit.body = body;
+                        recency = Some(edit.at);
+                    } else if !term.matches(&hit.body) {
+                        continue;
+                    }
+                } else if !term.matches(&hit.body) {
+                    continue;
+                }
+            } else if !term.matches(&hit.body) {
+                continue;
+            }
+
+            match by_id.get_mut(&hit.event_id) {
+                Some((existing_recency, existing, existing_has_original)) => {
+                    if newer(recency, *existing_recency) {
+                        if !has_original && *existing_has_original {
+                            HitMeta::of_hit(existing).apply_to(&mut hit);
+                            has_original = true;
+                        }
+                        *existing_recency = recency;
+                        *existing = hit;
+                        *existing_has_original = has_original;
+                    } else if !*existing_has_original
+                        && has_original
+                        && recency == *existing_recency
+                    {
+                        HitMeta::of_hit(&hit).apply_to(existing);
+                        *existing_has_original = true;
+                    }
+                }
+                None => {
+                    by_id.insert(hit.event_id.clone(), (recency, hit, has_original));
+                }
+            }
+        }
+
+        self.hits = by_id.into_values().map(|(_, hit, _)| hit).collect();
         self.more |= keep_newest(&mut self.hits, limit);
     }
 }
 
 /// A result of the server's search. It finds the edits of a message rather than the message with
 /// its new text, so those become the message they edit.
-fn server_hit(event: &Value, term: &Term) -> Option<SearchHit> {
+fn server_result(event: &Value) -> Option<ServerHit> {
     let room_id = event.get("room_id")?.as_str()?;
     let content = event.get("content")?;
     if let Some(target) = edited(content) {
+        let edit_at = event.get("origin_server_ts")?.as_u64()?;
         let mut found = hit(room_id, event, content.get("m.new_content"))?;
-        if !term.matches(&found.body) {
-            return None;
-        }
         found.event_id = target.to_owned();
-        return Some(found);
+        return Some(ServerHit {
+            hit: found,
+            edit_at: Some(edit_at),
+            original: None,
+        });
     }
-    let edit = bundled_edit(event).map(|(_, new)| new);
-    hit(room_id, event, edit).filter(|found| edit.is_none() || term.matches(&found.body))
+    let bundled = bundled_edit(event);
+    let edit_at = bundled.map(|(at, _)| at);
+    let edit = bundled.map(|(_, new)| new);
+    let original = HitMeta::of_event(event);
+    let found = hit(room_id, event, edit)?;
+    Some(ServerHit {
+        hit: found,
+        edit_at,
+        original,
+    })
+}
+
+#[cfg(test)]
+fn server_hit(event: &Value, term: &Term) -> Option<SearchHit> {
+    server_result(event)
+        .map(|server| server.hit)
+        .filter(|hit| term.matches(&hit.body))
 }
 
 impl MudrixClient {
@@ -415,7 +604,7 @@ impl MudrixClient {
                 return Ok((Vec::new(), false));
             }
             timeout(
-                self.server_hits(term, &words, room_id, &ignored, limit),
+                self.server_hits(term, room_id, &ignored, limit),
                 SERVER_TIMEOUT,
             )
             .await
@@ -460,7 +649,7 @@ impl MudrixClient {
         let (mut found, server) = futures_util::join!(stored, server);
         match server {
             Ok((hits, more)) => {
-                found.add_from_server(hits, limit);
+                found.add_from_server(hits, words, limit);
                 found.more |= more;
             }
             Err(error) => {
@@ -515,11 +704,10 @@ impl MudrixClient {
     async fn server_hits(
         &self,
         term: &str,
-        words: &Term,
         room_id: Option<&str>,
         ignored: &HashSet<String>,
         limit: usize,
-    ) -> Result<(Vec<SearchHit>, bool)> {
+    ) -> Result<(Vec<ServerHit>, bool)> {
         let joined: HashSet<OwnedRoomId> = self
             .searched_rooms(room_id)
             .await?
@@ -550,9 +738,10 @@ impl MudrixClient {
                     .into_iter()
                     .filter_map(|result| {
                         let event: Value = result.result?.deserialize_as().ok()?;
-                        server_hit(&event, words)
+                        server_result(&event)
                     })
-                    .filter(|hit| {
+                    .filter(|server| {
+                        let hit = &server.hit;
                         let room = <&RoomId>::try_from(hit.room_id.as_str());
                         room.is_ok_and(|room| joined.contains(room))
                             && !ignored.contains(&hit.sender)
@@ -796,39 +985,103 @@ mod tests {
     }
 
     #[test]
-    fn an_edit_of_a_missing_message_does_not_hide_the_servers_copy() {
-        let (term, ignored) = (Term::new("new"), HashSet::new());
-        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
-        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
-        assert!(scan.changed().next().is_none());
-        let mut found = Found::default();
-        found.add(scan, false, 10);
-        let server = server_hit(&edit("$2", "@a:x", 20, "$1", "new"), &term).unwrap();
-        found.add_from_server(vec![server], 10);
-        let ids: Vec<_> = found.hits.iter().map(|hit| hit.event_id.as_str()).collect();
-        assert_eq!(ids, ["$1"]);
-        assert_eq!(found.hits[0].body, "new");
-    }
-
-    #[test]
-    fn a_stored_edit_keeps_the_servers_old_text_out() {
+    fn a_missing_messages_local_edit_hides_the_servers_old_text() {
         let (term, ignored) = (Term::new("old"), HashSet::new());
         let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
         scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
-        scan.add(&message("$1", "@a:x", 10, "old"));
-        assert!(scan.changed().any(|id| id == "$1"));
         let mut found = Found::default();
         found.add(scan, false, 10);
-        let server = server_hit(&message("$1", "@a:x", 10, "old"), &term).unwrap();
-        found.add_from_server(vec![server], 10);
+        let server = server_result(&message("$1", "@a:x", 10, "old")).unwrap();
+        found.add_from_server(vec![server], &term, 10);
         assert!(found.hits.is_empty());
     }
 
     #[test]
-    fn the_server_does_not_find_a_message_by_text_its_edit_removed() {
-        let server = edit("$2", "@a:x", 20, "$1", "new");
-        assert!(server_hit(&server, &Term::new("old")).is_none());
-        assert!(server_hit(&server, &Term::new("new")).is_some());
+    fn a_missing_messages_local_edit_applies_its_text_and_keeps_original_fields() {
+        let (term, ignored) = (Term::new("new"), HashSet::new());
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let mut old = message("$1", "@a:x", 10, "old");
+        old["content"]["m.relates_to"] = json!({ "rel_type": "m.thread", "event_id": "$root" });
+        let server = server_result(&old).unwrap();
+        found.add_from_server(vec![server], &term, 10);
+        assert_eq!(found.hits.len(), 1);
+        let hit = &found.hits[0];
+        assert_eq!(hit.event_id, "$1");
+        assert_eq!(hit.body, "new");
+        assert_eq!(hit.timestamp, 10);
+        assert_eq!(hit.thread_root.as_deref(), Some("$root"));
+    }
+
+    #[test]
+    fn a_matching_server_edit_is_kept_beside_a_local_edit() {
+        let (term, ignored) = (Term::new("new"), HashSet::new());
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_result(&edit("$3", "@a:x", 20, "$1", "new")).unwrap();
+        found.add_from_server(vec![server], &term, 10);
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].event_id, "$1");
+        assert_eq!(found.hits[0].body, "new");
+
+        // A matching local message hit is also kept once beside the server's edit
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
+        scan.add(&message("$1", "@a:x", 10, "new"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_result(&edit("$3", "@a:x", 20, "$1", "new")).unwrap();
+        found.add_from_server(vec![server], &term, 10);
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].body, "new");
+        assert_eq!(found.hits[0].timestamp, 10);
+    }
+
+    #[test]
+    fn a_newer_server_edit_wins_over_an_older_local_edit() {
+        let ignored = HashSet::new();
+        let beta = Term::new("beta");
+        let mut scan = RoomScan::new(room_id!("!room:x"), &beta, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "beta"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_result(&edit("$3", "@a:x", 30, "$1", "gamma")).unwrap();
+        found.add_from_server(vec![server], &Term::new("gamma"), 10);
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].event_id, "$1");
+        assert_eq!(found.hits[0].body, "gamma");
+
+        let mut scan = RoomScan::new(room_id!("!room:x"), &beta, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "beta"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_result(&edit("$3", "@a:x", 30, "$1", "gamma")).unwrap();
+        found.add_from_server(vec![server], &beta, 10);
+        assert!(found.hits.is_empty());
+    }
+
+    #[test]
+    fn a_newer_server_edit_keeps_local_original_metadata() {
+        let (term, ignored) = (Term::new("gamma"), HashSet::new());
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "beta"));
+        let mut old = message("$1", "@a:x", 10, "alpha");
+        old["content"]["m.relates_to"] = json!({ "rel_type": "m.thread", "event_id": "$root" });
+        scan.add(&old);
+        assert!(scan.hits.is_empty());
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_result(&edit("$3", "@a:x", 30, "$1", "gamma")).unwrap();
+        found.add_from_server(vec![server], &term, 10);
+        assert_eq!(found.hits.len(), 1);
+        let hit = &found.hits[0];
+        assert_eq!(hit.body, "gamma");
+        assert_eq!(hit.timestamp, 10);
+        assert_eq!(hit.thread_root.as_deref(), Some("$root"));
     }
 
     #[test]
@@ -844,13 +1097,14 @@ mod tests {
     #[test]
     fn puts_the_servers_results_in_between() {
         let term = Term::new("hi");
-        let from = |event: Value| server_hit(&event, &term);
+        let from = |event: Value| server_result(&event);
+        let local = |event: Value| hit("!room:x", &event, None).unwrap();
         let mut found = Found {
             hits: vec![
-                from(message("$3", "@a:x", 30, "hi local")).unwrap(),
-                from(message("$1", "@a:x", 10, "hi")).unwrap(),
+                local(message("$3", "@a:x", 30, "hi local")),
+                local(message("$1", "@a:x", 10, "hi")),
             ],
-            changed: HashSet::from(["$5".to_owned()]),
+            deleted: HashSet::from(["$5".to_owned()]),
             ..Default::default()
         };
         let server = [
@@ -862,7 +1116,7 @@ mod tests {
             message("$2", "@a:x", 20, "hi"),
         ];
         let server: Vec<_> = server.into_iter().filter_map(from).collect();
-        found.add_from_server(server.clone(), 10);
+        found.add_from_server(server.clone(), &term, 10);
         let ids = |found: &Found| -> Vec<String> {
             found.hits.iter().map(|hit| hit.event_id.clone()).collect()
         };
@@ -870,7 +1124,7 @@ mod tests {
         assert_eq!(found.hits[0].body, "hi edited");
         assert_eq!(found.hits[1].body, "hi local");
         assert!(!found.more);
-        found.add_from_server(server, 3);
+        found.add_from_server(server, &term, 3);
         assert_eq!(ids(&found), ["$4", "$3", "$2"]);
         assert!(found.more);
     }
