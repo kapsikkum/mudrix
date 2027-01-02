@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -39,15 +42,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import java.text.Normalizer
 import java.time.Instant
-import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
-import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.avatar
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomListModel
@@ -56,6 +56,7 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.room.Formats
+import chat.mudrix.android.ui.GroupedLazyRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
@@ -72,6 +73,8 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.core.EntryContent
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.RoomTimeline
+import chat.mudrix.core.SearchHit
+import chat.mudrix.core.SearchReach
 import chat.mudrix.core.SpaceSummary
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.TimelineEntry
@@ -79,24 +82,14 @@ import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.WizardSearchField
 
-/** Folds case and accents one character at a time, so indices match the original text */
-private fun fold(text: String): String = buildString(text.length) {
-    for (c in text) append(Normalizer.normalize(c.toString(), Normalizer.Form.NFD).first().lowercaseChar())
-}
-
 /** `text` with every match of `query` in the accent colour and bold */
 @Composable
 fun highlighted(text: String, query: String): AnnotatedString {
-    val needle = fold(query.trim())
     val accent = theme.accent
-    if (needle.isEmpty()) return AnnotatedString(text)
-    val haystack = fold(text)
     return buildAnnotatedString {
         append(text)
-        var start = haystack.indexOf(needle)
-        while (start >= 0) {
-            addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), start, start + needle.length)
-            start = haystack.indexOf(needle, start + needle.length)
+        for (match in matchesOf(text, query)) {
+            addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), match.first, match.last + 1)
         }
     }
 }
@@ -113,50 +106,12 @@ fun HighlightedText(
     Text(highlighted(text, query), modifier, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
-/** The part of the text around the first match of `query` */
-fun String.snippet(query: String, radius: Int = 60): String {
-    val index = fold(this).indexOf(fold(query))
-    if (query.isEmpty() || index < 0) return take(radius * 2)
-    val start = maxOf(0, index - radius)
-    val end = minOf(length, index + query.length + radius)
-    var piece = substring(start, end).replace("\n", " ")
-    if (start > 0) piece = "…$piece"
-    if (end < length) piece += "…"
-    return piece
-}
-
-data class ServerSearchHit(
-    val eventId: String,
-    val roomId: String,
-    val roomName: String,
-    val body: String,
-    val date: Date,
-)
-
-/** Server-side message search (unencrypted rooms only) */
-object ServerSearch {
-    suspend fun messages(term: String, session: MatrixSession, roomList: RoomListModel): List<ServerSearchHit> {
-        val hits = runCatching { session.client?.searchMessages(term) }.getOrNull() ?: return emptyList()
-        return hits.map { hit ->
-            ServerSearchHit(
-                hit.eventId,
-                hit.roomId,
-                roomList.room(hit.roomId)?.displayName ?: hit.roomId,
-                hit.body,
-                Date(hit.timestamp),
-            )
-        }
-    }
-}
-
 /** Rooms, spaces and messages matching the room list search, shown over the list while searching */
 @Composable
 fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (String) -> Unit) {
     val session = LocalSession.current
     val navigator = LocalNavigator.current
     val notifier = MessageNotifier.shared
-    var messages by remember { mutableStateOf(listOf<ServerSearchHit>()) }
-    var searchingMessages by remember { mutableStateOf(false) }
 
     val prefix = query.firstOrNull()?.takeIf { it in "#@*" }
     val text = query.trim().let { if (prefix != null) it.drop(1) else it }.trim()
@@ -176,17 +131,18 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
         else -> rank(all) { it.displayName }
     }.take(if (prefix == null) 12 else 40)
     val spaces = if (prefix == null || prefix == '*') rank(roomList.spaces) { it.name }.take(8) else emptyList()
-    val searchesMessages = prefix == null && text.length >= 3
+    val searchesMessages = prefix == null && text.length >= 2
+    val term = if (searchesMessages) text else ""
+    var limit by remember(term) { mutableLongStateOf(SEARCH_PAGE) }
+    val messages = rememberMessageSearch(session.client, term, limit = limit)
+    val searchingMessages = messages.isSearching(term, limit)
 
-    LaunchedEffect(text, prefix) {
-        if (prefix != null || text.length < 3) {
-            messages = emptyList()
-            return@LaunchedEffect
-        }
-        delay(400)
-        searchingMessages = true
-        messages = ServerSearch.messages(text, session, roomList)
-        searchingMessages = false
+    fun open(hit: SearchHit) {
+        val thread = hit.threadRoot
+        if (thread != null) notifier.replyToFocus = thread to hit.eventId else notifier.eventToFocus = hit.roomId to hit.eventId
+        notifier.threadToOpen = thread
+        notifier.opensChat = true
+        notifier.roomToOpen = hit.roomId
     }
 
     LazyColumn(
@@ -216,27 +172,42 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
             }
         }
         if (searchesMessages) {
-            item(key = "messages") {
-                GroupedSection(header = tr("room.settings.permissions.groups.messages"), footer = tr("search.encryptedRoomsHint")) {
-                    messages.forEachIndexed { index, hit ->
-                        if (index > 0) RowDivider()
-                        MessageRow(hit, text) {
-                            notifier.eventToFocus = hit.roomId to hit.eventId
-                            onOpenRoom(hit.roomId)
+            val hits = messages.found.hits
+            val hasLastRow = searchingMessages || hits.isEmpty() || messages.found.more
+            item(key = "messages") { GroupedSection(header = tr("room.settings.permissions.groups.messages")) {} }
+            itemsIndexed(hits, key = { _, hit -> hit.roomId + hit.eventId }) { index, hit ->
+                GroupedLazyRow(first = index == 0, last = !hasLastRow && index == hits.lastIndex) {
+                    MessageRow(hit, roomList.room(hit.roomId)?.displayName ?: hit.roomName ?: hit.roomId, text) { open(hit) }
+                }
+            }
+            if (hasLastRow) {
+                item(key = "messages-end") {
+                    GroupedLazyRow(first = hits.isEmpty(), last = true) {
+                        if (searchingMessages) {
+                            Box(Modifier.fillMaxWidth().padding(WZ.Space.space5), contentAlignment = Alignment.Center) { Spinner() }
+                        } else if (hits.isEmpty()) {
+                            Text(
+                                tr("search.noResults"),
+                                Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+                                style = wizardFont(WZ.FontSize.md),
+                                color = theme.textMuted,
+                            )
+                        } else {
+                            Text(
+                                tr("room.header.loadMoreResults"),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button) { limit += SEARCH_PAGE }
+                                    .padding(WZ.Space.space5),
+                                style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
+                                color = theme.control,
+                                textAlign = TextAlign.Center,
+                            )
                         }
-                    }
-                    if (searchingMessages) {
-                        Box(Modifier.fillMaxWidth().padding(WZ.Space.space5), contentAlignment = Alignment.Center) { Spinner() }
-                    } else if (messages.isEmpty()) {
-                        Text(
-                            tr("search.noResults"),
-                            Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                            style = wizardFont(WZ.FontSize.md),
-                            color = theme.textMuted,
-                        )
                     }
                 }
             }
+            messages.found.reach?.let { item(key = "messages-reach") { ReachNotes(it, Modifier.padding(horizontal = WZ.Space.space6 + WZ.Space.space5)) } }
         }
         if (rooms.isEmpty() && spaces.isEmpty() && !searchesMessages) {
             item(key = "empty") {
@@ -283,8 +254,22 @@ private fun ResultRow(
     }
 }
 
+/** What a finished search could not look at, so "no results" isn't taken for "doesn't exist" */
 @Composable
-private fun MessageRow(hit: ServerSearchHit, query: String, onClick: () -> Unit) {
+private fun ReachNotes(reach: SearchReach, modifier: Modifier = Modifier) {
+    val notes = reachNotes(
+        reach,
+        date = { Formats.abbreviatedDateTime(Instant.ofEpochMilli(it)) },
+        text = { key, args -> L10n.format(key, *args) },
+        plural = { key, count -> L10n.plural(key, count, count) },
+    )
+    Column(modifier.padding(top = WZ.Space.space3), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+        for (note in notes) Text(note, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+    }
+}
+
+@Composable
+private fun MessageRow(hit: SearchHit, roomName: String, query: String, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -294,25 +279,60 @@ private fun MessageRow(hit: ServerSearchHit, query: String, onClick: () -> Unit)
     ) {
         Row {
             Text(
-                hit.roomName,
+                // A direct chat is named after the person who wrote it
+                listOf(hit.displaySender, roomName).distinct().joinToString(" · "),
                 Modifier.weight(1f),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(Formats.abbreviatedDate(hit.date.toInstant()), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+            Text(
+                Formats.abbreviatedDate(Instant.ofEpochMilli(hit.timestamp)),
+                Modifier.padding(start = WZ.Space.space3),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+            )
         }
         HighlightedText(hit.body.snippet(query), query, maxLines = 3)
     }
 }
 
 /** A message as the room search shows it */
-private data class SearchEntry(val event: TimelineEntry.Event, val summary: String) {
-    val accountName get() = event.senderName ?: event.sender
-    val senderName get() = event.persona?.displayName ?: accountName
-    val senderAvatar get() = event.persona.avatar(event.senderAvatar)
-    val personaAccountName get() = event.persona?.displayName?.let { accountName }
+private data class SearchEntry(
+    val key: String,
+    val eventId: String,
+    val threadRoot: String?,
+    val sender: String,
+    val senderName: String,
+    val senderAvatar: String?,
+    val personaAccountName: String?,
+    val timestamp: Long,
+    val summary: String,
+) {
+    constructor(event: TimelineEntry.Event, eventId: String, summary: String) : this(
+        event.id,
+        eventId,
+        threadRoot = null,
+        event.sender,
+        event.persona?.displayName ?: event.senderName ?: event.sender,
+        event.persona.avatar(event.senderAvatar),
+        event.persona?.displayName?.let { event.senderName ?: event.sender },
+        event.timestamp,
+        summary,
+    )
+
+    constructor(reply: SearchHit, root: String) : this(
+        reply.eventId,
+        reply.eventId,
+        root,
+        reply.sender,
+        reply.displaySender,
+        reply.persona.avatar(reply.senderAvatar),
+        reply.persona?.displayName?.let { reply.senderName ?: reply.sender },
+        reply.timestamp,
+        reply.body,
+    )
 }
 
 private fun summary(content: EntryContent): String? = when (content) {
@@ -348,7 +368,8 @@ private class SearchTimeline(private val client: MudrixClient, private val roomI
                 diffs.forEach { it.applyTo(items) }
                 entries = items.mapNotNull { entry ->
                     val event = entry as? TimelineEntry.Event ?: return@mapNotNull null
-                    summary(event.content)?.let { SearchEntry(event, it) }
+                    val eventId = event.eventId ?: return@mapNotNull null
+                    summary(event.content)?.let { SearchEntry(event, eventId, it) }
                 }
                 if (items.any { it is TimelineEntry.TimelineStart }) reachedStart = true
             }
@@ -373,20 +394,24 @@ private class SearchTimeline(private val client: MudrixClient, private val roomI
     }
 }
 
-/** Search inside one room; `onJump` gets an event ID */
+/** How many of a room's newest results are looked through for thread replies */
+private const val THREAD_REPLIES = 300L
+
+/** Search inside one room; `onJump` gets an event ID, and the first message of its thread for a thread reply */
 @Composable
-fun RoomSearchScreen(room: RoomSummary, client: MudrixClient, onJump: (String) -> Unit, onBack: () -> Unit) {
+fun RoomSearchScreen(room: RoomSummary, client: MudrixClient, onJump: (eventId: String, threadRoot: String?) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val model = remember(room.id) { SearchTimeline(client, room.id, scope) }
     var query by remember { mutableStateOf("") }
     val needle = query.trim()
-    val folded = fold(needle)
-    val results = if (needle.isEmpty()) {
-        emptyList()
-    } else {
-        model.entries.asReversed().filter { entry ->
-            entry.event.eventId != null && (fold(entry.summary).contains(folded) || fold(entry.senderName).contains(folded))
-        }
+    // The room's own messages leave thread replies out. Searched again once the whole room has been loaded.
+    val stored = rememberMessageSearch(client, needle, room.id, THREAD_REPLIES, pass = model.reachedStart)
+    val searching = !model.reachedStart || stored.isSearching(needle, THREAD_REPLIES)
+    val results = remember(model.entries, stored, needle) {
+        if (needle.isEmpty()) return@remember emptyList()
+        val messages = model.entries.asReversed().filter { hasEveryWord(it.summary, needle) || hasEveryWord(it.senderName, needle) }
+        val replies = stored.found.hits.mapNotNull { hit -> hit.threadRoot?.let { SearchEntry(hit, it) } }
+        (messages + replies).distinctBy { it.eventId }.sortedByDescending { it.timestamp }
     }
 
     DisposableEffect(model) {
@@ -407,13 +432,13 @@ fun RoomSearchScreen(room: RoomSummary, client: MudrixClient, onJump: (String) -
         )
         Box(Modifier.weight(1f).imePadding()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = WZ.Space.space6)) {
-                items(results, key = { it.event.id }) { entry ->
-                    SearchResultRow(entry, needle) { entry.event.eventId?.let(onJump) }
+                items(results, key = { it.key }) { entry ->
+                    SearchResultRow(entry, needle) { onJump(entry.eventId, entry.threadRoot) }
                     HorizontalDivider(Modifier.padding(start = WZ.Space.space6), color = theme.border.copy(alpha = 0.5f))
                 }
                 if (needle.isNotEmpty()) {
                     item(key = "footer") {
-                        if (!model.reachedStart) {
+                        if (searching) {
                             Row(
                                 Modifier.fillMaxWidth().padding(WZ.Space.space6),
                                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4, Alignment.CenterHorizontally),
@@ -436,6 +461,10 @@ fun RoomSearchScreen(room: RoomSummary, client: MudrixClient, onJump: (String) -
                                 color = theme.textMuted,
                                 textAlign = TextAlign.Center,
                             )
+                        }
+                        // The whole room is loaded by now, so only unreadable messages are left out
+                        stored.found.reach?.takeIf { !searching }?.let {
+                            ReachNotes(it.copy(partialRooms = 0, serverFailed = false), Modifier.padding(horizontal = WZ.Space.space6))
                         }
                     }
                 }
@@ -466,7 +495,7 @@ private fun SearchResultRow(entry: SearchEntry, needle: String, onClick: () -> U
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(entry.senderName, entry.senderAvatar, WZ.SizeAvatar.sm, id = entry.event.sender)
+        Avatar(entry.senderName, entry.senderAvatar, WZ.SizeAvatar.sm, id = entry.sender)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HighlightedText(entry.senderName, needle, Modifier.weight(1f, fill = false), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), maxLines = 1)
@@ -480,7 +509,7 @@ private fun SearchResultRow(entry: SearchEntry, needle: String, onClick: () -> U
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    Formats.abbreviatedDateTime(Instant.ofEpochMilli(entry.event.timestamp)),
+                    Formats.abbreviatedDateTime(Instant.ofEpochMilli(entry.timestamp)),
                     style = wizardFont(WZ.FontSize.sm),
                     color = theme.textMuted,
                 )

@@ -47,7 +47,6 @@ struct MainTabView: View {
     private static var startedUserId: String?
     @SwiftUI.Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
-    @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     // Split across a few computed views: one modifier chain this long makes the Swift
     // type checker give up in a release build ("unable to type-check in reasonable time").
@@ -236,7 +235,7 @@ struct MainTabView: View {
     private var encryptionSetupPresented: Binding<Bool> {
         Binding(get: {
             session.needsEncryptionSetup || encryptionSetup.recoveryKey != nil
-                || (session.needsVerification && skippedVerificationDevice != (session.deviceId ?? ""))
+                || (session.needsVerification && !session.confirmChoices.contains(.skipped))
         },
                 set: { _ in })
     }

@@ -31,6 +31,7 @@
     "hide": "Hide",
     "show": "Show",
     "newMessage": "New message",
+    "newActivity": "New activity",
     "newDm": "New DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Sent a sticker",
@@ -2731,6 +2732,10 @@
       "notificationSoundsNote": "Play a sound when a notification arrives",
       "notificationBanners": "Notification banners",
       "notificationBannersNote": "Show desktop notifications",
+      "closedPush": "Notify me when Mudrix is closed",
+      "closedPushNote": "Mudrix can notify you with no tab open, through your browser's push service. The message text is never sent this way.",
+      "closedPushBlocked": "Your browser blocks notifications from Mudrix. Allow them in the browser's settings for this site.",
+      "closedPushFailed": "Couldn't turn this on. Check that your browser allows push messages, then try again.",
       "messagesLabel": "Messages",
       "silentChannel": "Silent notifications",
       "dms": "Direct messages",
@@ -3255,6 +3260,7 @@
     "setupOverwritesConfirm": "Your account already has an encryption setup. Creating a new recovery key and cross-signing identity here will replace the existing one, which can lock your other devices out of your encrypted messages. Restore or verify instead where possible. Continue with a new setup?",
     "session": {
       "title": "Verify this session",
+      "dismissReminder": "Dismiss verification reminder",
       "body": "Confirm it's you to read your encrypted messages. Until then, other people's apps won't share message keys with this session.",
       "useOtherDevice": "Use another device",
       "useRecoveryKey": "Use recovery key",
@@ -3326,7 +3332,16 @@
     "thisRoom": "Search this room",
     "searchingOlder": "Searching older messages…",
     "roomsAndDms": "Rooms and DMs",
-    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead."
+    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead.",
+    "reach": {
+      "since": "Every message since {{date}} was searched. Older ones aren't all on this device.",
+      "unknown": "Some older messages aren't on this device, so they weren't searched.",
+      "inRoom": "Search inside a room to look further back.",
+      "older": "Search older messages",
+      "undecryptable_one": "{{count}} message can't be decrypted, so it wasn't searched.",
+      "undecryptable_other": "{{count}} messages can't be decrypted, so they weren't searched.",
+      "serverFailed": "The server didn't answer. Only messages on this device were searched."
+    }
   },
   "explore": {
     "title": "Explore",

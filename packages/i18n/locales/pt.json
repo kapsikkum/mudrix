@@ -31,6 +31,7 @@
     "hide": "Ocultar",
     "show": "Mostrar",
     "newMessage": "Nova mensagem",
+    "newActivity": "Nova atividade",
     "newDm": "Nova MD",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Enviou um sticker",
@@ -2731,6 +2732,10 @@
       "notificationSoundsNote": "Toca um som quando chega uma notificação",
       "notificationBanners": "Banners de notificação",
       "notificationBannersNote": "Mostra notificações na área de trabalho",
+      "closedPush": "Notificar quando o Mudrix estiver fechado",
+      "closedPushNote": "O Mudrix pode notificar você sem nenhuma aba aberta, pelo serviço de push do navegador. O texto da mensagem nunca é enviado dessa forma.",
+      "closedPushBlocked": "Seu navegador bloqueia as notificações do Mudrix. Permita-as nas configurações do navegador para este site.",
+      "closedPushFailed": "Não foi possível ativar. Verifique se o navegador permite mensagens push e tente novamente.",
       "messagesLabel": "Mensagens",
       "silentChannel": "Notificações silenciosas",
       "dms": "Mensagens diretas",
@@ -3255,6 +3260,7 @@
     "setupOverwritesConfirm": "Sua conta já tem a criptografia configurada. Criar aqui uma nova chave de recuperação e uma nova identidade de assinatura cruzada substituirá as existentes, e seus outros dispositivos podem perder o acesso às suas mensagens criptografadas. Se possível, restaure ou verifique. Continuar com uma nova configuração?",
     "session": {
       "title": "Verificar esta sessão",
+      "dismissReminder": "Dispensar lembrete de verificação",
       "body": "Confirme que é você para ler suas mensagens criptografadas. Até lá, os aplicativos das outras pessoas não compartilharão as chaves das mensagens com esta sessão.",
       "useOtherDevice": "Usar outro dispositivo",
       "useRecoveryKey": "Usar chave de recuperação",
@@ -3326,7 +3332,16 @@
     "thisRoom": "Buscar nesta sala",
     "searchingOlder": "Buscando mensagens mais antigas…",
     "roomsAndDms": "Salas e mensagens diretas",
-    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas configurações da sala."
+    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas configurações da sala.",
+    "reach": {
+      "since": "Todas as mensagens desde {{date}} foram pesquisadas. Nem todas as mais antigas estão neste dispositivo.",
+      "unknown": "Algumas mensagens mais antigas não estão neste dispositivo, por isso não foram pesquisadas.",
+      "inRoom": "Pesquise dentro de uma sala para ir mais longe.",
+      "older": "Pesquisar mensagens mais antigas",
+      "undecryptable_one": "{{count}} mensagem não pode ser descriptografada, por isso não foi pesquisada.",
+      "undecryptable_other": "{{count}} mensagens não podem ser descriptografadas, por isso não foram pesquisadas.",
+      "serverFailed": "O servidor não respondeu. Apenas as mensagens neste dispositivo foram pesquisadas."
+    }
   },
   "explore": {
     "title": "Explorar",

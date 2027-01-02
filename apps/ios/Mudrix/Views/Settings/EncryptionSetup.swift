@@ -168,15 +168,12 @@ struct EncryptionSetupScreen: View {
     @ObservedObject var model: EncryptionSetupModel
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
-    @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedDevice = ""
     @State private var hasOtherVerifiedSession = false
     @State private var verification: VerificationModel?
     @State private var showRecoveryKeyEntry = false
     @State private var confirmReset = false
     @State private var confirmSkip = false
     @State private var confirmLogout = false
-
-    static let skippedKey = "verifySkippedDevice"
 
     private var hasRecoveryKey: Bool {
         session.encryption?.recovery == "enabled" || session.encryption?.recovery == "incomplete"
@@ -220,7 +217,7 @@ struct EncryptionSetupScreen: View {
                             .disabled(model.busy)
                             .confirmationDialog(String(localized: "verification.session.skipConfirmTitle"), isPresented: $confirmSkip, titleVisibility: .visible) {
                                 Button(String(localized: "verification.session.skipConfirm"), role: .destructive) {
-                                    skippedDevice = session.deviceId ?? ""
+                                    session.choose(.skipped)
                                 }
                                 Button(String(localized: "common.cancel"), role: .cancel) {}
                             } message: {

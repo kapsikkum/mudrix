@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlusIcon, XIcon, InfoIcon } from '@phosphor-icons/react';
 import { useAtom, useSetAtom } from 'jotai';
+import type { MudrixClient } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { ToggleRow } from '@/app/components/Toggle';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -12,6 +13,9 @@ import {
   settingsPageAtom,
 } from '@/app/store/atoms';
 import { requestNotificationPermission } from '@/app/hooks/useNotifications';
+import { useWebPushOn } from '@/app/hooks/useWebPush';
+import { disableWebPush, enableWebPush } from '@/client/webPush';
+import { webPushPossible } from '@/client/webPushStore';
 import { getErrorMessage } from '@/util/error';
 import { Select } from '@/app/components/Select';
 import { isTouchDevice } from '@/util/touch';
@@ -35,6 +39,66 @@ import {
 } from './accountNotifications';
 
 const LEVELS: NotifRowLevel[] = ['off', 'on', 'noisy'];
+
+/** Notifications with no tab open. Only there when the homeserver and the browser can do it. */
+function ClosedPushRow({ client }: { client: MudrixClient }) {
+  const { t } = useTranslation();
+  const on = useWebPushOn(client);
+  const setNotificationBanners = useSetAtom(notificationBannersAtom);
+  const [offered, setOffered] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!webPushPossible()) return;
+    let cancelled = false;
+    client.webPushKey().then(
+      (key) => !cancelled && setOffered(key !== null),
+      () => {}
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  const change = async (next: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!next) {
+        await disableWebPush(client);
+      } else if ((await requestNotificationPermission()) === 'granted') {
+        // Pushes follow the banners: without them, this would be switched off again
+        setNotificationBanners(true);
+        await enableWebPush(client);
+      } else {
+        setError(t('settings.notifications.closedPushBlocked'));
+      }
+    } catch (err) {
+      setError(next ? t('settings.notifications.closedPushFailed') : getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!offered && !on) return null;
+  return (
+    <>
+      <ToggleRow
+        label={t('settings.notifications.closedPush')}
+        description={t('settings.notifications.closedPushNote')}
+        checked={on}
+        disabled={busy}
+        onChange={(next) => void change(next)}
+      />
+      {error && (
+        <p className={css.errorText} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
 export function Notifications() {
   const { t } = useTranslation();
@@ -176,6 +240,7 @@ export function Notifications() {
             }}
           />
         )}
+        <ClosedPushRow client={client} />
       </div>
 
       <div className={layoutCss.divider} />

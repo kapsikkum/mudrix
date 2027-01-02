@@ -13,6 +13,7 @@ use matrix_sdk::{
             state::get_state_events,
         },
         events::{
+            beacon_info::OriginalSyncBeaconInfoEvent,
             poll::{
                 start::OriginalSyncPollStartEvent,
                 unstable_start::OriginalSyncUnstablePollStartEvent,
@@ -36,7 +37,7 @@ use matrix_sdk_crypto::store::types::RoomKeyInfo;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{rooms::parse_room_id, Error, MudrixClient, Result};
+use crate::{live_location::BEACON_INFO_TYPES, rooms::parse_room_id, Error, MudrixClient, Result};
 
 /// A message found by search
 #[derive(Clone, Debug, Serialize)]
@@ -44,8 +45,15 @@ use crate::{rooms::parse_room_id, Error, MudrixClient, Result};
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub room_id: String,
+    /// Also for rooms the room list leaves out, like upgraded ones. Names and avatars are only
+    /// filled in by `watchMessageSearch`
+    pub room_name: Option<String>,
     pub event_id: String,
+    /// The first message of the thread this one is in
+    pub thread_root: Option<String>,
     pub sender: String,
+    pub sender_name: Option<String>,
+    pub sender_avatar: Option<String>,
     /// Per-message profile (MSC4144) the message was sent with
     pub persona: Option<crate::PersonaView>,
     pub body: String,
@@ -100,6 +108,8 @@ pub enum NotificationKind {
     Voice,
     File,
     Location,
+    /// Started sharing where they are for a while
+    LiveLocation,
     Sticker,
     Poll,
     Invite,
@@ -343,19 +353,7 @@ impl MudrixClient {
             .into_iter()
             .filter_map(|result| {
                 let event: Value = result.result?.deserialize_as().ok()?;
-                let content = event.get("content")?;
-                let persona = crate::persona::persona_in(Some(content));
-                Some(SearchHit {
-                    room_id: event.get("room_id")?.as_str()?.to_owned(),
-                    event_id: event.get("event_id")?.as_str()?.to_owned(),
-                    sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: crate::content::preview_body(
-                        content,
-                        persona.as_ref().and_then(crate::PersonaView::fallback_name),
-                    )?,
-                    persona,
-                    timestamp: event.get("origin_server_ts")?.as_u64()?,
-                })
+                crate::message_search::hit(event.get("room_id")?.as_str()?, &event, None)
             })
             .collect();
         Ok(SearchResults {
@@ -526,6 +524,19 @@ impl MudrixClient {
                 }
             },
         );
+        let live_locations = sender.clone();
+        let live_location_handle = self.sdk().add_event_handler(
+            move |_: OriginalSyncBeaconInfoEvent, room: Room, raw: RawEvent| {
+                let live_locations = live_locations.clone();
+                async move {
+                    let _ = live_locations.unbounded_send(Incoming::Message(
+                        room,
+                        Raw::from_json(raw.0),
+                        None,
+                    ));
+                }
+            },
+        );
         let encrypted_handle = self.sdk().add_event_handler(
             move |_: OriginalSyncRoomEncryptedEvent, room: Room, raw: RawEvent| {
                 let sender = sender.clone();
@@ -541,6 +552,7 @@ impl MudrixClient {
             self.sdk().event_handler_drop_guard(sticker_handle),
             self.sdk().event_handler_drop_guard(poll_handle),
             self.sdk().event_handler_drop_guard(unstable_poll_handle),
+            self.sdk().event_handler_drop_guard(live_location_handle),
         );
         let keys = match self.sdk().encryption().room_keys_received_stream().await {
             Some(stream) => Box::pin(stream)
@@ -746,6 +758,12 @@ pub(crate) async fn notification_for(
         "m.room.message" => message_kind(event.get("content")?),
         "m.sticker" => NotificationKind::Sticker,
         "m.poll.start" | "org.matrix.msc3381.poll.start" => NotificationKind::Poll,
+        beacon_info if BEACON_INFO_TYPES.contains(&beacon_info) => {
+            if event.pointer("/content/live").and_then(Value::as_bool) != Some(true) {
+                return None;
+            }
+            NotificationKind::LiveLocation
+        }
         _ => return None,
     };
     let sender = event.get("sender")?.as_str()?;
@@ -772,10 +790,12 @@ pub(crate) async fn notification_for(
             tweak(&|t| matches!(t, Tweak::Highlight(HighlightTweakValue::Yes))),
             tweak(&|t| matches!(t, Tweak::Sound(_))),
         )
-    } else if kind == NotificationKind::Sticker
-        && as_message_actions(room, &event)
-            .await
-            .is_some_and(|actions| actions.iter().any(Action::should_notify))
+    } else if matches!(
+        kind,
+        NotificationKind::Sticker | NotificationKind::LiveLocation
+    ) && as_message_actions(room, &event)
+        .await
+        .is_some_and(|actions| actions.iter().any(Action::should_notify))
     {
         (false, true)
     } else if is_reply_to(room, content, own_user).await && !is_muted(room).await {

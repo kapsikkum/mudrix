@@ -31,6 +31,7 @@
     "hide": "Masquer",
     "show": "Afficher",
     "newMessage": "Nouveau message",
+    "newActivity": "Nouvelle activité",
     "newDm": "Nouveau MP",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "A envoyé un autocollant",
@@ -2731,6 +2732,10 @@
       "notificationSoundsNote": "Joue un son lorsqu'une notification arrive",
       "notificationBanners": "Bannières de notification",
       "notificationBannersNote": "Afficher les notifications du bureau",
+      "closedPush": "Me notifier quand Mudrix est fermé",
+      "closedPushNote": "Mudrix peut vous notifier sans onglet ouvert, grâce au service push de votre navigateur. Le texte du message n'est jamais envoyé par ce moyen.",
+      "closedPushBlocked": "Votre navigateur bloque les notifications de Mudrix. Autorisez-les dans les paramètres du navigateur pour ce site.",
+      "closedPushFailed": "Impossible de l'activer. Vérifiez que votre navigateur autorise les messages push, puis réessayez.",
       "messagesLabel": "Messages",
       "silentChannel": "Notifications silencieuses",
       "dms": "Messages privés",
@@ -3255,6 +3260,7 @@
     "setupOverwritesConfirm": "Le chiffrement est déjà configuré pour votre compte. Créer ici une nouvelle clé de récupération et une nouvelle identité de signature croisée remplacera l'existant, et vos autres appareils pourraient perdre l'accès à vos messages chiffrés. Si possible, restaurez ou vérifiez plutôt. Continuer avec une nouvelle configuration ?",
     "session": {
       "title": "Vérifier cette session",
+      "dismissReminder": "Ignorer le rappel de vérification",
       "body": "Confirmez votre identité pour lire vos messages chiffrés. D'ici là, les applications des autres ne partageront pas les clés des messages avec cette session.",
       "useOtherDevice": "Utiliser un autre appareil",
       "useRecoveryKey": "Utiliser la clé de récupération",
@@ -3326,7 +3332,16 @@
     "thisRoom": "Rechercher dans ce salon",
     "searchingOlder": "Recherche dans les messages plus anciens…",
     "roomsAndDms": "Salons et MP",
-    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les paramètres d'un salon."
+    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les paramètres d'un salon.",
+    "reach": {
+      "since": "Tous les messages depuis {{date}} ont été parcourus. Les plus anciens ne sont pas tous sur cet appareil.",
+      "unknown": "Certains messages plus anciens ne sont pas sur cet appareil et n'ont donc pas été parcourus.",
+      "inRoom": "Lance la recherche dans un salon pour remonter plus loin.",
+      "older": "Rechercher dans les messages plus anciens",
+      "undecryptable_one": "{{count}} message ne peut pas être déchiffré et n'a donc pas été parcouru.",
+      "undecryptable_other": "{{count}} messages ne peuvent pas être déchiffrés et n'ont donc pas été parcourus.",
+      "serverFailed": "Le serveur n'a pas répondu. Seuls les messages présents sur cet appareil ont été parcourus."
+    }
   },
   "explore": {
     "title": "Explorer",

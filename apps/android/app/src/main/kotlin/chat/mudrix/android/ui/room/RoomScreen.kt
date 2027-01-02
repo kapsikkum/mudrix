@@ -250,6 +250,7 @@ class MessageActions(
     val delete: (ChatEntry) -> Unit,
     val vote: (String, ChatEntry) -> Unit,
     val endPoll: (ChatEntry) -> Unit,
+    val stopLiveLocation: suspend () -> Unit = {},
     val roomId: String,
     val openProfile: (String) -> Unit,
     val openRoomLink: ((String) -> Unit)? = null,
@@ -454,7 +455,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
 
     /** Loads newer messages while the room shows the ones around the read marker */
     fun loadNewer() {
-        if (!positioned || opening || loadingNewer) return
+        if (!positioned || opening || jumping || loadingNewer) return
         loadingNewer = true
         scope.launch {
             try {
@@ -469,7 +470,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         timeline.start()
         withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
         if (notifier.opensAtMessage(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
-        val found = timeline.loadUntil(eventId)
+        val found = timeline.show(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
             CopyToast.show(L10n.format("timeline.messageNotFound"), CopyToast.Kind.note)
@@ -489,6 +490,18 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         highlightedId = entry.id
         delay(2000)
         highlightedId = null
+    }
+
+    fun startJump(eventId: String) {
+        jumping = true
+        scope.launch {
+            try {
+                jump(eventId)
+            } finally {
+                jumping = false
+            }
+            if (isAtBottom && !timeline.isLive) loadNewer()
+        }
     }
 
     DisposableEffect(timeline) {
@@ -528,13 +541,15 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
         // Clearing the request restarts this effect, which would cancel a jump run inside it
-        jumping = true
+        startJump(eventId)
+    }
+    LaunchedEffect(notifier.replyToFocus) {
+        val (root, eventId) = notifier.replyToFocus ?: return@LaunchedEffect
+        if (root != threadRoot) return@LaunchedEffect
+        notifier.replyToFocus = null
         scope.launch {
-            try {
-                jump(eventId)
-            } finally {
-                jumping = false
-            }
+            timeline.start()
+            if (!timeline.isOutsideThread(eventId)) startJump(eventId)
         }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
@@ -677,6 +692,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         delete = { entry -> deleting = entry },
         vote = { answer, entry -> scope.launch { timeline.vote(answer, entry) } },
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
+        stopLiveLocation = timeline::stopLiveLocation,
         roomId = room.id,
         openProfile = { profileUserId = it },
         openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator, room.id) },
@@ -700,7 +716,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                     onBack()
                     notifier.eventToFocus = room.id to eventId
                 } else {
-                    jump(eventId)
+                    startJump(eventId)
                 }
             }
         },
@@ -766,6 +782,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             onJumpToDate = { showJumpToDate = true }, onShowMedia = { showMedia = true }, onSearch = { showSearch = true },
             onShowMembers = { showMembers = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
+        LiveLocationBar(timeline.liveLocations, timeline::stopLiveLocation)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads, LocalAudioPlaybacks provides audioPlaybacks) {
             LazyColumn(
@@ -969,9 +986,14 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     if (showSearch) {
         WizardSheet(onDismiss = { showSearch = false }) {
             SheetPage {
-                RoomSearchScreen(room, client, { eventId ->
+                RoomSearchScreen(room, client, { eventId, root ->
                     showSearch = false
-                    scope.launch { jump(eventId) }
+                    if (root == null) {
+                        startJump(eventId)
+                    } else {
+                        notifier.replyToFocus = root to eventId
+                        navigator.push(Route.Thread(room.id, root))
+                    }
                 }, { showSearch = false })
             }
         }
@@ -986,7 +1008,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             roomId = room.id,
             onJump = { eventId ->
                 showJumpToDate = false
-                scope.launch { jump(eventId) }
+                startJump(eventId)
             },
             onDismiss = { showJumpToDate = false },
         )
@@ -1360,10 +1382,10 @@ private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> 
 }
 
 @Composable
-private fun dayText(day: Instant): String = when {
+private fun dayText(day: Instant, weekday: Boolean = false): String = when {
     Formats.isToday(day) -> tr("timeline.dateToday")
     Formats.isYesterday(day) -> tr("timeline.dateYesterday")
-    else -> Formats.longDate(day)
+    else -> Formats.longDate(day, weekday)
 }
 
 /** The day of the messages at the top, shown while you scroll */
@@ -1412,7 +1434,7 @@ private fun FloatingDate(listState: LazyListState, reversedItems: List<TimelineI
             exit = fadeOut(),
         ) {
             Text(
-                shownDay?.let { dayText(it) }.orEmpty(),
+                shownDay?.let { dayText(it, weekday = true) }.orEmpty(),
                 Modifier.floatingGlass().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textPrimary,
@@ -2322,6 +2344,7 @@ private fun MessageContent(
             kind.media.caption?.let { captionView(it, false)() }
         }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
+        is ChatEntry.Kind.LiveLocation -> LiveLocationMessageView(kind.share, actions?.stopLiveLocation)
         is ChatEntry.Kind.Poll -> PollMessageView(
             kind.poll,
             entry.isOwn,
@@ -3061,7 +3084,7 @@ private fun MessageMenu(
                     }
                 }
             }
-            if (entry.isContent && entry.kind !is ChatEntry.Kind.Redacted && entry.kind !is ChatEntry.Kind.Undecryptable) {
+            if (entry.canBeForwarded) {
                 item(tr("timeline.forward"), "arrow-circle-right") { actions.forward(entry) }
             }
             val mediaIds = entry.mediaEventIds()

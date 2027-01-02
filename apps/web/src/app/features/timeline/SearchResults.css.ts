@@ -1,9 +1,16 @@
 import { style } from '@vanilla-extract/css';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
 
 export const list = style({
+  position: 'absolute',
+  inset: 0,
+  overflowY: 'auto',
+  // Above what the messages stack themselves
+  zIndex: 1,
+  ...backdrop('secondary'),
   display: 'flex',
   flexDirection: 'column',
 });
@@ -76,10 +83,6 @@ export const status = style({
   fontSize: fontSize.rem90,
 });
 
-export const statusError = style({
-  color: vars.color.danger,
-});
-
 export const loadMore = style({
   margin: '12px auto',
   padding: '6px 14px',
@@ -101,11 +104,9 @@ export const loadMore = style({
   },
 });
 
-export const encryptedNote = style({
-  padding: '6px 16px',
+export const reach = style({
+  padding: '12px 16px 0',
+  textAlign: 'center',
+  color: vars.color.textMuted,
   fontSize: fontSize.rem80,
-  backgroundColor: vars.color.bgAccentGlow1,
-  color: vars.color.textSecondary,
-  borderBottom: `1px solid ${vars.color.border}`,
-  flexShrink: 0,
 });

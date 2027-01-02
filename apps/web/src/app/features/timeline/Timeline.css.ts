@@ -9,6 +9,15 @@ import { TYPING_INDICATOR_BAND_HEIGHT } from './composer/TypingIndicator.css';
 
 const TEXT_COLUMN_START = '64px';
 
+/** The timeline, with a search's results over it */
+export const timelineStack = style({
+  position: 'relative',
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+});
+
 export const timelineContainer = style({
   flex: 1,
   ...backdrop('secondary'),
@@ -2006,21 +2015,6 @@ export const tombstoneBannerBtn = style({
   },
 });
 
-export const searchBanner = style({
-  padding: '4px 16px',
-  fontSize: chatSize(0.8),
-  backgroundColor: vars.color.bgAccentGlow1,
-  color: vars.color.accent,
-  borderBottom: `1px solid ${vars.color.border}`,
-  flexShrink: 0,
-});
-
-export const searchMatchActive = style({
-  outline: `2px solid ${vars.color.accent}`,
-  outlineOffset: '-2px',
-  borderRadius: '4px',
-});
-
 const jumpFlashKeyframes = keyframes({
   '0%': { backgroundColor: vars.color.bgActive },
   '100%': { backgroundColor: 'transparent' },
@@ -2251,13 +2245,6 @@ export const callLineJoin = style({
   ':hover': {
     filter: 'brightness(1.1)',
   },
-});
-
-export const searchEmpty = style({
-  padding: '32px 16px',
-  textAlign: 'center',
-  color: vars.color.textMuted,
-  fontSize: chatSize(0.9),
 });
 
 globalStyle('blockquote', {

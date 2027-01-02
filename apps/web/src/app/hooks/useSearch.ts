@@ -1,15 +1,5 @@
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import type { TimelineItem } from './useTimeline';
 import { entryBody, entryHtml, entryMasked } from '@/app/features/timeline/message/entry';
-import { createLatestDebouncer, type LatestDebouncer } from './searchDebounce';
-
-export interface SearchState {
-  query: string;
-  matchIndices: number[]; // indices into the items array that match
-  activeMatch: number; // which match index is currently focused (0-based within matchIndices)
-}
-
-const EMPTY: SearchState = { query: '', matchIndices: [], activeMatch: 0 };
 
 export function itemMatchesQuery(item: TimelineItem, query: string): boolean {
   if (!query) return false;
@@ -29,101 +19,6 @@ export function itemMatchesQuery(item: TimelineItem, query: string): boolean {
     }
   }
   return false;
-}
-
-const DEBOUNCE_MS = 150;
-
-export function useSearch(items: TimelineItem[]) {
-  const [search, setSearch] = useState<SearchState>(EMPTY);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-
-  const debouncerRef = useRef<LatestDebouncer<string> | null>(null);
-  if (!debouncerRef.current) {
-    debouncerRef.current = createLatestDebouncer<string>(DEBOUNCE_MS, (query) => {
-      const matchIndices: number[] = [];
-      itemsRef.current.forEach((item, i) => {
-        if (itemMatchesQuery(item, query)) matchIndices.push(i);
-      });
-      setSearch({ query, matchIndices, activeMatch: 0 });
-    });
-  }
-  const debouncer = debouncerRef.current;
-
-  // A timer left pending by a closed search must not fire into the cleared state afterwards.
-  useEffect(() => () => debouncer.cancel(), [debouncer]);
-
-  const setQuery = useCallback(
-    (query: string) => {
-      if (!query.trim()) {
-        debouncer.cancel();
-        setSearch(EMPTY);
-        return;
-      }
-      debouncer.schedule(query);
-    },
-    [debouncer]
-  );
-
-  useEffect(() => {
-    const query = search.query;
-    if (!query.trim()) return;
-    const matchIndices: number[] = [];
-    items.forEach((item, i) => {
-      if (itemMatchesQuery(item, query)) matchIndices.push(i);
-    });
-    setSearch((prev) => {
-      if (prev.query !== query) return prev;
-      return {
-        query,
-        matchIndices,
-        activeMatch: Math.min(prev.activeMatch, Math.max(matchIndices.length - 1, 0)),
-      };
-    });
-  }, [items, search.query]);
-
-  const goToNext = useCallback(() => {
-    setSearch((prev) => {
-      if (!prev.matchIndices.length) return prev;
-      return {
-        ...prev,
-        activeMatch: (prev.activeMatch + 1) % prev.matchIndices.length,
-      };
-    });
-  }, []);
-
-  const goToPrev = useCallback(() => {
-    setSearch((prev) => {
-      if (!prev.matchIndices.length) return prev;
-      return {
-        ...prev,
-        activeMatch: (prev.activeMatch - 1 + prev.matchIndices.length) % prev.matchIndices.length,
-      };
-    });
-  }, []);
-
-  const clear = useCallback(() => {
-    debouncer.cancel();
-    setSearch(EMPTY);
-  }, [debouncer]);
-
-  const filteredItems = useMemo(() => {
-    if (!search.query.trim()) return items;
-    return search.matchIndices.flatMap((i) => items[i] ?? []);
-  }, [items, search.query, search.matchIndices]);
-
-  const activeItemIndex = search.matchIndices[search.activeMatch] ?? null;
-
-  return {
-    search,
-    filteredItems,
-    activeItemIndex,
-    setQuery,
-    goToNext,
-    goToPrev,
-    clear,
-    isSearching: !!search.query.trim(),
-  };
 }
 
 export function highlightQuery(
