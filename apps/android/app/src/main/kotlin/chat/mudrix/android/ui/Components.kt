@@ -792,7 +792,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
  * A row's time in a thread list: the web's relative labels while it is less than a week old, then the
  * date the date-format setting asks for (the device's own place in the preferences).
  */
-internal fun timeAgoText(millis: Long): String = when (val ago = DisplayFormats.timeAgo(millis, System.currentTimeMillis())) {
+internal fun timeAgoText(millis: Long, now: Long = System.currentTimeMillis()): String = when (val ago = DisplayFormats.timeAgo(millis, now)) {
     TimeAgo.Now -> L10n.format("time.justNow")
     is TimeAgo.Minutes -> L10n.plural("time.minutesAgo", ago.value.toInt(), ago.value.toInt())
     is TimeAgo.Hours -> L10n.plural("time.hoursAgo", ago.value.toInt(), ago.value.toInt())

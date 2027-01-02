@@ -250,6 +250,7 @@ class MessageActions(
     val delete: (ChatEntry) -> Unit,
     val vote: (String, ChatEntry) -> Unit,
     val endPoll: (ChatEntry) -> Unit,
+    val stopLiveLocation: suspend () -> Unit = {},
     val roomId: String,
     val openProfile: (String) -> Unit,
     val openRoomLink: ((String) -> Unit)? = null,
@@ -677,6 +678,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         delete = { entry -> deleting = entry },
         vote = { answer, entry -> scope.launch { timeline.vote(answer, entry) } },
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
+        stopLiveLocation = timeline::stopLiveLocation,
         roomId = room.id,
         openProfile = { profileUserId = it },
         openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator, room.id) },
@@ -766,6 +768,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             onJumpToDate = { showJumpToDate = true }, onShowMedia = { showMedia = true }, onSearch = { showSearch = true },
             onShowMembers = { showMembers = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
+        LiveLocationBar(timeline.liveLocations, timeline::stopLiveLocation)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads, LocalAudioPlaybacks provides audioPlaybacks) {
             LazyColumn(
@@ -2322,6 +2325,7 @@ private fun MessageContent(
             kind.media.caption?.let { captionView(it, false)() }
         }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
+        is ChatEntry.Kind.LiveLocation -> LiveLocationMessageView(kind.share, actions?.stopLiveLocation)
         is ChatEntry.Kind.Poll -> PollMessageView(
             kind.poll,
             entry.isOwn,
@@ -3061,7 +3065,7 @@ private fun MessageMenu(
                     }
                 }
             }
-            if (entry.isContent && entry.kind !is ChatEntry.Kind.Redacted && entry.kind !is ChatEntry.Kind.Undecryptable) {
+            if (entry.canBeForwarded) {
                 item(tr("timeline.forward"), "arrow-circle-right") { actions.forward(entry) }
             }
             val mediaIds = entry.mediaEventIds()
