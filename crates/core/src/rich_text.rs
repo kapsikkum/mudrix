@@ -254,6 +254,11 @@ fn blocks_of(children: impl Iterator<Item = NodeRef>) -> Vec<RichBlock> {
             continue;
         };
         flush(&mut pending, &mut blocks);
+        if let Some(formula) = bare_formula(&node) {
+            push(&mut pending, &RichSpan::default(), formula);
+            flush(&mut pending, &mut blocks);
+            continue;
+        }
         match tag.as_str() {
             "mx-reply" => {}
             "p" | "div" | "table" => blocks.extend(blocks_of(node.children())),
@@ -379,8 +384,31 @@ fn inlines(node: &NodeRef, style: &RichSpan, out: &mut Vec<RichSpan>) {
         }
         _ => {}
     }
+    if let Some(formula) = bare_formula(node) {
+        return push(out, &style, formula);
+    }
     for child in node.children() {
         inlines(&child, &style, out);
+    }
+}
+
+/// The source of a formula sent without the text that stands in for it, which would show nothing
+fn bare_formula(node: &NodeRef) -> Option<String> {
+    let formula = attr(node, "data-mx-maths")?;
+    (!node.children().any(|child| shows_something(&child))).then(|| formula.trim().to_owned())
+}
+
+fn shows_something(node: &NodeRef) -> bool {
+    match node.data() {
+        NodeData::Text(text) => !text.borrow().trim().is_empty(),
+        _ if name(node).as_deref() == Some("img") => {
+            emoticon_url(node).is_some()
+                || attr(node, "alt").is_some_and(|alt| !alt.trim().is_empty())
+        }
+        _ => {
+            attr(node, "data-mx-maths").is_some_and(|formula| !formula.trim().is_empty())
+                || node.children().any(|child| shows_something(&child))
+        }
     }
 }
 
@@ -704,6 +732,37 @@ mod tests {
         assert_eq!(spans[2].text, "@a:x");
         assert_eq!(spans[4].text, "@b:x");
         assert_eq!(spans[4].mention.as_deref(), Some("@b:x"));
+    }
+
+    fn plain(html: &str) -> Option<String> {
+        rich_blocks(&crate::content::sanitize(html)).map(|blocks| plain_text(&blocks))
+    }
+
+    #[test]
+    fn formulas_read_as_the_text_sent_with_them() {
+        assert_eq!(
+            plain(
+                r#"<b>So</b> <span data-mx-maths="\frac{a}{b}"><sup>a</sup>/<sub>b</sub></span>.<div data-mx-maths="x^2"><code>x^2</code></div>"#
+            )
+            .as_deref(),
+            Some("So a/b.\nx^2\n")
+        );
+    }
+
+    #[test]
+    fn formulas_without_a_text_read_as_their_source() {
+        assert_eq!(
+            plain(
+                r#"<b>So</b> <span data-mx-maths="\alpha"> </span>!<div data-mx-maths="x^2"><img src="mxc://a/b"></div>"#
+            )
+            .as_deref(),
+            Some("So \\alpha!\nx^2\n")
+        );
+        assert_eq!(
+            plain(r#"<b>So</b> <span data-mx-spoiler><span data-mx-maths="\alpha"></span></span>"#)
+                .as_deref(),
+            Some("So [Spoiler]\n")
+        );
     }
 
     #[test]

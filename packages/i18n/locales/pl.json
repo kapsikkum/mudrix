@@ -41,6 +41,7 @@
     "voiceNotification": "Wysłano wiadomość głosową",
     "fileNotification": "Wysłano plik",
     "locationNotification": "Udostępniono lokalizację",
+    "liveLocationNotification": "Udostępniono lokalizację na żywo",
     "pollNotification": "Ankieta: {{question}}",
     "inviteNotification": "{{name}} zaprasza cię",
     "friendRequestNotification": "Zaproszenie do znajomych od {{name}}",
@@ -321,7 +322,8 @@
       "file": "Plik",
       "sticker": "Naklejka",
       "poll": "Ankieta",
-      "call": "Połączenie"
+      "call": "Połączenie",
+      "liveLocation": "Lokalizacja na żywo"
     }
   },
   "room": {
@@ -1248,6 +1250,7 @@
       "permissionDenied": "Odmówiono dostępu do mikrofonu. Sprawdź uprawnienia przeglądarki.",
       "unsupported": "Wiadomości głosowe nie są obsługiwane w tej przeglądarce.",
       "failed": "Nie udało się rozpocząć nagrywania",
+      "tooShort": "Nagranie było zbyt krótkie",
       "retry": "Spróbuj ponownie",
       "pause": "Wstrzymaj nagrywanie",
       "resume": "Wznów nagrywanie",
@@ -1255,7 +1258,8 @@
       "cancel": "Odrzuć nagranie",
       "send": "Wyślij wiadomość głosową",
       "sendFailed": "Nie udało się wysłać wiadomości głosowej: {{error}}",
-      "playFailed": "Nie udało się odtworzyć nagrania: {{error}}"
+      "playFailed": "Nie udało się odtworzyć nagrania: {{error}}",
+      "micPermission": "Zezwól Mudrix na dostęp do mikrofonu w Ustawieniach, aby nagrywać wiadomości głosowe."
     },
     "favourites": "Ulubione",
     "noFavourites": "Brak ulubionych - kliknij gwiazdkę przy dowolnym GIF-ie, aby zobaczyć go tutaj",
@@ -1378,6 +1382,15 @@
     "locationShared": "Udostępniono lokalizację",
     "audioFile": "Plik audio",
     "openInOpenStreetMap": "Zobacz w OpenStreetMap",
+    "liveLocation": {
+      "title": "Lokalizacja na żywo",
+      "until": "Na żywo do {{time}}",
+      "updated": "Zaktualizowano {{time}}",
+      "waiting": "Oczekiwanie na pierwszą lokalizację…",
+      "ended": "Udostępnianie lokalizacji na żywo zakończone",
+      "stop": "Zakończ udostępnianie",
+      "stopFailed": "Nie udało się zakończyć udostępniania lokalizacji: {{error}}"
+    },
     "couldNotDecrypt": "Nie udało się odszyfrować tej wiadomości na tym urządzeniu",
     "mediaLoadFailed": "Nie udało się wczytać tego pliku",
     "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",
@@ -4072,5 +4085,34 @@
     "starting": "Rozpoczynanie…",
     "saved": "Zapisano w folderze Pobrane",
     "showInFolderFailed": "Nie udało się pokazać pliku: {{error}}"
+  },
+  "errors": {
+    "title": "Coś poszło nie tak",
+    "inviteTitle": "Nie udało się wysłać zaproszenia",
+    "actionFailedTitle": "Nie udało się wykonać działania",
+    "okay": "Okej",
+    "generic": "Coś poszło nie tak. Spróbuj ponownie.",
+    "network": "Nie udało się połączyć z serwerem. Sprawdź połączenie z internetem i spróbuj ponownie.",
+    "serverUnavailable": "Serwer chwilowo nie odpowiada. Spróbuj ponownie za chwilę.",
+    "forbidden": "Nie masz uprawnień, aby to zrobić.",
+    "forbiddenInvite": "Nie masz uprawnień do zapraszania osób do tego pokoju.",
+    "forbiddenKick": "Nie masz uprawnień do wyrzucania członków z tego pokoju.",
+    "forbiddenBan": "Nie masz uprawnień do banowania członków w tym pokoju.",
+    "forbiddenPost": "Nie masz uprawnień do wysyłania wiadomości w tym pokoju.",
+    "forbiddenSettings": "Nie masz uprawnień do zmiany ustawień tego pokoju.",
+    "forbiddenRedact": "Nie masz uprawnień do usunięcia tej wiadomości.",
+    "inviteBlocked": "Ta osoba obecnie nie przyjmuje zaproszeń.",
+    "alreadyInRoom": "Ta osoba jest już w tym pokoju.",
+    "notInRoom": "Musisz dołączyć do tego pokoju, aby to zrobić.",
+    "userNotFound": "Nie znaleźliśmy tego użytkownika. Sprawdź identyfikator i spróbuj ponownie.",
+    "notFound": "Nie znaleźliśmy tego, czego szukasz.",
+    "rateLimited": "Robisz to zbyt szybko. Poczekaj chwilę i spróbuj ponownie.",
+    "tooLarge": "Ten plik lub żądanie jest za duże dla tego serwera.",
+    "invalidId": "To nie wygląda na prawidłowy identyfikator Matrix (np. @uzytkownik:serwer.org).",
+    "invalidCredentials": "Nieprawidłowa nazwa użytkownika lub hasło.",
+    "userDeactivated": "To konto zostało dezaktywowane.",
+    "roomInUse": "Ten adres pokoju jest już zajęty. Wypróbuj inną nazwę.",
+    "unsupportedByServer": "Twój serwer domowy nie obsługuje tej funkcji.",
+    "showDetails": "Szczegóły techniczne"
   }
 }

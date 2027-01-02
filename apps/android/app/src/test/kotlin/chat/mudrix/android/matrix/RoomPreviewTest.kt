@@ -16,6 +16,7 @@ class RoomPreviewTest {
         sticker = "Sticker",
         poll = "Poll",
         call = "Call",
+        liveLocation = "Live location",
         newMessage = "New message",
     )
 
@@ -58,6 +59,7 @@ class RoomPreviewTest {
         assertEquals("Sticker", line(isDirect = true, LastMessageKind.sticker))
         assertEquals("Poll", line(isDirect = true, LastMessageKind.poll))
         assertEquals("Call", line(isDirect = true, LastMessageKind.call))
+        assertEquals("Live location", line(isDirect = true, LastMessageKind.liveLocation))
         assertEquals("Alice: Photo", line(isDirect = false, LastMessageKind.image, sender = "Alice"))
         assertEquals("You: Photo", line(isDirect = false, LastMessageKind.image, own = true))
     }
