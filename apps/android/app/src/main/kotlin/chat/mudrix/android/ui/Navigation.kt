@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -321,7 +323,7 @@ fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, 
     }
 }
 
-/** Asks before something destructive */
+/** Asks before something destructive; without a [dismissLabel] there is only one button */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -330,12 +332,13 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     message: String? = null,
     destructive: Boolean = true,
+    dismissLabel: String? = tr("common.cancel"),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = theme.bgTertiary,
         title = { Text(title, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-        text = message?.let { { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) } },
+        text = message?.let { { Text(it, Modifier.verticalScroll(rememberScrollState()), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) } },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
@@ -344,9 +347,11 @@ fun ConfirmDialog(
                 Text(confirmLabel, color = if (destructive) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
+        dismissButton = dismissLabel?.let {
+            {
+                TextButton(onClick = onDismiss) {
+                    Text(it, color = theme.control, style = wizardFont(WZ.FontSize.lg))
+                }
             }
         },
     )

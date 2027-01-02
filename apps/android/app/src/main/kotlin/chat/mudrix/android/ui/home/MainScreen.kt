@@ -90,6 +90,7 @@ import chat.mudrix.android.matrix.ensureMudrixUserFlag
 import chat.mudrix.android.matrix.SettingsSyncer
 import chat.mudrix.android.matrix.SidebarSelection
 import chat.mudrix.android.matrix.SpaceRail
+import chat.mudrix.android.matrix.SpaceUpgrades
 import chat.mudrix.android.matrix.UnreadState
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.unreadCount
@@ -97,6 +98,7 @@ import chat.mudrix.android.ui.composer.GIF_FAVOURITES_LEGACY_KEY
 import chat.mudrix.android.ui.composer.composerDefaults
 import chat.mudrix.android.ui.ConnectionBanner
 import chat.mudrix.android.ui.CopyToastView
+import chat.mudrix.android.ui.people.SpaceUpgradeResult
 import chat.mudrix.android.ui.people.UserProfileSheet
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
@@ -226,6 +228,22 @@ fun MainScreen(roomList: RoomListModel) {
         tab = Tab.spaces
         paths[Tab.spaces] = listOf(Route.Space(spaceId))
         RailSelectionStore.save(context, spaceId)
+    }
+
+    // Joining an upgraded space's replacement leads there, with what this device keeps for the old one
+    val replacedSpaces = remember(roomList.allSpaces) { SpaceUpgrades.replaced(roomList.allSpaces) }
+    LaunchedEffect(replacedSpaces) {
+        if (replacedSpaces.isEmpty()) return@LaunchedEffect
+        paths.keys.toList().forEach { key ->
+            paths[key] = paths[key].orEmpty().map { route -> (route as? Route.Space)?.let { replacedSpaces[it.id] }?.let(Route::Space) ?: route }
+        }
+        RailSelectionStore.load(context)?.let { replacedSpaces[it] }?.let { RailSelectionStore.save(context, it) }
+        val lists = context.getSharedPreferences("room_list", android.content.Context.MODE_PRIVATE)
+        for (name in listOf("collapsed", "expanded")) {
+            val keys = lists.getStringSet(name, emptySet()).orEmpty()
+            val followed = SpaceUpgrades.followKeys(keys, replacedSpaces)
+            if (followed != keys) lists.edit().putStringSet(name, followed).apply()
+        }
     }
 
     fun select(item: Tab) {
@@ -586,6 +604,7 @@ fun MainScreen(roomList: RoomListModel) {
         }
 
         if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false }, onOpenChat = { show(it) })
+        SpaceUpgradeResult()
         whatsNew?.let { entry ->
             chat.mudrix.android.ui.settings.WhatsNewSheet(entry) {
                 chat.mudrix.android.ui.settings.WhatsNew.markSeen(context, entry)
