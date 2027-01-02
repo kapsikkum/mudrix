@@ -54,7 +54,7 @@ object ThemeDerive {
     fun contrastRatio(a: Color, b: Color): Double {
         val la = luminance(hexOf(a))
         val lb = luminance(hexOf(b))
-        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
     }
 
     /** [a] mixed toward [b] by [t] (0..1), on opaque colours */
