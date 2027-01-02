@@ -21,8 +21,10 @@ struct RoomListScreen: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @ObservedObject private var mudrix = MudrixRoomStates.shared
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var session: MatrixSession
     @State private var search = ""
     @State private var searchOpen = false
+    @State private var searchActive = false
     @State private var showSort = false
     @FocusState private var searchFocused: Bool
     @State private var leaving: RoomSummary?
@@ -167,9 +169,13 @@ struct RoomListScreen: View {
         .overlay {
             if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                 GlobalSearchResults(roomList: roomList, query: search)
+            } else if searchActive || (dmPane && searchOpen) {
+                RecentSearchesView(userId: session.userId) { search = $0 }
             }
         }
-        .modifier(ListSearch(text: $search, enabled: !dmPane))
+        .modifier(ListSearch(text: $search, active: $searchActive, enabled: !dmPane) {
+            RecentSearches.add(search, for: session.userId)
+        })
         .toolbar {
             if !dmPane {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -810,13 +816,16 @@ private struct RoundToolButton: View {
 /// The list's own search bar, left out of the Direct Messages pane (its header has a search button instead)
 private struct ListSearch: ViewModifier {
     @Binding var text: String
+    @Binding var active: Bool
     let enabled: Bool
+    let onSubmit: () -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
-            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
+            content.searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always),
                                prompt: Text(String(localized: "nav.searchPlaceholder")))
+                .onSubmit(of: .search, onSubmit)
         } else {
             content
         }
@@ -863,6 +872,7 @@ struct RoomRow: View {
                           sticker: String(localized: "room.preview.sticker"),
                           poll: String(localized: "timeline.poll.title"),
                           call: String(localized: "room.preview.call"),
+                          liveLocation: String(localized: "nav.preview.liveLocation"),
                           newMessage: String(localized: "common.newMessage"))
     }
 
@@ -946,7 +956,8 @@ struct RoomRow: View {
             }
             Spacer(minLength: 6)
             if !voice && !room.isVoice, let last = room.lastActivity {
-                RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+                RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000),
+                         unread: UnreadState(unread: hasUnread, mentions: mentions))
             }
             if muted {
                 Image("ph-bell-slash-regular")
@@ -984,15 +995,24 @@ struct RoomRow: View {
 /// Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight
 private struct RoomTime: View {
     let date: Date
+    let unread: UnreadState
     @State private var today = Calendar.current.startOfDay(for: .now)
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.onNameplate) private var onNameplate
     @Environment(\.theme) private var theme
 
+    private var color: Color {
+        // Nameplate art can be any brightness, so the white haloed time stays
+        if onNameplate { return .white }
+        if unread.mention { return theme.mentionTimeColor }
+        if unread.unread { return theme.unreadTimeColor }
+        return theme.textMuted
+    }
+
     var body: some View {
         Text(verbatim: Formats.recent(date, prefs.dateFormat, prefs.timeFormat))
             .font(.wizard(WZ.FontSize.sm))
-            .foregroundStyle(onNameplate ? .white : theme.textMuted)
+            .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
             .modifier(NameplateTextHalo())

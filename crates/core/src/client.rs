@@ -309,6 +309,7 @@ pub struct MudrixClient {
     /// Serializes `start_dm` opens on this account and remembers DMs created this
     /// session while their `m.direct` entry is still syncing (see `rooms`)
     pub(crate) dm_opens: crate::rooms::DmOpenState,
+    pub(crate) space_upgrades: crate::space_upgrade::SpaceUpgrades,
 }
 
 impl MudrixClient {
@@ -426,6 +427,7 @@ impl MudrixClient {
             catch_ups: Default::default(),
             friends: Default::default(),
             dm_opens: Default::default(),
+            space_upgrades: Default::default(),
         }
     }
 

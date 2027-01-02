@@ -31,6 +31,7 @@
     "hide": "Ukryj",
     "show": "Pokaż",
     "newMessage": "Nowa wiadomość",
+    "newActivity": "Nowa aktywność",
     "newDm": "Nowa wiadomość prywatna",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Wysłano naklejkę",
@@ -40,6 +41,7 @@
     "voiceNotification": "Wysłano wiadomość głosową",
     "fileNotification": "Wysłano plik",
     "locationNotification": "Udostępniono lokalizację",
+    "liveLocationNotification": "Udostępniono lokalizację na żywo",
     "pollNotification": "Ankieta: {{question}}",
     "inviteNotification": "{{name}} zaprasza cię",
     "friendRequestNotification": "Zaproszenie do znajomych od {{name}}",
@@ -320,7 +322,8 @@
       "file": "Plik",
       "sticker": "Naklejka",
       "poll": "Ankieta",
-      "call": "Połączenie"
+      "call": "Połączenie",
+      "liveLocation": "Lokalizacja na żywo"
     }
   },
   "room": {
@@ -1156,7 +1159,37 @@
     "settingsTitle": "Ustawienia przestrzeni",
     "addSpace": "Dodaj przestrzeń",
     "addSpaceHint": "Pogrupuj pokoje społeczności, zespołu lub projektu.",
-    "joinHint": "Wklej link z zaproszeniem lub adres przestrzeni albo pokoju."
+    "joinHint": "Wklej link z zaproszeniem lub adres przestrzeni albo pokoju.",
+    "upgrade": {
+      "title": "Ulepsz przestrzeń",
+      "note": "Przenosi przestrzeń do nowszej wersji pokoi Matrix, której wymagają nowsze funkcje i poprawki.",
+      "version": "Nowa wersja",
+      "recommended": "{{version}} (zalecana)",
+      "confirmTitle": "Ulepszyć „{{name}}” do wersji {{version}}?",
+      "confirm": "Jej miejsce zajmie nowa przestrzeń z tymi samymi pokojami, rolami, ustawieniami i banami. Ta przestrzeń zostanie potem zamknięta na stałe. Tego nie można cofnąć.",
+      "confirmMembers": "Nikt nie zostanie przeniesiony automatycznie: każdy musi sam dołączyć do nowej przestrzeni. Później możesz wysłać zaproszenia.",
+      "confirmOwner": "W tej wersji osoba, która ulepsza przestrzeń, zostaje jej właścicielem na stałe. Nikt nie może ci tego później odebrać.",
+      "confirmOutOfReach": "Nie możesz ich zmienić, więc nadal będą wskazywać starą przestrzeń: {{names}}",
+      "running": "Trwa ulepszanie tej przestrzeni. Nie zamykaj Mudrix, dopóki się nie skończy.",
+      "done": "Przestrzeń została ulepszona",
+      "incomplete": "Nie wszystko udało się przenieść",
+      "notMoved": "Nie udało się przenieść: {{names}}",
+      "outOfReach": "Nadal wskazują starą przestrzeń: {{names}}",
+      "inviteTitle": "Zaprosić członków?",
+      "invite": "Liczba osób ze starej przestrzeni, które możesz zaprosić: {{number}}. Każda z nich sama zdecyduje, czy dołączyć.",
+      "inviteAction": "Zaproś wszystkich",
+      "invited": "Wysłano zaproszenia",
+      "inviteFailed": "Liczba osób, których nie udało się zaprosić: {{number}}",
+      "moved": "Ta przestrzeń ma nową wersję. Dołącz do niej, aby być na bieżąco. Jeśli nie możesz dołączyć, poproś administratora o zaproszenie.",
+      "unfinished": "Ulepszanie tej przestrzeni zatrzymało się w połowie. Dla jej członków nic się jeszcze nie zmieniło.",
+      "finishing": "To jest nowa przestrzeń, ale nie wszystko zostało tu jeszcze przeniesione.",
+      "discard": "Anuluj ulepszanie",
+      "discardConfirm": "Nieukończona nowa przestrzeń zostanie usunięta, a ta pozostanie bez zmian.",
+      "unused": "Ta kopia została po ulepszaniu i nikt jej nie używa. Możesz ją opuścić.",
+      "stopped": "Ulepszanie zostało przerwane: {{error}}. Możesz spróbować ponownie w dowolnej chwili.",
+      "errorRunning": "Inny administrator lub inne urządzenie właśnie ulepsza tę przestrzeń. Spróbuj ponownie za kilka minut.",
+      "errorUpgraded": "Ktoś inny już ulepszył tę przestrzeń."
+    }
   },
   "composer": {
     "showKeyboard": "Pokaż klawiaturę",
@@ -1382,6 +1415,15 @@
     "locationShared": "Udostępniono lokalizację",
     "audioFile": "Plik audio",
     "openInOpenStreetMap": "Zobacz w OpenStreetMap",
+    "liveLocation": {
+      "title": "Lokalizacja na żywo",
+      "until": "Na żywo do {{time}}",
+      "updated": "Zaktualizowano {{time}}",
+      "waiting": "Oczekiwanie na pierwszą lokalizację…",
+      "ended": "Udostępnianie lokalizacji na żywo zakończone",
+      "stop": "Zakończ udostępnianie",
+      "stopFailed": "Nie udało się zakończyć udostępniania lokalizacji: {{error}}"
+    },
     "couldNotDecrypt": "Nie udało się odszyfrować tej wiadomości na tym urządzeniu",
     "mediaLoadFailed": "Nie udało się wczytać tego pliku",
     "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",
@@ -2841,6 +2883,10 @@
       "notificationSoundsNote": "Odtwarzaj dźwięk, gdy przyjdzie powiadomienie",
       "notificationBanners": "Banery powiadomień",
       "notificationBannersNote": "Pokazuj powiadomienia na pulpicie",
+      "closedPush": "Powiadamiaj, gdy Mudrix jest zamknięty",
+      "closedPushNote": "Mudrix może powiadamiać Cię bez otwartej karty, przez usługę push przeglądarki. Treść wiadomości nigdy nie jest wysyłana tą drogą.",
+      "closedPushBlocked": "Przeglądarka blokuje powiadomienia Mudrix. Zezwól na nie w ustawieniach przeglądarki dla tej witryny.",
+      "closedPushFailed": "Nie udało się tego włączyć. Sprawdź, czy przeglądarka zezwala na wiadomości push, i spróbuj ponownie.",
       "messagesLabel": "Wiadomości",
       "silentChannel": "Ciche powiadomienia",
       "dms": "Wiadomości bezpośrednie",
@@ -3369,6 +3415,7 @@
     "setupOverwritesConfirm": "Twoje konto ma już skonfigurowane szyfrowanie. Utworzenie tutaj nowego klucza odzyskiwania i tożsamości podpisywania krzyżowego zastąpi obecne, a pozostałe urządzenia mogą stracić dostęp do zaszyfrowanych wiadomości. Jeśli to możliwe, przywróć dane lub zweryfikuj sesję. Kontynuować z nową konfiguracją?",
     "session": {
       "title": "Zweryfikuj tę sesję",
+      "dismissReminder": "Odrzuć przypomnienie o weryfikacji",
       "body": "Potwierdź, że to Ty, aby czytać zaszyfrowane wiadomości. Do tego czasu aplikacje innych osób nie będą udostępniać tej sesji kluczy wiadomości.",
       "useOtherDevice": "Użyj innego urządzenia",
       "useRecoveryKey": "Użyj klucza odzyskiwania",
@@ -3440,7 +3487,18 @@
     "thisRoom": "Szukaj w tym pokoju",
     "searchingOlder": "Przeszukiwanie starszych wiadomości…",
     "roomsAndDms": "Pokoje i wiadomości bezpośrednie",
-    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w ustawieniach pokoju."
+    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w ustawieniach pokoju.",
+    "reach": {
+      "since": "Przeszukano wszystkie wiadomości od {{date}}. Nie wszystkie starsze są na tym urządzeniu.",
+      "unknown": "Niektórych starszych wiadomości nie ma na tym urządzeniu, więc nie zostały przeszukane.",
+      "inRoom": "Aby sięgnąć dalej wstecz, szukaj wewnątrz pokoju.",
+      "older": "Przeszukaj starsze wiadomości",
+      "undecryptable_one": "Nie można odszyfrować {{count}} wiadomości, więc nie została przeszukana.",
+      "undecryptable_other": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "undecryptable_few": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "undecryptable_many": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "serverFailed": "Serwer nie odpowiedział. Przeszukano tylko wiadomości na tym urządzeniu."
+    }
   },
   "explore": {
     "title": "Odkrywaj",

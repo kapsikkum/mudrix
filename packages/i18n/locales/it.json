@@ -31,6 +31,7 @@
     "hide": "Nascondi",
     "show": "Mostra",
     "newMessage": "Nuovo messaggio",
+    "newActivity": "Nuova attività",
     "newDm": "Nuovo MD",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Ha inviato uno sticker",
@@ -40,6 +41,7 @@
     "voiceNotification": "Ha inviato un messaggio vocale",
     "fileNotification": "Ha inviato un file",
     "locationNotification": "Ha condiviso una posizione",
+    "liveLocationNotification": "Ha condiviso la posizione in tempo reale",
     "pollNotification": "Sondaggio: {{question}}",
     "inviteNotification": "{{name}} ti ha invitato",
     "friendRequestNotification": "{{name}} ti ha inviato una richiesta di amicizia",
@@ -318,7 +320,8 @@
       "file": "File",
       "sticker": "Adesivo",
       "poll": "Sondaggio",
-      "call": "Chiamata"
+      "call": "Chiamata",
+      "liveLocation": "Posizione in tempo reale"
     }
   },
   "room": {
@@ -1124,7 +1127,37 @@
     "settingsTitle": "Impostazioni dello spazio",
     "addSpace": "Aggiungi uno spazio",
     "addSpaceHint": "Raggruppa le stanze per una community, un team o un progetto.",
-    "joinHint": "Incolla un link di invito o l'indirizzo di uno spazio o di una stanza."
+    "joinHint": "Incolla un link di invito o l'indirizzo di uno spazio o di una stanza.",
+    "upgrade": {
+      "title": "Aggiorna spazio",
+      "note": "Porta lo spazio a una versione più recente delle stanze Matrix, necessaria per nuove funzioni e correzioni.",
+      "version": "Nuova versione",
+      "recommended": "{{version}} (consigliata)",
+      "confirmTitle": "Aggiornare “{{name}}” alla versione {{version}}?",
+      "confirm": "Un nuovo spazio prende il suo posto, con le stesse stanze, gli stessi ruoli, impostazioni e ban. Questo spazio viene poi chiuso per sempre. L'operazione non si può annullare.",
+      "confirmMembers": "Nessuno viene spostato automaticamente: ognuno deve unirsi da sé al nuovo spazio. Potrai invitare i membri in seguito.",
+      "confirmOwner": "In questa versione chi aggiorna uno spazio ne è proprietario per sempre. Nessuno potrà toglierti questo ruolo.",
+      "confirmOutOfReach": "Non puoi modificare questi elementi, quindi continueranno a puntare al vecchio spazio: {{names}}",
+      "running": "Questo spazio è in fase di aggiornamento. Tieni aperto Mudrix fino alla fine.",
+      "done": "Spazio aggiornato",
+      "incomplete": "Non è stato possibile spostare tutto",
+      "notMoved": "Impossibile spostare: {{names}}",
+      "outOfReach": "Puntano ancora al vecchio spazio: {{names}}",
+      "inviteTitle": "Invitare i membri?",
+      "invite": "Persone del vecchio spazio che puoi invitare: {{number}}. Ognuna decide se unirsi.",
+      "inviteAction": "Invita tutti",
+      "invited": "Inviti inviati",
+      "inviteFailed": "Impossibile invitare: {{number}}",
+      "moved": "Questo spazio è passato a una nuova versione. Unisciti per restare al passo. Se non riesci a unirti, chiedi un invito a un amministratore.",
+      "unfinished": "L'aggiornamento di questo spazio si è fermato a metà. Per i membri non è ancora cambiato nulla.",
+      "finishing": "Questo è il nuovo spazio, ma non tutto è già stato spostato qui.",
+      "discard": "Annulla aggiornamento",
+      "discardConfirm": "Il nuovo spazio incompleto viene rimosso e questo resta com'è.",
+      "unused": "Questa copia è rimasta da un aggiornamento e nessuno la usa. Puoi uscirne.",
+      "stopped": "L'aggiornamento si è fermato: {{error}}. Puoi riprovare in qualsiasi momento.",
+      "errorRunning": "Un altro amministratore o dispositivo sta aggiornando questo spazio. Riprova tra qualche minuto.",
+      "errorUpgraded": "Qualcun altro ha già aggiornato questo spazio."
+    }
   },
   "composer": {
     "showKeyboard": "Mostra tastiera",
@@ -1350,6 +1383,15 @@
     "locationShared": "Ha condiviso una posizione",
     "audioFile": "File audio",
     "openInOpenStreetMap": "Visualizza su OpenStreetMap",
+    "liveLocation": {
+      "title": "Posizione in tempo reale",
+      "until": "In tempo reale fino a: {{time}}",
+      "updated": "Aggiornata {{time}}",
+      "waiting": "In attesa della prima posizione…",
+      "ended": "Posizione in tempo reale terminata",
+      "stop": "Interrompi condivisione",
+      "stopFailed": "Impossibile interrompere la condivisione della posizione: {{error}}"
+    },
     "couldNotDecrypt": "Impossibile decifrare questo messaggio su questo dispositivo",
     "mediaLoadFailed": "Impossibile caricare questo file",
     "mediaDecryptFailed": "Impossibile decifrare questo file",
@@ -2723,6 +2765,10 @@
       "notificationSoundsNote": "Riproduci un suono quando arriva una notifica",
       "notificationBanners": "Banner di notifica",
       "notificationBannersNote": "Mostra notifiche sul desktop",
+      "closedPush": "Avvisami quando Mudrix è chiuso",
+      "closedPushNote": "Mudrix può avvisarti anche senza schede aperte, tramite il servizio push del browser. Il testo del messaggio non viene mai inviato in questo modo.",
+      "closedPushBlocked": "Il browser blocca le notifiche di Mudrix. Consentile nelle impostazioni del browser per questo sito.",
+      "closedPushFailed": "Impossibile attivare. Controlla che il browser consenta i messaggi push, poi riprova.",
       "messagesLabel": "Messaggi",
       "silentChannel": "Notifiche silenziose",
       "dms": "Messaggi diretti",
@@ -3247,6 +3293,7 @@
     "setupOverwritesConfirm": "Il tuo account ha già la crittografia configurata. Creando qui una nuova chiave di recupero e una nuova identità di firma incrociata sostituirai quelle esistenti, e gli altri tuoi dispositivi potrebbero perdere l'accesso ai messaggi crittografati. Se possibile, ripristina o verifica. Continuare con una nuova configurazione?",
     "session": {
       "title": "Verifica questa sessione",
+      "dismissReminder": "Ignora promemoria di verifica",
       "body": "Conferma che sei tu per leggere i tuoi messaggi crittografati. Fino ad allora, le app degli altri non condivideranno le chiavi dei messaggi con questa sessione.",
       "useOtherDevice": "Usa un altro dispositivo",
       "useRecoveryKey": "Usa chiave di recupero",
@@ -3318,7 +3365,16 @@
     "thisRoom": "Cerca in questa stanza",
     "searchingOlder": "Ricerca nei messaggi più vecchi…",
     "roomsAndDms": "Stanze e DM",
-    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza."
+    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza.",
+    "reach": {
+      "since": "La ricerca ha incluso tutti i messaggi dal {{date}}. Quelli precedenti non sono tutti su questo dispositivo.",
+      "unknown": "Alcuni messaggi più vecchi non sono su questo dispositivo, quindi non sono stati inclusi nella ricerca.",
+      "inRoom": "Cerca all'interno di una stanza per andare più indietro.",
+      "older": "Cerca nei messaggi più vecchi",
+      "undecryptable_one": "{{count}} messaggio non può essere decifrato, quindi non è stato incluso nella ricerca.",
+      "undecryptable_other": "{{count}} messaggi non possono essere decifrati, quindi non sono stati inclusi nella ricerca.",
+      "serverFailed": "Il server non ha risposto. La ricerca ha incluso solo i messaggi su questo dispositivo."
+    }
   },
   "explore": {
     "title": "Esplora",

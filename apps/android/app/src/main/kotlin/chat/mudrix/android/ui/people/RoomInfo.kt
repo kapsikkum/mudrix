@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
@@ -189,9 +190,14 @@ fun RoomInfoSheet(
                 if (!SharedPage(page, push, pop)) {
                     SheetPage {
                         when (page) {
-                            PeoplePage.Search -> RoomSearchScreen(room, client, { eventId ->
+                            PeoplePage.Search -> RoomSearchScreen(room, client, { eventId, threadRoot ->
                                 onDismiss()
-                                onJump(eventId)
+                                // The room goes under the thread, where back leads
+                                onJump(eventId.takeIf { threadRoot == null })
+                                if (threadRoot != null) {
+                                    MessageNotifier.shared.replyToFocus = threadRoot to eventId
+                                    navigator.push(Route.Thread(room.id, threadRoot))
+                                }
                             }, pop)
                             PeoplePage.Media -> RoomMediaScreen(room, client, onMediaReply, { entry -> entry.eventId?.let(onJump) }, pop)
                             is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, { entry ->

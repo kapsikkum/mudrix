@@ -144,6 +144,7 @@ import { SpaceBannerView } from '@/app/features/space/SpaceBannerView';
 import * as bannerCss from '@/app/features/space/SpaceBanner.css';
 import { moveRoomToCategory, saveSpaceChildrenOrder } from '@/app/features/space/spaceOrder';
 import { useRoomsWhereCanSendState } from '@/app/features/space/useStatePermissions';
+import { SpaceUpgradeNotice } from '@/app/features/space/upgrade/SpaceUpgradeNotice';
 import { useFlaggedVoiceChannels } from '@/app/features/room/voiceChannel';
 import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
 import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
@@ -2671,6 +2672,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           )}
         </div>
       </header>
+
+      {isSpaceView && <SpaceUpgradeNotice spaceId={currentSpaceId} />}
 
       {!isSpaceView && !isDmView && (
         <div className={css.homeLinks}>

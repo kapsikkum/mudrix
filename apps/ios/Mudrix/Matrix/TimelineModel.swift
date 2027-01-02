@@ -97,6 +97,8 @@ struct ChatEntry: Identifiable, Equatable {
         case audio(MediaContent, isVoice: Bool, waveform: [Float])
         case file(MediaContent)
         case location(body: String, geoUri: String, description: String?)
+        /// Someone sharing where they are for a while; it changes in place while it runs
+        case liveLocation(LiveLocationView)
         case poll(PollContent)
         case redacted
         /// The core's reason, for the explanation and for whether trying again can help
@@ -265,7 +267,13 @@ struct ChatEntry: Identifiable, Equatable {
         default: true
         }
     }
-    var canBeRepliedTo: Bool { eventId != nil && allowsActions }
+    private var isLiveLocation: Bool {
+        if case .liveLocation = kind { return true }
+        return false
+    }
+    // A live location is a state event: replies to those can't be sent, and a copy of one would say nothing
+    var canBeRepliedTo: Bool { eventId != nil && allowsActions && !isLiveLocation }
+    var canBeForwarded: Bool { eventId != nil && allowsActions && !isLiveLocation }
     var isGrouped = false
     /// The account's own name when the message shows a per-message profile's (MSC4144)
     var personaAccountName: String?
@@ -302,6 +310,7 @@ struct ChatEntry: Identifiable, Equatable {
         case .audio(_, let isVoice, _): return isVoice ? String(localized: "room.preview.voice") : String(localized: "timeline.audioFile")
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
+        case .liveLocation: return String(localized: "timeline.liveLocation.title")
         case .poll(let poll): return poll.question
         case .gallery(let caption, _): return masked ?? caption ?? String(localized: "timeline.summary.image")
         default: return ""
@@ -360,6 +369,8 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var reachedStart = false
     @Published private(set) var typingNames: [String] = []
     @Published private(set) var typingIds: [String] = []
+    /// Who shares where they are in the room now, oldest first
+    @Published private(set) var liveLocations: [LiveLocationView] = []
     @Published var sendError: String?
     /// The error behind the last failed send, for callers that retry or give up themselves
     private(set) var sendFailure: Error?
@@ -531,6 +542,9 @@ final class TimelineModel: ObservableObject {
                         self?.typingIds = users.map(\.userId)
                     }
                 })
+                subscriptions.append(timeline.watchLiveLocations { [weak self] shares in
+                    MainActor.assumeIsolated { self?.liveLocations = shares }
+                })
             }
         } catch {
             initialSlowTask?.cancel()
@@ -637,6 +651,17 @@ final class TimelineModel: ObservableObject {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return entries.contains { $0.eventId == eventId }
+    }
+
+    /// Loads the message, however old: further back than a few pages, only the part of the room around it
+    func show(eventId: String) async -> Bool {
+        guard kind == .unread else { return await loadUntil(eventId: eventId) }
+        if await loadUntil(eventId: eventId, maxPages: 3) { return true }
+        guard let shown = try? await timeline?.showEvent(eventId: eventId), shown else { return false }
+        for _ in 0..<40 where entry(eventId: eventId) == nil {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return entry(eventId: eventId) != nil
     }
 
     private var unreadable = UnreadableHistory()
@@ -1367,6 +1392,16 @@ final class TimelineModel: ObservableObject {
         await report { try await timeline.sendLocation(body: body, geoUri: geoUri, description: description) }
     }
 
+    /// Ends your own live location, whichever of your devices shares it
+    func stopLiveLocation() async {
+        guard let timeline else { return }
+        do {
+            try await timeline.stopLiveLocation()
+        } catch {
+            CopyToast.shared.show(L10n.format("timeline.liveLocation.stopFailed", readableError(error)), .error)
+        }
+    }
+
     /// Whether [work] succeeded; a failure is shown as [sendError] as before
     @discardableResult
     private func report(_ work: () async throws -> Void) async -> Bool {
@@ -1573,6 +1608,8 @@ final class TimelineModel: ObservableObject {
         case .location(let location):
             kind = .location(body: location.body, geoUri: location.geoUri, description: location.description)
             contentType = .location
+        case .liveLocation(let live):
+            kind = .liveLocation(live.share)
         case .poll(let value):
             let poll = value.poll
             kind = .poll(ChatEntry.PollContent(

@@ -138,7 +138,15 @@ struct RoomInfoView: View {
                     }
                     if let onJump {
                         NavigationLink {
-                            RoomSearchView(room: room, client: client, onJump: onJump)
+                            RoomSearchView(room: room, client: client) { eventId, root in
+                                if let root {
+                                    notifier.replyToFocus = (root, eventId)
+                                    notifier.threadToOpen = (room.id, root)
+                                    onJump(nil)
+                                } else {
+                                    onJump(eventId)
+                                }
+                            }
                         } label: {
                             Label(String(localized: "search.title"), image: "ph-magnifying-glass-regular")
                         }

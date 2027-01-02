@@ -283,12 +283,6 @@ export const topicPanelText = style({
   wordBreak: 'break-word',
 });
 
-export const searchHighlight = style({
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.35)`,
-  borderRadius: '2px',
-  padding: '0 1px',
-});
-
 export const headerWrapper = style({
   position: 'relative',
   flexShrink: 0,

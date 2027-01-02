@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,12 +70,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import chat.mudrix.android.LocalPrefs
+import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomGroup
@@ -122,9 +125,11 @@ import chat.mudrix.android.ui.people.CreateRoomSheet
 import chat.mudrix.android.ui.people.RoomInfoSheet
 import chat.mudrix.android.ui.people.SpaceOverviewSheet
 import chat.mudrix.android.ui.people.SpaceSettingsSheet
+import chat.mudrix.android.ui.people.SpaceUpgradeNotice
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
 import chat.mudrix.android.ui.search.GlobalSearchResults
+import chat.mudrix.android.ui.search.RecentSearches
 import chat.mudrix.android.ui.sensitive
 import chat.mudrix.android.ui.settings.RowFrame
 import chat.mudrix.android.ui.settings.RowLabel
@@ -184,6 +189,9 @@ fun RoomListScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val userId = LocalSession.current.userId
 
     fun sectionTask(work: suspend () -> Unit) = scope.launch {
         try {
@@ -316,6 +324,7 @@ fun RoomListScreen(
         search = ""
         searchOpen = false
     }
+    BackHandler(enabled = searchFocused && !searchOpen && search.isEmpty()) { focusManager.clearFocus() }
     val newMenu: @Composable () -> Unit = {
         WizardMenu(
             menuOpen,
@@ -408,7 +417,7 @@ fun RoomListScreen(
                     TextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus),
+                        modifier = Modifier.weight(1f).heightIn(min = WZ.Space.space11).focusRequester(searchFocus).onFocusChanged { searchFocused = it.hasFocus },
                         placeholder = {
                             Text(
                                 tr("nav.searchPlaceholder"),
@@ -441,7 +450,8 @@ fun RoomListScreen(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
+                onSearch = { prefs.addRecentSearch(userId, search) },
             )
         }
         Box(Modifier.weight(1f)) {
@@ -457,6 +467,11 @@ fun RoomListScreen(
                         Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
                             VerificationBanner { showVerify = true }
                         }
+                    }
+                }
+                if (spaceId != null && search.isBlank() && roomList.allSpaces.any { it.id == spaceId && it.upgrade != null }) {
+                    item(key = "space-upgrade") {
+                        SpaceUpgradeNotice(spaceId, Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                     }
                 }
                 if (banner != null && search.isBlank()) {
@@ -628,6 +643,8 @@ fun RoomListScreen(
             }
             if (search.isNotBlank()) {
                 GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
+            } else if (searchFocused && search.isEmpty()) {
+                RecentSearches { search = it }
             }
         }
     }
@@ -1056,6 +1073,7 @@ fun RoomRow(
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     // Notification settings don't change it: a muted room's new messages still show
     val hasUnread = room.isUnread || mentionCount > 0
+    val unreadState = UnreadState(hasUnread, mentionCount)
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -1147,7 +1165,7 @@ fun RoomRow(
         if (inCall) RoomCallTimer(room.id)
         if (!voiceChannel && !room.isVoice) {
             room.lastActivity?.let { activity ->
-                RoomTime(Instant.ofEpochMilli(activity), nameplate = nameplate)
+                RoomTime(Instant.ofEpochMilli(activity), nameplate = nameplate, unread = unreadState)
             }
         }
         Spacer(Modifier.width(6.dp))
@@ -1155,7 +1173,7 @@ fun RoomRow(
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
             if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
         }
-        UnreadIndicator(UnreadState(hasUnread, mentionCount))
+        UnreadIndicator(unreadState)
     }
 }
 
@@ -1170,12 +1188,13 @@ private fun previewLabels() = RoomPreviewLabels(
     sticker = tr("room.preview.sticker"),
     poll = tr("timeline.poll.title"),
     call = tr("room.preview.call"),
+    liveLocation = tr("nav.preview.liveLocation"),
     newMessage = tr("common.newMessage"),
 )
 
 /** Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight */
 @Composable
-private fun RoomTime(time: Instant, nameplate: Boolean) {
+private fun RoomTime(time: Instant, nameplate: Boolean, unread: UnreadState) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(lifecycle) {
@@ -1190,13 +1209,20 @@ private fun RoomTime(time: Instant, nameplate: Boolean) {
             }
         }
     }
+    val color = when {
+        // Nameplate art can be any brightness, so the white haloed time stays
+        nameplate -> Color.White
+        unread.mention -> theme.mentionTimeColor
+        unread.unread -> theme.unreadTimeColor
+        else -> theme.textMuted
+    }
     Text(
         Formats.recent(time, today),
         // The time sits on the art itself, whatever the theme
         style = wizardFont(WZ.FontSize.sm).copy(
             shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
         ),
-        color = if (nameplate) Color.White else theme.textMuted,
+        color = color,
         maxLines = 1,
     )
 }

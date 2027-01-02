@@ -12,6 +12,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     @Published var eventToFocus: (roomId: String, eventId: String)?
     /// A thread to open once its room is on screen (from the inbox or a thread reply's notification)
     @Published var threadToOpen: (roomId: String, rootId: String)?
+    /// The reply to scroll to once its thread is open
+    var replyToFocus: (rootId: String, eventId: String)?
     /// `roomToOpen` is an invite: the inbox opens instead, where it can be answered
     var inviteToOpen = false
     /// A tapped friend-request notification: the sender whose profile opens instead of the hidden room

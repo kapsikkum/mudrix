@@ -118,7 +118,7 @@ pub(crate) struct JoinedHereState {
     /// Rooms the homeserver confirms this account has left but the SDK still holds as joined
     /// (a leave that answered not found): hidden from the room list for this session
     dropped: Arc<Mutex<HashSet<OwnedRoomId>>>,
-    changes: tokio::sync::watch::Sender<u64>,
+    pub(crate) changes: tokio::sync::watch::Sender<u64>,
     validated_friendships: Arc<Mutex<HashSet<OwnedRoomId>>>,
     /// Friendship-typed rooms this account created that a refresh found to be something else
     /// (a third member, an open join rule): the only ones of our own that are listed
@@ -634,7 +634,7 @@ impl MudrixClient {
         })
     }
 
-    async fn joined_on_server(&self) -> Result<HashSet<OwnedRoomId>> {
+    pub(crate) async fn joined_on_server(&self) -> Result<HashSet<OwnedRoomId>> {
         let response = self.sdk().send(JoinedRoomsRequest::new()).await?;
         Ok(response.joined_rooms.into_iter().collect())
     }
