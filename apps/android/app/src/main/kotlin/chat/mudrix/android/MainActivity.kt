@@ -1,6 +1,6 @@
 package chat.mudrix.android
 
-import chat.mudrix.android.matrix.deviceId
+import chat.mudrix.android.matrix.ConfirmChoice
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.SharedPreferences
@@ -404,7 +404,7 @@ private fun Root() {
                 }
             }
             val encryptionSetup = remember(session.userId) { EncryptionSetupState() }
-            val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
+            val verifyPending = session.needsVerification && ConfirmChoice.skipped !in session.confirmChoices
             if (session.needsEncryptionSetup || encryptionSetup.busy || encryptionSetup.recoveryKey != null || verifyPending) {
                 EncryptionSetupScreen(encryptionSetup)
             }
