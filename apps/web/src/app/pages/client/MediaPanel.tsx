@@ -305,6 +305,8 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
   }, [nearEnd, timeline, loading, atStart, events.length, loadOlder]);
 
   const { empty, Icon: EmptyIcon } = TABS.find(({ id }) => id === tab) ?? TABS[0];
+  const title = t('timeline.mediaLinksAndDocs');
+  const panelTabIndex = isEmpty ? 0 : undefined;
 
   const selectTab = (id: (typeof TABS)[number]['id']) => {
     setTab(id);
@@ -312,7 +314,12 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
   };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const next = mediaPanelTabTarget(event.key, index, TABS.length, isRtl());
+    const next = mediaPanelTabTarget(event.key, index, TABS.length, isRtl(), {
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
+      isComposing: event.nativeEvent.isComposing,
+    });
     if (next === null) return;
     event.preventDefault();
     selectTab(TABS[next].id);
@@ -320,8 +327,8 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
   };
 
   return (
-    <SidePanel title={t('timeline.mediaLinksAndDocs')} className={className} onClose={onClose}>
-      <div className={listCss.threadTabs} role="tablist">
+    <SidePanel title={title} className={className} onClose={onClose}>
+      <div className={listCss.threadTabs} role="tablist" aria-label={title}>
         {TABS.map(({ id, label }, index) => (
           <button
             key={id}
@@ -359,6 +366,7 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
           id={panelId}
           role="tabpanel"
           aria-labelledby={tabId(tab)}
+          tabIndex={panelTabIndex}
           className={listCss.threadListBody}
         >
           <MediaGrid items={media} client={client} roomId={roomId} />

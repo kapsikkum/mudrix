@@ -28,3 +28,15 @@ test('other keys and empty lists leave the active tab alone', () => {
   assert.equal(mediaPanelTabTarget('ArrowRight', 0, 0), null);
   assert.equal(mediaPanelTabTarget('Home', 0, 0), null);
 });
+
+test('modified arrows and IME composition leave the active tab alone', () => {
+  for (const modifiers of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { isComposing: true },
+  ]) {
+    assert.equal(mediaPanelTabTarget('ArrowRight', 0, COUNT, false, modifiers), null);
+    assert.equal(mediaPanelTabTarget('ArrowLeft', 0, COUNT, false, modifiers), null);
+  }
+});
