@@ -105,6 +105,7 @@ struct RoomListScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
+            upgradeNotice
             if showsWelcome, let onOpenInbox {
                 HomeWelcome(roomList: roomList, onOpenInbox: onOpenInbox, onOpenRoom: onOpenRoom)
             }
@@ -176,6 +177,7 @@ struct RoomListScreen: View {
         .modifier(ListSearch(text: $search, active: $searchActive, enabled: !dmPane) {
             RecentSearches.add(search, for: session.userId)
         })
+        .modifier(ClosedGroupsFollower(roomList: roomList, collapsed: $collapsed, expanded: $expanded))
         .toolbar {
             if !dmPane {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -209,7 +211,7 @@ struct RoomListScreen: View {
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }
         .sheet(isPresented: $showSpaceSettings) {
             if let spaceId, let space = roomList.space(id: spaceId) {
-                SpaceSettingsView(space: space, roomList: roomList)
+                SpaceSettingsView(space: space, roomList: roomList).id(space.id)
             }
         }
         .sheet(isPresented: $showBrowseRooms) {
@@ -259,6 +261,19 @@ struct RoomListScreen: View {
             Button(String(localized: "common.leave"), role: .destructive) {
                 if let room = leaving { Task { await roomList.leave(room) } }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var upgradeNotice: some View {
+        if let spaceId, search.isEmpty, let state = roomList.upgradeState(of: spaceId) {
+            SpaceUpgradeNotice(spaceId: spaceId, state: state, client: roomList.client)
+                .padding(.horizontal, WZ.Space.space5)
+                .padding(.vertical, WZ.Space.space2)
+                .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         }
     }
 
@@ -1067,6 +1082,21 @@ private struct RootTitle: ViewModifier {
             content.tabTitle(title)
         } else {
             content.navigationTitle(title).navigationBarTitleDisplayMode(.large)
+        }
+    }
+}
+
+/// Keeps an upgraded space's groups closed or open in the space that took its place
+private struct ClosedGroupsFollower: ViewModifier {
+    @ObservedObject var roomList: RoomListModel
+    @Binding var collapsed: Set<String>
+    @Binding var expanded: Set<String>
+
+    func body(content: Content) -> some View {
+        content.onChange(of: SpaceUpgrades.replaced(roomList.allSpaces), initial: true) { _, replaced in
+            guard !replaced.isEmpty else { return }
+            collapsed = SpaceUpgrades.followKeys(collapsed, replaced)
+            expanded = SpaceUpgrades.followKeys(expanded, replaced)
         }
     }
 }

@@ -244,7 +244,13 @@ struct RoomGeneralView: View {
     }
     @ViewBuilder
     private func upgradeSection(_ settings: RoomSettings) -> some View {
-        if can("m.room.tombstone", settings) {
+        if settings.isSpace {
+            if let roomList = session.roomList {
+                SpaceUpgradeSection(spaceId: roomId, currentVersion: settings.roomVersion, roomList: roomList) {
+                    if let onUpgraded { onUpgraded(roomId) } else { dismiss() }
+                }
+            }
+        } else if can("m.room.tombstone", settings) {
             Section {
                 Button { confirmUpgrade = true } label: {
                     Label(String(localized: "room.upgrade.title"), image: "ph-arrow-circle-up-regular")
