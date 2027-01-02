@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Tu cuenta ya tiene el cifrado configurado. Crear aquí una clave de recuperación y una identidad de firma cruzada nuevas sustituirá las existentes, y tus otros dispositivos podrían perder el acceso a tus mensajes cifrados. Si es posible, restaura o verifica en su lugar. ¿Continuar con una configuración nueva?",
     "session": {
       "title": "Verificar esta sesión",
+      "dismissReminder": "Descartar recordatorio de verificación",
       "body": "Confirma que eres tú para leer tus mensajes cifrados. Hasta entonces, las aplicaciones de otras personas no compartirán claves de mensajes con esta sesión.",
       "useOtherDevice": "Usar otro dispositivo",
       "useRecoveryKey": "Usar clave de recuperación",

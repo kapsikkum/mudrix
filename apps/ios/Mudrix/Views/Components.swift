@@ -523,17 +523,15 @@ struct VerificationBanner: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(String(localized: "verification.session.title"))
                 .accessibilityHint(String(localized: "common.useAnotherDeviceOr"))
-                .accessibilityAddTraits(.isButton)
                 Button { session.choose(.bannerDismissed) } label: {
                     Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold)).foregroundStyle(theme.textMuted)
                         .frame(width: WZ.Space.space9, height: WZ.Space.space9)
                         .minTouchTarget()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "common.dismiss"))
+                .accessibilityLabel(String(localized: "verification.session.dismissReminder"))
                 .padding(.trailing, WZ.Space.space5)
             }
             .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))

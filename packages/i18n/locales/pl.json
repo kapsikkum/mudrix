@@ -3377,6 +3377,7 @@
     "setupOverwritesConfirm": "Twoje konto ma już skonfigurowane szyfrowanie. Utworzenie tutaj nowego klucza odzyskiwania i tożsamości podpisywania krzyżowego zastąpi obecne, a pozostałe urządzenia mogą stracić dostęp do zaszyfrowanych wiadomości. Jeśli to możliwe, przywróć dane lub zweryfikuj sesję. Kontynuować z nową konfiguracją?",
     "session": {
       "title": "Zweryfikuj tę sesję",
+      "dismissReminder": "Odrzuć przypomnienie o weryfikacji",
       "body": "Potwierdź, że to Ty, aby czytać zaszyfrowane wiadomości. Do tego czasu aplikacje innych osób nie będą udostępniać tej sesji kluczy wiadomości.",
       "useOtherDevice": "Użyj innego urządzenia",
       "useRecoveryKey": "Użyj klucza odzyskiwania",
