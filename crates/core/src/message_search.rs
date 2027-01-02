@@ -161,6 +161,8 @@ struct RoomScan<'a> {
     hits: Vec<SearchHit>,
     /// The latest edit of each message by each sender
     edits: HashMap<(String, String), (u64, Value)>,
+    /// Edits whose message was found in the store, so their old text can stay hidden from the server
+    applied_edits: HashSet<(String, String)>,
     deleted: HashSet<String>,
     undecryptable: u32,
     /// The time of the oldest message before the first gap
@@ -179,6 +181,7 @@ impl<'a> RoomScan<'a> {
             ignored,
             hits: Vec::new(),
             edits: HashMap::new(),
+            applied_edits: HashSet::new(),
             deleted: HashSet::new(),
             undecryptable: 0,
             since: None,
@@ -227,7 +230,11 @@ impl<'a> RoomScan<'a> {
             }
             return;
         }
-        let known = self.edits.get(&(id.to_owned(), sender.to_owned()));
+        let key = (id.to_owned(), sender.to_owned());
+        let known = self.edits.get(&key);
+        if known.is_some() {
+            self.applied_edits.insert(key);
+        }
         let latest = [known.map(|(at, new)| (*at, new)), bundled_edit(event)]
             .into_iter()
             .flatten()
@@ -263,7 +270,11 @@ impl<'a> RoomScan<'a> {
 
     /// Messages whose stored text is newer than what the server's index may still have
     fn changed(&self) -> impl Iterator<Item = String> + '_ {
-        let edited = self.edits.keys().map(|(id, _)| id.clone());
+        // An edit of a message this device doesn't have must not hide the server's copy
+        let edited = self
+            .edits
+            .iter()
+            .filter_map(|(key, _)| self.applied_edits.contains(key).then(|| key.0.clone()));
         self.deleted.iter().cloned().chain(edited)
     }
 }
@@ -364,6 +375,9 @@ fn server_hit(event: &Value, term: &Term) -> Option<SearchHit> {
     let content = event.get("content")?;
     if let Some(target) = edited(content) {
         let mut found = hit(room_id, event, content.get("m.new_content"))?;
+        if !term.matches(&found.body) {
+            return None;
+        }
         found.event_id = target.to_owned();
         return Some(found);
     }
@@ -779,6 +793,42 @@ mod tests {
         on_server.gap();
         reach.add(on_server, true, 10);
         assert_eq!(reach.reach.partial_rooms, 3);
+    }
+
+    #[test]
+    fn an_edit_of_a_missing_message_does_not_hide_the_servers_copy() {
+        let (term, ignored) = (Term::new("new"), HashSet::new());
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
+        assert!(scan.changed().next().is_none());
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_hit(&edit("$2", "@a:x", 20, "$1", "new"), &term).unwrap();
+        found.add_from_server(vec![server], 10);
+        let ids: Vec<_> = found.hits.iter().map(|hit| hit.event_id.as_str()).collect();
+        assert_eq!(ids, ["$1"]);
+        assert_eq!(found.hits[0].body, "new");
+    }
+
+    #[test]
+    fn a_stored_edit_keeps_the_servers_old_text_out() {
+        let (term, ignored) = (Term::new("old"), HashSet::new());
+        let mut scan = RoomScan::new(room_id!("!room:x"), &term, &ignored);
+        scan.add(&edit("$2", "@a:x", 20, "$1", "new"));
+        scan.add(&message("$1", "@a:x", 10, "old"));
+        assert!(scan.changed().any(|id| id == "$1"));
+        let mut found = Found::default();
+        found.add(scan, false, 10);
+        let server = server_hit(&message("$1", "@a:x", 10, "old"), &term).unwrap();
+        found.add_from_server(vec![server], 10);
+        assert!(found.hits.is_empty());
+    }
+
+    #[test]
+    fn the_server_does_not_find_a_message_by_text_its_edit_removed() {
+        let server = edit("$2", "@a:x", 20, "$1", "new");
+        assert!(server_hit(&server, &Term::new("old")).is_none());
+        assert!(server_hit(&server, &Term::new("new")).is_some());
     }
 
     #[test]
