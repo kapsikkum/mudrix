@@ -4,6 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, MudrixClient } from '@mudrix/core';
 import {
+  CaretDownIcon,
   XIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
@@ -22,7 +23,11 @@ import { Composer } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
 import { MessageSkeleton, MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
-import { chatDropZone } from '@/app/features/timeline/Timeline.css';
+import {
+  chatDropZone,
+  scrollToBottomAnchor,
+  scrollToBottomBtn,
+} from '@/app/features/timeline/Timeline.css';
 import { entryEventId, personaColorId } from '@/app/features/timeline/message/entry';
 import {
   threadLastSeenAtom,
@@ -73,6 +78,8 @@ const OLDER_SKELETON_LINES = [45, 65];
 /** How close to the bottom counts as reading the newest reply; matches the room timeline. */
 const AT_BOTTOM_PX = 4;
 const FLASH_MS = 1600;
+const JUMP_BUTTON_PX = 100;
+const JUMP_BUTTON_DELAY_MS = 1000;
 /** How long a message the core found may take to show up in the list */
 const JUMP_TIMEOUT_MS = 5000;
 
@@ -396,12 +403,23 @@ export function ThreadPanel({
 
   const outgoing = useOutbox(composerDraftKey(roomId, rootId));
   const stickToBottomRef = useRef(true);
+  const [scrolledUp, setScrolledUp] = useState(false);
+  const [showJumpButton, setShowJumpButton] = useState(false);
   const keepFromBottomRef = useRef<number | null>(null);
   const emptyRefillsRef = useRef({ length: 0, count: 0 });
   const [jump, setJump] = useState<{ eventId: string; smooth: boolean } | null>(null);
   const [flashEventId, setFlashEventId] = useState<string | null>(null);
   // Older replies load right below the root, so they wait while it is being read
   const heldAtRootRef = useRef(false);
+
+  useEffect(() => {
+    if (!scrolledUp) return undefined;
+    const timer = setTimeout(() => setShowJumpButton(true), JUMP_BUTTON_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setShowJumpButton(false);
+    };
+  }, [scrolledUp]);
 
   const showOlder = useCallback(() => {
     const el = replyListRef.current;
@@ -416,6 +434,7 @@ export function ThreadPanel({
 
   useEffect(() => {
     stickToBottomRef.current = true;
+    setScrolledUp(false);
     keepFromBottomRef.current = null;
     emptyRefillsRef.current = { length: 0, count: 0 };
     heldAtRootRef.current = false;
@@ -504,7 +523,9 @@ export function ThreadPanel({
   const onReplyListScroll = useCallback(() => {
     const el = replyListRef.current;
     if (!el) return;
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = fromBottom < 40;
+    setScrolledUp(fromBottom > JUMP_BUTTON_PX);
     if (flashEventId) return;
     heldAtRootRef.current = false;
     if (el.scrollTop < LOAD_OLDER_MARGIN) {
@@ -512,6 +533,14 @@ export function ThreadPanel({
       showOlder();
     }
   }, [flashEventId, showOlder]);
+
+  const handleJumpToLatest = useCallback(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    heldAtRootRef.current = false;
+    el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
+  }, []);
 
   return (
     <aside
@@ -680,6 +709,20 @@ export function ThreadPanel({
             />
             {replyCount === 0 && outgoing.length === 0 && (
               <div className={css.threadEmpty}>{t('timeline.threadEmpty')}</div>
+            )}
+          </div>
+          <div className={scrollToBottomAnchor}>
+            {showJumpButton && (
+              <Tooltip content={t('timeline.jumpToLatest')} placement="left">
+                <button
+                  type="button"
+                  className={scrollToBottomBtn}
+                  onClick={handleJumpToLatest}
+                  aria-label={t('timeline.jumpToLatest')}
+                >
+                  <CaretDownIcon size={18} />
+                </button>
+              </Tooltip>
             )}
           </div>
         </ImagePacksProvider>

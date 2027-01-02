@@ -34,6 +34,7 @@ const NAMED_PREVIEW_KINDS: ReadonlySet<string> = new Set([
   'sticker',
   'poll',
   'call',
+  'liveLocation',
 ]);
 
 /**

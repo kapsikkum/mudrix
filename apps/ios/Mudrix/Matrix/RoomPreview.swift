@@ -11,6 +11,7 @@ struct RoomPreviewLabels {
     let sticker: String
     let poll: String
     let call: String
+    let liveLocation: String
     let newMessage: String
 }
 
@@ -32,6 +33,7 @@ enum RoomPreview {
         case .sticker: text = labels.sticker
         case .poll: text = labels.poll
         case .call: text = labels.call
+        case .liveLocation: text = labels.liveLocation
         case .other: text = labels.newMessage
         }
         let sender: String?

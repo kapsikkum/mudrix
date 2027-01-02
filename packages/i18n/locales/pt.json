@@ -31,6 +31,7 @@
     "hide": "Ocultar",
     "show": "Mostrar",
     "newMessage": "Nova mensagem",
+    "newActivity": "Nova atividade",
     "newDm": "Nova MD",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Enviou um sticker",
@@ -40,6 +41,7 @@
     "voiceNotification": "Enviou uma mensagem de voz",
     "fileNotification": "Enviou um arquivo",
     "locationNotification": "Compartilhou uma localização",
+    "liveLocationNotification": "Compartilhou a localização em tempo real",
     "pollNotification": "Enquete: {{question}}",
     "inviteNotification": "{{name}} convidou você",
     "friendRequestNotification": "{{name}} enviou a você um pedido de amizade",
@@ -318,7 +320,8 @@
       "file": "Arquivo",
       "sticker": "Figurinha",
       "poll": "Enquete",
-      "call": "Chamada"
+      "call": "Chamada",
+      "liveLocation": "Localização em tempo real"
     }
   },
   "room": {
@@ -1215,6 +1218,7 @@
       "permissionDenied": "O acesso ao microfone foi negado. Verifique as permissões do seu navegador.",
       "unsupported": "Mensagens de voz não são suportadas neste navegador.",
       "failed": "Não foi possível iniciar a gravação",
+      "tooShort": "A gravação ficou curta demais",
       "retry": "Tentar novamente",
       "pause": "Pausar gravação",
       "resume": "Retomar gravação",
@@ -1222,7 +1226,8 @@
       "cancel": "Descartar gravação",
       "send": "Enviar mensagem de voz",
       "sendFailed": "Falha ao enviar a mensagem de voz: {{error}}",
-      "playFailed": "Não foi possível reproduzir a gravação: {{error}}"
+      "playFailed": "Não foi possível reproduzir a gravação: {{error}}",
+      "micPermission": "Permita o acesso ao microfone para o Mudrix nas Configurações para gravar mensagens de voz."
     },
     "favourites": "Favoritos",
     "noFavourites": "Nenhum favorito ainda - toque na estrela de qualquer GIF para vê-lo aqui",
@@ -1345,6 +1350,15 @@
     "locationShared": "Compartilhou uma localização",
     "audioFile": "Arquivo de áudio",
     "openInOpenStreetMap": "Ver no OpenStreetMap",
+    "liveLocation": {
+      "title": "Localização em tempo real",
+      "until": "Em tempo real até {{time}}",
+      "updated": "Atualizada {{time}}",
+      "waiting": "Aguardando a primeira localização…",
+      "ended": "Localização em tempo real encerrada",
+      "stop": "Parar de compartilhar",
+      "stopFailed": "Não foi possível parar de compartilhar sua localização: {{error}}"
+    },
     "couldNotDecrypt": "Não foi possível descriptografar esta mensagem neste dispositivo",
     "mediaLoadFailed": "Não foi possível carregar este arquivo",
     "mediaDecryptFailed": "Não foi possível descriptografar este arquivo",
@@ -2718,6 +2732,10 @@
       "notificationSoundsNote": "Toca um som quando chega uma notificação",
       "notificationBanners": "Banners de notificação",
       "notificationBannersNote": "Mostra notificações na área de trabalho",
+      "closedPush": "Notificar quando o Mudrix estiver fechado",
+      "closedPushNote": "O Mudrix pode notificar você sem nenhuma aba aberta, pelo serviço de push do navegador. O texto da mensagem nunca é enviado dessa forma.",
+      "closedPushBlocked": "Seu navegador bloqueia as notificações do Mudrix. Permita-as nas configurações do navegador para este site.",
+      "closedPushFailed": "Não foi possível ativar. Verifique se o navegador permite mensagens push e tente novamente.",
       "messagesLabel": "Mensagens",
       "silentChannel": "Notificações silenciosas",
       "dms": "Mensagens diretas",
@@ -3242,6 +3260,7 @@
     "setupOverwritesConfirm": "Sua conta já tem a criptografia configurada. Criar aqui uma nova chave de recuperação e uma nova identidade de assinatura cruzada substituirá as existentes, e seus outros dispositivos podem perder o acesso às suas mensagens criptografadas. Se possível, restaure ou verifique. Continuar com uma nova configuração?",
     "session": {
       "title": "Verificar esta sessão",
+      "dismissReminder": "Dispensar lembrete de verificação",
       "body": "Confirme que é você para ler suas mensagens criptografadas. Até lá, os aplicativos das outras pessoas não compartilharão as chaves das mensagens com esta sessão.",
       "useOtherDevice": "Usar outro dispositivo",
       "useRecoveryKey": "Usar chave de recuperação",
@@ -3936,5 +3955,34 @@
     "starting": "Iniciando…",
     "saved": "Salvo em Downloads",
     "showInFolderFailed": "Não foi possível mostrar o arquivo: {{error}}"
+  },
+  "errors": {
+    "title": "Algo deu errado",
+    "inviteTitle": "Não foi possível enviar o convite",
+    "actionFailedTitle": "Não foi possível concluir a ação",
+    "okay": "Okay",
+    "generic": "Algo deu errado. Tente novamente.",
+    "network": "Não foi possível conectar ao servidor. Verifique sua conexão com a internet e tente novamente.",
+    "serverUnavailable": "O servidor não está respondendo no momento. Tente novamente em instantes.",
+    "forbidden": "Você não tem permissão para fazer isso.",
+    "forbiddenInvite": "Você não tem permissão para convidar pessoas para esta sala.",
+    "forbiddenKick": "Você não tem permissão para expulsar membros desta sala.",
+    "forbiddenBan": "Você não tem permissão para banir membros desta sala.",
+    "forbiddenPost": "Você não tem permissão para enviar mensagens nesta sala.",
+    "forbiddenSettings": "Você não tem permissão para alterar as configurações desta sala.",
+    "forbiddenRedact": "Você não tem permissão para excluir esta mensagem.",
+    "inviteBlocked": "Esta pessoa não está aceitando convites no momento.",
+    "alreadyInRoom": "Essa pessoa já está nesta sala.",
+    "notInRoom": "Você precisa entrar nesta sala antes de fazer isso.",
+    "userNotFound": "Não encontramos esse usuário. Verifique o ID de usuário e tente novamente.",
+    "notFound": "Não encontramos o que você procurava.",
+    "rateLimited": "Você está fazendo isso rápido demais. Aguarde um momento e tente novamente.",
+    "tooLarge": "Esse arquivo ou solicitação é grande demais para este servidor.",
+    "invalidId": "Isso não parece um ID Matrix válido (por exemplo, @usuario:servidor.org).",
+    "invalidCredentials": "Nome de usuário ou senha incorretos.",
+    "userDeactivated": "Esta conta foi desativada.",
+    "roomInUse": "Esse endereço de sala já está em uso. Tente outro nome.",
+    "unsupportedByServer": "Seu servidor não oferece suporte a este recurso.",
+    "showDetails": "Detalhes técnicos"
   }
 }
