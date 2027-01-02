@@ -34,7 +34,7 @@ The Linux `dev` and `build` wrapper also handles the temporary runtime patches i
 for a temporary copy of the locked `tauri-runtime-cef` revision using Git and tar, injected
 through a temporary Cargo paths override. Direct `cargo build` skips this override (and the
 capability flag below), so it never gets native frameless windows. The app-id patch works
-around cef-rs 152 dropping the app ID when returning Linux window properties; the frameless
+around cef-rs 158 dropping the app ID when returning Linux window properties; the frameless
 patch forwards CEF's `-webkit-app-region` drag regions to the Wayland window and reports
 bounds resizes, so a custom-style start can run without server decorations on native
 Wayland; the drag-drop patch stops the native-Wayland webview build forcing the drag-drop
@@ -53,8 +53,9 @@ app (#478): it keeps a single top-level window (`src/wayland/mod.rs` rejects eve
 `CreateWindow`, and its popup delegate closes native popups), so secondary windows cannot
 open there at all — no call pop-out (the page hides the button), no screen-share bar (the
 shell skips it and logs once; stop sharing from the call window), and no share-picker
-window (the command fails and the web app falls back to its in-page picker). Giving the
-runtime real multi-window support is an upstream-shaped redesign of its Wayland app (one
+window (the command shows the main window and requests focus, then the web app
+falls back to its in-page picker). Giving the runtime real multi-window support
+is an upstream-shaped redesign of its Wayland app (one
 `window` field drives all routing, closing and exit), not a build-time patch; until then
 `MUDRIX_WAYLAND=0` (with `DISPLAY` present) remains the escape to the X11 backend, which
 supports every window. The call pop-out on X11 goes through the runtime's popup policy

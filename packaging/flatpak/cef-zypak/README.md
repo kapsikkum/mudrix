@@ -14,8 +14,8 @@ the rollback reference.
 The supported Flatpak sandbox-broker mechanism — **Zypak**, which redirects
 Chromium's setuid-helper sandbox onto the Flatpak `Spawn` portal
 (`org.freedesktop.portal.Flatpak`) — **does work for this exact embedded
-CEF artifact** (Chromium 152.0.7977.83, Mudrix `7b091e08c`, GNOME 51
-runtime) with **no `--no-sandbox`, no setuid file, no host filesystem, no
+CEF artifact** (initial proof: Chromium 152.0.7977.83, Mudrix `7b091e08c`;
+current pin: CEF 158.0.7 / Chromium 158.0.8127.108; GNOME 51 runtime) with **no `--no-sandbox`, no setuid file, no host filesystem, no
 privileged mode and no seccomp disabling**, in a disposable X11 test.
 The app binary is unchanged; only the Flatpak launch wrapper changes.
 

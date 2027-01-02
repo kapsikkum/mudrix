@@ -1971,14 +1971,86 @@ final class TimelineModel: ObservableObject {
     }
 }
 
-/// A short message for `error`: network failures become a "can't reach the server" notice
+/// A plain-English message for `error`, translating core codes and Matrix errcodes
 func readableError(_ error: Error) -> String {
-    let message = error.localizedDescription
-    if error is URLError || message.localizedCaseInsensitiveContains("error sending request")
-        || message.localizedCaseInsensitiveContains("timed out") {
-        return String(localized: "common.connectionFailed")
+    let wizard = error as? WizardError
+    let message = (wizard?.message ?? error.localizedDescription)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    let lower = message.lowercased()
+
+    if let code = wizard?.code {
+        switch code {
+        case "network", "homeserver", "wellKnownInvalid", "notMatrix":
+            return String(localized: "errors.network")
+        case "invalidId":
+            return String(localized: "errors.invalidId")
+        case "invalidCredentials":
+            return String(localized: "errors.invalidCredentials")
+        case "unknownRoom":
+            return String(localized: "errors.notFound")
+        case "unsupportedByServer":
+            return String(localized: "errors.unsupportedByServer")
+        default:
+            break
+        }
     }
-    return message.isEmpty ? String(localized: "common.somethingWentWrong") : message
+
+    if let errcode = wizard?.errcode?.uppercased() {
+        switch errcode {
+        case "M_INVITE_BLOCKED", "ORG.MATRIX.MSC4155.INVITE_BLOCKED":
+            return String(localized: "errors.inviteBlocked")
+        case "M_FORBIDDEN":
+            if lower.contains("already in the room") || lower.contains("already joined")
+                || lower.contains("already a member") {
+                return String(localized: "errors.alreadyInRoom")
+            }
+            if lower.contains("not in room") || lower.contains("not in the room")
+                || lower.contains("isn't in the joined state") {
+                return String(localized: "errors.notInRoom")
+            }
+            if lower.contains("invite") { return String(localized: "errors.forbiddenInvite") }
+            if lower.contains("kick") { return String(localized: "errors.forbiddenKick") }
+            if lower.contains("ban") { return String(localized: "errors.forbiddenBan") }
+            if lower.contains("redact") { return String(localized: "errors.forbiddenRedact") }
+            return String(localized: "errors.forbidden")
+        case "M_NOT_FOUND":
+            if lower.contains("user") || lower.contains("profile") {
+                return String(localized: "errors.userNotFound")
+            }
+            return String(localized: "errors.notFound")
+        case "M_LIMIT_EXCEEDED":
+            return String(localized: "errors.rateLimited")
+        case "M_TOO_LARGE":
+            return String(localized: "errors.tooLarge")
+        case "M_USER_DEACTIVATED":
+            return String(localized: "errors.userDeactivated")
+        case "M_ROOM_IN_USE":
+            return String(localized: "errors.roomInUse")
+        case "M_UNRECOGNIZED":
+            return String(localized: "errors.unsupportedByServer")
+        case "M_RESOURCE_LIMIT_EXCEEDED":
+            return String(localized: "errors.serverUnavailable")
+        default:
+            break
+        }
+    }
+
+    if lower.contains("502 bad gateway") || lower.contains("503 service unavailable")
+        || lower.contains("504 gateway timeout") {
+        return String(localized: "errors.serverUnavailable")
+    }
+    if error is URLError || lower.contains("error sending request")
+        || lower.contains("timed out") || lower.contains("connection refused")
+        || lower.contains("connection reset") {
+        return String(localized: "errors.network")
+    }
+    if lower.contains("auth check failed") || lower.contains("does not have enough power")
+        || lower.contains("insufficient power level") {
+        return lower.contains("invite")
+            ? String(localized: "errors.forbiddenInvite")
+            : String(localized: "errors.forbidden")
+    }
+    return message.isEmpty ? String(localized: "errors.generic") : message
 }
 
 extension [RichBlock] {
