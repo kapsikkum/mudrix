@@ -1,4 +1,5 @@
 import type { GifItem, GifProviderId } from './gifProviders/types';
+import { parseGifLink } from './gifProviders/links';
 
 /** Which service a GIF URL belongs to, by its host: everything else is GIPHY's. */
 export function gifProviderForUrl(url: string): GifProviderId {
@@ -25,4 +26,21 @@ export function favouriteGifItem(url: string): GifItem {
     height: 0,
     provider: gifProviderForUrl(url),
   };
+}
+
+const GIPHY_ID = /^[A-Za-z0-9]{6,32}$/;
+
+/**
+ * The link a GIF shares in a message (Insert link / Copy link): null for a favourite kept on
+ * the homeserver (`mxc://`). A link the message renderer would not recognise is turned into the
+ * provider's canonical media link where one exists.
+ */
+export function gifShareLink(item: GifItem): string | null {
+  const url = item.sendUrl;
+  if (!url || /^mxc:\/\//i.test(url)) return null;
+  if (parseGifLink(url)) return url;
+  if (item.provider === 'giphy' && GIPHY_ID.test(item.id)) {
+    return `https://media.giphy.com/media/${item.id}/giphy.gif`;
+  }
+  return url;
 }

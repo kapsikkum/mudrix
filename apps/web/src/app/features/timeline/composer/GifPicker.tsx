@@ -12,6 +12,8 @@ import {
   XIcon,
   SpinnerGapIcon,
   StarIcon,
+  LinkSimpleIcon,
+  CopyIcon,
   TrendUpIcon,
   HandWavingIcon,
   SmileyIcon,
@@ -38,6 +40,8 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
 import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
 import { gifProviderAtom } from '@/app/store/atoms';
+import { useContextMenu } from '@/app/hooks/useContextMenu';
+import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { type ReplyTarget } from './sendMessageContent';
 import { sendGif } from './sendGif';
 import { useComposerTimeline } from './composerTimeline';
@@ -45,7 +49,7 @@ import { GIF_FAVOURITES_CAP, useGifFavourites } from '@/app/hooks/useGifFavourit
 import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 import { useMediaUrl } from '@/core/media';
 import { readRecentGifs, withRecentGif, writeRecentGifs } from './gifRecent';
-import { favouriteGifItem } from './gifFavourites';
+import { favouriteGifItem, gifShareLink } from './gifFavourites';
 import {
   GIF_PROVIDER_IDS,
   GifNotConfiguredError,
@@ -126,6 +130,7 @@ interface Props {
   onStatusChange?: (sending: boolean) => void;
   replyTo?: ReplyTarget | null;
   onReplySent?: () => void;
+  onInsertLink: (url: string) => void;
 }
 
 /** An mxc GIF from a favourite that is encrypted on the homeserver; needs its file descriptor to decrypt. */
@@ -153,8 +158,10 @@ export function GifPicker({
   onStatusChange,
   replyTo,
   onReplySent,
+  onInsertLink,
 }: Props) {
   const { t } = useTranslation();
+  const { openContextMenu } = useContextMenu();
   const coarse = useCoarsePointer();
   const providerPref = useAtomValue(gifProviderAtom);
   const setProviderPref = useSetAtom(gifProviderAtom);
@@ -354,10 +361,58 @@ export function GifPicker({
     ]
   );
 
+  const insertLink = useCallback(
+    (url: string) => {
+      onInsertLink(url);
+      onClose();
+    },
+    [onInsertLink, onClose]
+  );
+
   const isFavourite = useCallback(
     (item: GifItem) => favourites.includes(item.sendUrl),
     [favourites]
   );
+
+  const openItemMenu = (
+    e: React.MouseEvent,
+    item: GifItem,
+    favLabel: string,
+    fav: boolean,
+    full: boolean
+  ) => {
+    const link = gifShareLink(item);
+    const items: ContextMenuItem[] = [
+      {
+        label: favLabel,
+        icon: <StarIcon size={14} weight={fav ? 'fill' : 'regular'} />,
+        disabled: full,
+        onClick: () => {
+          if (!full) toggleFavourite(item.sendUrl, files[item.sendUrl]);
+        },
+      },
+      ...(link
+        ? [
+            {
+              label: t('composer.formatting.link'),
+              icon: <LinkSimpleIcon size={14} />,
+              onClick: () => insertLink(link),
+            },
+            {
+              label: t('common.copyLink'),
+              icon: <CopyIcon size={14} />,
+              onClick: () => {
+                void navigator.clipboard
+                  .writeText(link)
+                  .then(() => toast.success(t('common.copied')))
+                  .catch(() => toast.error(t('common.copyFailed')));
+              },
+            },
+          ]
+        : []),
+    ];
+    openContextMenu(e, items);
+  };
 
   const getAspect = (item: GifItem): number =>
     item.width > 0 && item.height > 0 ? item.width / item.height : (aspects[item.sendUrl] ?? 1);
@@ -406,6 +461,11 @@ export function GifPicker({
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      if (e.key === 'Enter' && e.shiftKey) {
+        const link = gifShareLink(item);
+        if (link) insertLink(link);
+        return;
+      }
       void sendImage(item);
       return;
     }
@@ -447,8 +507,16 @@ export function GifPicker({
         tabIndex={0}
         data-gif-idx={indexOf.get(item.sendUrl)}
         aria-label={`${item.title || t('composer.gif')} (${fromMessage ? t('composer.gif') : t('composer.gifSourceTag', { provider: itemProviderName })})`}
-        onClick={() => void sendImage(item)}
+        onClick={(e) => {
+          if (e.shiftKey) {
+            const link = gifShareLink(item);
+            if (link) insertLink(link);
+            return;
+          }
+          void sendImage(item);
+        }}
         onKeyDown={(e) => onTileKeyDown(e, item)}
+        onContextMenu={(e) => openItemMenu(e, item, favLabel, fav, full)}
       >
         {fromMessage ? (
           files[item.thumbUrl] ? (

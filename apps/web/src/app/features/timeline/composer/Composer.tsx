@@ -56,7 +56,7 @@ import { VoiceRecordComposerTile } from './VoiceRecordComposerTile';
 import { AttachmentTray } from './AttachmentTray';
 import { ComposerLinkPreview } from '../message/LinkPreview';
 import { RichComposer } from './editor/RichComposer';
-import { insertEmoji } from './editor/insertEmoji';
+import { insertEmoji, insertTextAtCursor } from './editor/insertEmoji';
 import { useComposerIntegrationItems } from '@/app/features/integrations/ui/useComposerIntegrationItems';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { IntegrationDialogs } from '@/app/features/integrations/ui/IntegrationDialogs';
@@ -753,6 +753,13 @@ function ComposerForm({
                 } else {
                   // A docked picker stays open, so the keyboard must not come back with each emoji.
                   insertEmoji(editor, emoji, mxcUrl, !pickerDocked);
+                }
+              }}
+              onInsertLink={(url: string) => {
+                if (editingInThisRoom && editComposerEmojiInserter) {
+                  editComposerEmojiInserter(url);
+                } else {
+                  insertTextAtCursor(editor, url);
                 }
               }}
               onClose={() => setMediaPickerOpen(false)}

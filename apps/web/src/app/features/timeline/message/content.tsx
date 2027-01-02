@@ -45,6 +45,7 @@ import { MediaSpoiler } from './MediaSpoiler';
 import { LoadingPulse } from './LoadingPulse';
 import { VideoPlaceholder } from './VideoPlaceholder';
 import { GifLinkEmbed } from './GifLinkEmbed';
+import { findGifLink } from '../composer/gifProviders';
 import { GifFavouriteButton } from './GifFavouriteButton';
 import { TextFileCard, isTextCardFile } from './FilePreviewModal';
 import type { ManualVideoLoad, MediaFailure } from './encryption';
@@ -1087,7 +1088,11 @@ export function MessageContent({
   const masked = optimisticBody === null ? content.masked : null;
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
   // A link inside a spoiler gets no card: it would give the hidden text away
-  const urls = masked !== null ? extractUrls(masked) : extractUrls(textBody, textHtml ?? undefined);
+  const gifMatch = findGifLink(masked ?? textBody);
+  const rawUrls =
+    masked !== null ? extractUrls(masked) : extractUrls(textBody, textHtml ?? undefined);
+  // A GIF link with words around it is drawn as the GIF under the text, so its own preview card is redundant
+  const urls = gifMatch && !gifMatch.bare ? rawUrls.filter((url) => url !== gifMatch.url) : rawUrls;
   const firstUrl = urls[0] ?? null;
   // Until the room summary has loaded, encryption is unknown: treat that as encrypted so no
   // homeserver preview or third-party embed is contacted on a guess.

@@ -11,6 +11,7 @@ struct MediaPicker: View {
     let onGif: (GiphyGif) async -> Void
     /// Reactions only take emoji, so the other tabs are hidden.
     var emojiOnly = false
+    var onInsertLink: (String) -> Void = { _ in }
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +28,7 @@ struct MediaPicker: View {
                     onSticker(sticker)
                     dismiss()
                 }
-                case .gif: GifPicker { gif in
+                case .gif: GifPicker(onInsertLink: onInsertLink) { gif in
                     await onGif(gif)
                     dismiss()
                 }
@@ -65,6 +66,7 @@ struct MediaPickerPanel<Drag: Gesture>: View {
     let onEmoji: (String, PackImage?) -> Void
     let onSticker: (PackImage) -> Void
     let onGif: (GiphyGif) async -> Void
+    let onInsertLink: (String) -> Void
     let onBackspace: () -> Void
     let onManage: () -> Void
     let drag: Drag
@@ -109,7 +111,7 @@ struct MediaPickerPanel<Drag: Gesture>: View {
             case .stickers:
                 StickerGrid(packs: store.packs, loading: store.isLoading, search: search, onPick: onSticker)
             case .gif:
-                GifPicker(search: search, onPick: onGif)
+                GifPicker(search: search, onInsertLink: onInsertLink, onPick: onGif)
             }
         }
         .tint(theme.control)

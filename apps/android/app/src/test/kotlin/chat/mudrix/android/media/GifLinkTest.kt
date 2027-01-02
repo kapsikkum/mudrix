@@ -2,6 +2,7 @@ package chat.mudrix.android.media
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,5 +63,38 @@ class GifLinkTest {
         assertNull(GifLink.direct(GifLink.KlipySlug("sunny-day")))
         assertTrue(GifLink.needsApi(GifLink.KlipySlug("sunny-day")))
         assertFalse(GifLink.needsApi(GifLink.Giphy("AbCdEf1234")))
+    }
+
+    @Test
+    fun `finds one gif link with words around it`() {
+        val url = "https://media.giphy.com/media/AbCdEf1234/giphy.gif"
+        assertEquals(GifLink.Found(GifLink.Giphy("AbCdEf1234"), url, true), GifLink.find(url))
+        assertEquals(
+            GifLink.Found(GifLink.Giphy("AbCdEf1234"), url, false),
+            GifLink.find("look at this $url please"),
+        )
+        // The sentence's punctuation is not part of the link
+        assertEquals(url, GifLink.find("see $url.")?.url)
+        assertNull(GifLink.find("$url and https://cdn.klipy.com/funny.gif"))
+        assertNull(GifLink.find("just words https://example.org/nope.gif"))
+    }
+
+    @Test
+    fun `a gif shares one parseable link and mxc favourites have none`() {
+        val gif = GifItem("AbCdEf1234", "GIF", "https://media.giphy.com/media/AbCdEf1234/giphy.gif",
+            "https://media.giphy.com/media/AbCdEf1234/giphy.gif", 100, 100, GifItem.GIPHY)
+        val link = GifLink.shareLink(gif)
+        assertEquals(gif.url, link)
+        assertNotNull(GifLink.parse(link!!))
+        // A provider URL the parser does not know falls back to the canonical GIPHY media link
+        val fallback = GifLink.shareLink(gif.copy(url = "https://example.org/animated"))
+        assertEquals("https://media.giphy.com/media/AbCdEf1234/giphy.gif", fallback)
+        assertNotNull(GifLink.parse(fallback!!))
+        val klipy = GifItem("1", "GIF", "https://cdn.klipy.com/funny.gif", "https://cdn.klipy.com/funny.gif",
+            100, 100, GifItem.KLIPY)
+        assertEquals(klipy.url, GifLink.shareLink(klipy))
+        assertNotNull(GifLink.parse(GifLink.shareLink(klipy)!!))
+        val mxc = GifItem("mxc://x/y", "GIF", "mxc://x/y", "mxc://x/y", 100, 100)
+        assertNull(GifLink.shareLink(mxc))
     }
 }

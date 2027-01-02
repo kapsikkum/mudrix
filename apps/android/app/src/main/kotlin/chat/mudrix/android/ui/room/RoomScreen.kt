@@ -2021,9 +2021,19 @@ fun MessageRow(
                     val loader = actions?.linkPreviews
                     // Without the links inside spoilers: a card would give them away
                     val body = (entry.kind as? ChatEntry.Kind.Message)?.let { entry.masked ?: it.body }
-                    // A GIF link is shown as the GIF itself, so no link preview card next to it
+                    // A GIF link is shown as the GIF itself, so no link preview card next to it (other links keep theirs)
                     val previewUrl = remember(body) {
-                        body?.takeIf { chat.mudrix.android.media.GifLink.parse(it) == null }?.let { MessageText.firstPreviewURL(it) }
+                        if (body == null) null
+                        else {
+                            val gif = chat.mudrix.android.media.GifLink.find(body)
+                            MessageText.firstPreviewURL(body)?.takeIf { first ->
+                                when {
+                                    gif == null -> true
+                                    gif.bare -> false
+                                    else -> first != gif.url
+                                }
+                            }
+                        }
                     }
                     // Sender-attached previews (MSC4095) show in every room; the homeserver is only asked with a loader
                     val linkPreviewSetting = LocalPrefs.current.linkPreviews

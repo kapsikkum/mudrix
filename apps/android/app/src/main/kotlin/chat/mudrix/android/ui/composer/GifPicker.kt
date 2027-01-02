@@ -145,7 +145,11 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
  * recently. With [search] the docked picker owns the search field.
  */
 @Composable
-fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
+fun GifPicker(
+    search: String? = null,
+    onInsertLink: ((String) -> Unit)? = null,
+    onPick: suspend (GiphyGif) -> Unit,
+) {
     val prefs = LocalPrefs.current
     val session = LocalSession.current
     var consented by remember { mutableStateOf(composerDefaults.getBoolean(CONSENT_KEY, false)) }
@@ -321,7 +325,8 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                 items(shown, key = { "${it.provider}:${it.id}" }) { gif ->
                     val isFavourite = GifFavourites.shared.isFavourite(gif.url)
                     val favouriteLabel = tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite")
-                    // A long press opens a menu to star or unstar the GIF, send it or copy its link
+                    val shareLink = GifLink.shareLink(gif)
+                    // A long press opens a menu to star or unstar the GIF, send it, insert or copy its link
                     var menu by remember { mutableStateOf(false) }
                     Box(
                         Modifier.semantics {
@@ -348,9 +353,15 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                                 MenuItem(favouriteLabel, "star") { rememberFavourite(gif) },
                                 MenuItem(sendLabel, "paper-plane-right") { pick(gif) },
                                 // A favourite kept on the homeserver (`mxc://`) has no link to share
-                                if (gif.url.startsWith("mxc://")) null
-                                else MenuItem(tr("common.copyLink"), "link-simple") {
-                                    copyToClipboard(gif.url, L10n.format("timeline.linkCopied"))
+                                shareLink?.let { link ->
+                                    onInsertLink?.let { insert ->
+                                        MenuItem(tr("composer.formatting.link"), "link") { insert(link) }
+                                    }
+                                },
+                                shareLink?.let { link ->
+                                    MenuItem(tr("common.copyLink"), "link-simple") {
+                                        copyToClipboard(link, L10n.format("timeline.linkCopied"))
+                                    }
                                 },
                             ),
                         )
