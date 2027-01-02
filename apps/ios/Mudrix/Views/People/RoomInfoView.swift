@@ -24,6 +24,7 @@ struct RoomInfoView: View {
     @State private var editing = false
     @State private var memberCount = 0
     @State private var encrypted = false
+    @State private var historyReaders: HistoryReaders?
     @State private var isFavourite = false
     @State private var isArchived = false
     @State private var alias: String?
@@ -55,6 +56,34 @@ struct RoomInfoView: View {
         }
     }
 
+    private func statusChips(_ historyReaders: HistoryReaders) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: WZ.Space.space3) { statusChipRow(historyReaders) }
+            VStack(spacing: WZ.Space.space3) { statusChipRow(historyReaders) }
+        }
+        .padding(.vertical, WZ.Space.space3)
+    }
+
+    @ViewBuilder private func statusChipRow(_ historyReaders: HistoryReaders) -> some View {
+        let lockText: LocalizedStringKey = encrypted ? "encryption.encrypted" : "encryption.notEncrypted"
+        statusChip(lockText, encrypted ? "ph-lock-regular" : "ph-lock-open-regular")
+        switch historyReaders {
+        case .newMembers: statusChip("room.header.historyNewMembers", "ph-clock-counter-clockwise-regular")
+        case .anyone: statusChip("room.header.historyAnyone", "ph-eye-regular")
+        case .members: statusChip("room.header.historyMembers", "ph-eye-slash-regular")
+        }
+    }
+
+    private func statusChip(_ text: LocalizedStringKey, _ icon: String) -> some View {
+        HStack(spacing: WZ.Space.space2) {
+            Image(icon).font(.system(size: WZ.SizeIcon.xs))
+            Text(text).font(.wizard(WZ.FontSize.sm, .medium))
+        }
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.vertical, WZ.Space.space2)
+        .background(theme.fill, in: Capsule())
+    }
+
     var body: some View {
         NavigationStack {
             ThemedForm {
@@ -67,6 +96,7 @@ struct RoomInfoView: View {
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
+                        if let historyReaders { statusChips(historyReaders) }
                         if !topicBlocks.isEmpty {
                             RoomTopicView(blocks: topicBlocks)
                         }
@@ -288,6 +318,7 @@ struct RoomInfoView: View {
         isArchived = room.isArchived
         memberCount = info?.memberCount ?? room.memberCount
         encrypted = info?.isEncrypted ?? room.isEncrypted
+        historyReaders = info?.historyReaders
         if let permissions = info?.permissions {
             canEditName = permissions.changeName
             canEditTopic = permissions.changeTopic

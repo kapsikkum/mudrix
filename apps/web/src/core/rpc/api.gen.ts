@@ -577,6 +577,11 @@ export type GroupedImage = {
 };
 
 /**
+ * How a room's history visibility applies to messages sent while it is set
+ */
+export type HistoryReaders = 'members' | 'newMembers' | 'anyone';
+
+/**
  * Who may read a room's history
  */
 export type HistoryVisibility = 'world_readable' | 'shared' | 'invited' | 'joined';
@@ -1391,6 +1396,11 @@ export type RoomDetails = {
   avatarUrl: string | null;
   canonicalAlias: string | null;
   isEncrypted: boolean;
+  /**
+   * Who messages sent under the current history visibility are visible to; earlier messages
+   * keep the visibility they were sent with
+   */
+  historyReaders: HistoryReaders;
   isPublic: boolean;
   isDirect: boolean;
   isSpace: boolean;

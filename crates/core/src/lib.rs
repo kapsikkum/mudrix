@@ -153,7 +153,7 @@ pub use room_admin::{
     EventSource, MemberEntry, ResolvedAlias, RoomSettings, RoomTag, ServerCapabilities,
     StateChange, Tombstone,
 };
-pub use room_details::{Member, RoomDetails, RoomPermissions};
+pub use room_details::{HistoryReaders, Member, RoomDetails, RoomPermissions};
 pub use room_events::{RoomEvent, RoomEventsPage};
 pub use rooms::{
     CreateRoomOptions, InviteInfo, LastMessage, LastMessageKind, RoomFilter, RoomKind, RoomSummary,

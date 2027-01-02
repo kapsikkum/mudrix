@@ -444,6 +444,9 @@
     "header": {
       "pinnedMessages": "Messaggi fissati",
       "noPinnedMessages": "Nessun messaggio fissato in questa stanza",
+      "historyNewMembers": "I messaggi inviati con questa impostazione possono essere letti dai nuovi membri; i messaggi precedenti mantengono la loro impostazione; i messaggi cifrati richiedono comunque le chiavi",
+      "historyMembers": "I messaggi inviati con questa impostazione sono leggibili dall'invito o dall'adesione; i messaggi precedenti mantengono la loro impostazione; i messaggi cifrati richiedono comunque le chiavi",
+      "historyAnyone": "I messaggi inviati con questa impostazione possono essere letti da chiunque; i messaggi precedenti mantengono la loro impostazione; i messaggi cifrati richiedono comunque le chiavi",
       "jumpToMessage": "Vai al messaggio",
       "searchMessages": "Cerca messaggi…",
       "searchResultCount": "{{active}} / {{total}}",

@@ -444,6 +444,9 @@
     "header": {
       "pinnedMessages": "Vastgezette berichten",
       "noPinnedMessages": "Er zijn geen vastgezette berichten in deze kamer",
+      "historyNewMembers": "Berichten verzonden met deze instelling kunnen door nieuwe leden worden gelezen; eerdere berichten houden hun instelling; versleutelde berichten hebben nog steeds sleutels nodig",
+      "historyMembers": "Berichten verzonden met deze instelling zijn leesbaar vanaf uitnodiging of toetreding; eerdere berichten houden hun instelling; versleutelde berichten hebben nog steeds sleutels nodig",
+      "historyAnyone": "Berichten verzonden met deze instelling kunnen door iedereen worden gelezen; eerdere berichten houden hun instelling; versleutelde berichten hebben nog steeds sleutels nodig",
       "jumpToMessage": "Naar bericht springen",
       "searchMessages": "Berichten zoeken…",
       "searchResultCount": "{{active}} / {{total}}",

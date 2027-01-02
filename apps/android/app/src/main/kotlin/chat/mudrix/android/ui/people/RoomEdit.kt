@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,7 @@ import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.MenuItem
+import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
@@ -50,6 +53,7 @@ import chat.mudrix.android.ui.settings.EditBadge
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.core.HistoryReaders
 import chat.mudrix.core.RichBlock
 import chat.mudrix.tokens.WZ
 
@@ -261,7 +265,14 @@ private fun topicRichStyle(align: TextAlign = TextAlign.Start) = RichStyle(
 
 /** The read-only header of room info and space settings: picture, name, address and formatted topic */
 @Composable
-internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias: String?, topic: List<RichBlock>) {
+internal fun RoomInfoHeader(
+    avatar: @Composable () -> Unit,
+    name: String,
+    alias: String?,
+    topic: List<RichBlock>,
+    encrypted: Boolean? = null,
+    historyReaders: HistoryReaders? = null,
+) {
     Column(
         Modifier.fillMaxWidth().padding(top = WZ.Space.space6, start = WZ.Space.space6, end = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -270,10 +281,44 @@ internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias:
         Box(Modifier.padding(bottom = WZ.Space.space3)) { avatar() }
         Text(name, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
         alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
+        if (historyReaders != null) {
+            RoomInfoStatusChips(encrypted == true, historyReaders)
+        }
         if (topic.isNotEmpty()) {
             Box(Modifier.padding(top = WZ.Space.space2)) {
                 RichBlocks(topic, topicRichStyle(TextAlign.Center), Alignment.CenterHorizontally)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RoomInfoStatusChips(encrypted: Boolean, historyReaders: HistoryReaders) {
+    FlowRow(
+        Modifier.padding(vertical = WZ.Space.space3),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        StatusChip(tr(if (encrypted) "encryption.encrypted" else "encryption.notEncrypted"), if (encrypted) "lock" else "lock-open")
+        when (historyReaders) {
+            HistoryReaders.newMembers -> StatusChip(tr("room.header.historyNewMembers"), "clock-counter-clockwise")
+            HistoryReaders.anyone -> StatusChip(tr("room.header.historyAnyone"), "eye")
+            HistoryReaders.members -> StatusChip(tr("room.header.historyMembers"), "eye-slash")
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(text: String, icon: String) {
+    Row(
+        Modifier
+            .background(theme.fill, CircleShape)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        PhIcon(icon, size = WZ.SizeIcon.xs, tint = theme.textSecondary)
+        Text(text, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textSecondary)
     }
 }

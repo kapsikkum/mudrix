@@ -3,6 +3,9 @@ import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import {
   LockSimpleIcon,
   LockSimpleOpenIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  ClockCounterClockwiseIcon,
   PushPinIcon,
   PhoneIcon,
   HashStraightIcon,
@@ -41,6 +44,7 @@ import { getRoomDisplayName, isVoiceRoom } from '@/util/matrix';
 import { isModOnly, shortcutKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
 import { JumpToDateModal } from './JumpToDateModal';
+import { historyReadersIcon, historyReadersLabelKey } from './historyReaders';
 import * as css from './RoomHeader.css';
 
 interface RoomHeaderProps {
@@ -175,7 +179,17 @@ export function RoomHeader({
 
   const roomName = getRoomDisplayName(room) ?? roomId;
   const topic = room?.topic?.trim() ?? '';
-  const topicDetails = useRoomDetails(showTopic ? roomId : null);
+  const details = useRoomDetails(room ? roomId : null);
+  const topicDetails = showTopic ? details : null;
+  const historyReaders = details?.historyReaders;
+  const historyLabel = historyReaders ? t(historyReadersLabelKey(historyReaders)) : null;
+  const historyIcon = historyReaders ? historyReadersIcon(historyReaders) : null;
+  const HistoryIcon =
+    historyIcon === 'eye'
+      ? EyeIcon
+      : historyIcon === 'clock-counter-clockwise'
+        ? ClockCounterClockwiseIcon
+        : EyeSlashIcon;
 
   return (
     <div className={css.headerWrapper}>
@@ -231,6 +245,21 @@ export function RoomHeader({
                   ) : (
                     <LockSimpleOpenIcon size={14} />
                   )}
+                </button>
+              </Tooltip>
+            )}
+            {room && !room.isSpace && historyLabel && (
+              <Tooltip content={historyLabel}>
+                <button
+                  type="button"
+                  className={css.encryptionBtn}
+                  aria-label={historyLabel}
+                  onClick={() => {
+                    setRoomSettingsTab('general');
+                    setRoomSettingsId(roomId);
+                  }}
+                >
+                  <HistoryIcon size={14} />
                 </button>
               </Tooltip>
             )}

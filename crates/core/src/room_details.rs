@@ -2,6 +2,7 @@ use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::events::{
         room::{
+            history_visibility::HistoryVisibility,
             member::MembershipState,
             power_levels::{RoomPowerLevels, UserPowerLevel},
             topic::RoomTopicEventContent,
@@ -58,6 +59,31 @@ impl Default for RoomPermissions {
     }
 }
 
+/// How a room's history visibility applies to messages sent while it is set
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum HistoryReaders {
+    /// Invitees or members, from invite or join onward
+    Members,
+    /// New members can read the messages
+    NewMembers,
+    /// Anyone can read the messages
+    Anyone,
+}
+
+impl From<HistoryVisibility> for HistoryReaders {
+    fn from(visibility: HistoryVisibility) -> Self {
+        match visibility {
+            HistoryVisibility::WorldReadable => Self::Anyone,
+            HistoryVisibility::Shared => Self::NewMembers,
+            HistoryVisibility::Invited | HistoryVisibility::Joined => Self::Members,
+            // The Matrix default for an unknown or future value is shared, not a restrictive guess.
+            _ => Self::NewMembers,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +96,9 @@ pub struct RoomDetails {
     pub avatar_url: Option<String>,
     pub canonical_alias: Option<String>,
     pub is_encrypted: bool,
+    /// Who messages sent under the current history visibility are visible to; earlier messages
+    /// keep the visibility they were sent with
+    pub history_readers: HistoryReaders,
     pub is_public: bool,
     pub is_direct: bool,
     pub is_space: bool,
@@ -150,6 +179,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         room.latest_encryption_state().await,
         Ok(EncryptionState::Encrypted)
     );
+    let history_readers = HistoryReaders::from(room.history_visibility_or_default());
     let permissions = power_levels
         .as_ref()
         .map(|pl| RoomPermissions {
@@ -189,6 +219,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         avatar_url: crate::rooms::explicit_avatar_url(room).await,
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
+        history_readers,
         is_public: room.is_public().unwrap_or(false),
         is_direct: room.direct_targets_length() > 0,
         is_space: room.is_space(),
@@ -455,6 +486,38 @@ mod tests {
             panic!("{blocks:?}")
         };
         assert_eq!(spans[1].link.as_deref(), Some("https://example.org"));
+    }
+
+    #[test]
+    fn history_visibility_maps_to_readers() {
+        let cases = [
+            (HistoryVisibility::WorldReadable, HistoryReaders::Anyone),
+            (HistoryVisibility::Shared, HistoryReaders::NewMembers),
+            (HistoryVisibility::Invited, HistoryReaders::Members),
+            (HistoryVisibility::Joined, HistoryReaders::Members),
+        ];
+        for (visibility, expected) in cases {
+            assert_eq!(HistoryReaders::from(visibility), expected);
+        }
+    }
+
+    #[test]
+    fn unknown_history_visibility_defaults_to_shared() {
+        let future: HistoryVisibility =
+            serde_json::from_value(serde_json::json!("future_policy")).unwrap();
+        assert_eq!(HistoryReaders::from(future), HistoryReaders::NewMembers);
+    }
+
+    #[test]
+    fn history_readers_serialize_for_the_apps() {
+        let names = [
+            (HistoryReaders::Members, "\"members\""),
+            (HistoryReaders::NewMembers, "\"newMembers\""),
+            (HistoryReaders::Anyone, "\"anyone\""),
+        ];
+        for (readers, expected) in names {
+            assert_eq!(serde_json::to_string(&readers).unwrap(), expected);
+        }
     }
 
     #[test]

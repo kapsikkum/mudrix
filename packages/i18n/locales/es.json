@@ -444,6 +444,9 @@
     "header": {
       "pinnedMessages": "Mensajes fijados",
       "noPinnedMessages": "No hay mensajes fijados en esta sala",
+      "historyNewMembers": "Los mensajes enviados con esta configuración pueden ser leídos por los nuevos miembros; los mensajes anteriores conservan su configuración; los mensajes cifrados siguen necesitando claves",
+      "historyMembers": "Los mensajes enviados con esta configuración son legibles a partir de la invitación o la unión; los mensajes anteriores conservan su configuración; los mensajes cifrados siguen necesitando claves",
+      "historyAnyone": "Los mensajes enviados con esta configuración pueden ser leídos por cualquiera; los mensajes anteriores conservan su configuración; los mensajes cifrados siguen necesitando claves",
       "jumpToMessage": "Ir al mensaje",
       "searchMessages": "Buscar mensajes…",
       "searchResultCount": "{{active}} / {{total}}",
