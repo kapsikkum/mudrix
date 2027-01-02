@@ -112,9 +112,9 @@ enum Formats {
         return date.formatted(date: .abbreviated, time: .omitted) + " " + time(date, timeFormat)
     }
 
-    /// "October 31, 2026"
-    static func longDate(_ date: Date, _ style: DateFormatStyle) -> String {
-        numericText(date, style) ?? formatter(template: "MMMMdy").string(from: date)
+    /// "October 31, 2026", with `weekday` "Saturday, October 31, 2026"; a numeric date format is kept as it is
+    static func longDate(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
+        numericText(date, style) ?? formatter(template: weekday ? "EEEEMMMMdy" : "MMMMdy").string(from: date)
     }
 
     /// The time today, "Yesterday", the weekday for the last six days, else a short date

@@ -1106,7 +1106,7 @@ private struct FloatingDatePill: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { floatingDate.bottom = $0 }
             .overlay {
                 if let day = floatingDate.shownDay {
-                    Text(TimelineRow.dateText(day, prefs.dateFormat))
+                    Text(TimelineRow.dateText(day, prefs.dateFormat, weekday: true))
                         .font(.wizard(WZ.FontSize.sm, .semibold))
                         .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, WZ.Space.space5)
@@ -1871,10 +1871,10 @@ private struct TimelineRow: View, Equatable {
         }
     }
 
-    static func dateText(_ date: Date, _ style: DateFormatStyle) -> String {
+    static func dateText(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
         if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
         if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
-        return Formats.longDate(date, style)
+        return Formats.longDate(date, style, weekday: weekday)
     }
 }
 
