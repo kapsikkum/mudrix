@@ -281,11 +281,13 @@ struct RoomView: View {
                         Task {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
+                            if isAtBottom, !timeline.isLive { loadNewer() }
                         }
                     }
                     // A task, so leaving the thread while it loads also ends the jump
                     .task(id: threadJump) {
                         guard let eventId = threadJump else { return }
+                        await timeline.start()
                         let isOutside = await timeline.isOutsideThread(eventId: eventId)
                         guard !Task.isCancelled else { return }
                         if isOutside {
@@ -465,9 +467,14 @@ struct RoomView: View {
         }
         .sheet(isPresented: $showSearch) {
             NavigationStack {
-                RoomSearchView(room: room, client: timeline.client) { eventId in
+                RoomSearchView(room: room, client: timeline.client) { eventId, root in
                     showSearch = false
-                    notifier.eventToFocus = (room.id, eventId)
+                    if let root {
+                        notifier.replyToFocus = (root, eventId)
+                        openThread = IdentifiedString(id: root)
+                    } else {
+                        notifier.eventToFocus = (room.id, eventId)
+                    }
                 }
             }
         }
@@ -621,6 +628,10 @@ struct RoomView: View {
             if threadRoot == nil { notifier.activeRoomId = room.id }
             // Opening a thread, from the inbox or anywhere, marks it seen
             if let threadRoot { ThreadLastSeen.shared.markSeen(threadRoot) }
+            if let focus = notifier.replyToFocus, focus.rootId == threadRoot {
+                notifier.replyToFocus = nil
+                threadJump = focus.eventId
+            }
         }
         .onDisappear {
             isTopPage = false
@@ -980,7 +991,7 @@ struct RoomView: View {
 
     /// Loads newer messages while the room shows the ones around the read marker
     private func loadNewer() {
-        guard positioned, !opening, !loadingNewer else { return }
+        guard positioned, !opening, !jumping, !loadingNewer else { return }
         loadingNewer = true
         Task {
             _ = await timeline.paginateForwards()
@@ -994,7 +1005,7 @@ struct RoomView: View {
             try? await Task.sleep(for: .milliseconds(50))
         }
         if notifier.opensAtMessage(room.id) || timeline.entry(eventId: eventId) == nil { await timeline.goLive() }
-        guard await timeline.loadUntil(eventId: eventId),
+        guard await timeline.show(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
             CopyToast.shared.show(String(localized: "timeline.messageNotFound"), .note)
