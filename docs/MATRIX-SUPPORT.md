@@ -153,11 +153,11 @@ What the dots and badges mean is in [Unread indicators](UNREAD-INDICATORS.md).
 
 ## Notifications
 
-| Feature                                    | Proposal  | Spec | Support      | Notes                                                       |
-| ------------------------------------------ | --------- | ---- | ------------ | ----------------------------------------------------------- |
-| Push rules, keywords and settings per room |           | Base | All apps     |                                                             |
-| Push to the device                         |           | Base | Android, iOS | Sends the event ID only; the app fetches the message itself |
-| Push to a closed browser tab               | [MSC4174] | Open | No           |                                                             |
+| Feature                                    | Proposal  | Spec | Support      | Notes                                                                                                                |
+| ------------------------------------------ | --------- | ---- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Push rules, keywords and settings per room |           | Base | All apps     |                                                                                                                      |
+| Push to the device                         |           | Base | Android, iOS | Sends the event ID only; the app fetches the message itself                                                          |
+| Push to a closed browser tab               | [MSC4174] | Open | Web          | Off by default, and only offered where the server has it. Sends the event ID only. Uses `org.matrix.msc4174.webpush` |
 
 ## Calls
 

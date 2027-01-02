@@ -8,6 +8,7 @@ import { App } from './App';
 import { SessionProvider } from '@/app/SessionProvider';
 import { handleAuthCallbackPopup, loadCore } from '@/core/client';
 import { loadClientConfig } from '@/client/config';
+import { applyRequestedAddress } from '@/client/accounts';
 import { registerNotificationServiceWorker } from '@/app/hooks/useNotifications';
 import { installFileDropGuard } from '@/util/fileDrop';
 import { installCompositionGuard } from '@/util/composition';
@@ -84,6 +85,7 @@ if (isSharePickerWindow) {
 } else if (!handleAuthCallbackPopup()) {
   // First, so the core's start and the lazy translations are in the logs
   installLogCapture();
+  applyRequestedAddress();
   void loadCore();
   void registerNotificationServiceWorker();
   installDesktopHooks();

@@ -2,6 +2,8 @@ import { playNotificationSoundFor } from '@/util/notificationSounds';
 import { getThemeLogoAssets } from '@/theme/themeLogos';
 import i18n from '@/i18n';
 import { publicUrl } from '@/util/publicUrl';
+import { getActiveAccountId } from '@/client/accounts';
+import { pushWorkerRegistration } from '@/client/webPushStore';
 import { isStreamerModeActive } from '@/util/streamerMode';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { createNotificationVersions, roomNotificationTag } from '@/util/notificationTag';
@@ -66,6 +68,16 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
     }
   })();
   return swRegistrationPromise;
+}
+
+/** While pushes are on, their worker shows the account's notifications: see push-sw.js */
+async function pushWorkerForActiveAccount(): Promise<{
+  userId: string;
+  registration: ServiceWorkerRegistration;
+} | null> {
+  const userId = getActiveAccountId();
+  const registration = userId ? await pushWorkerRegistration(userId) : null;
+  return userId && registration ? { userId, registration } : null;
 }
 
 const taggedNotifications = new Map<string, Notification>();
@@ -183,9 +195,10 @@ export async function showBrowserNotification(
   if (!('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
-  const data = roomUrl ? { url: publicUrl(roomUrl) } : undefined;
+  const pushWorker = await pushWorkerForActiveAccount();
+  const data = roomUrl ? { url: publicUrl(roomUrl), userId: pushWorker?.userId } : undefined;
 
-  const reg = await registerNotificationServiceWorker();
+  const reg = pushWorker?.registration ?? (await registerNotificationServiceWorker());
   if (!isTaggedShowCurrent(tag, taggedShow)) return;
   if (reg) {
     try {
@@ -268,9 +281,11 @@ export async function closeBrowserNotification(tag: string): Promise<void> {
   taggedNotifications.get(tag)?.close();
   taggedNotifications.delete(tag);
   if (!('serviceWorker' in navigator) || !swRegistrationPromise) return;
-  const reg = await swRegistrationPromise;
+  const regs = [await swRegistrationPromise, (await pushWorkerForActiveAccount())?.registration];
   // A newer show has taken over the tag meanwhile: its notification is not this one's to close.
   if (currentTaggedShows.get(tag) !== token) return;
-  const shown = await reg?.getNotifications({ tag }).catch(() => []);
-  for (const notification of shown ?? []) notification.close();
+  for (const reg of regs) {
+    const shown = await reg?.getNotifications({ tag }).catch(() => []);
+    for (const notification of shown ?? []) notification.close();
+  }
 }
