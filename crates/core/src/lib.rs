@@ -40,6 +40,7 @@ mod link_embed;
 mod link_label;
 mod link_previews;
 mod live_location;
+mod livekit_api;
 pub mod logging;
 mod media_download;
 mod media_preview;
