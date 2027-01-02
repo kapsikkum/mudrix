@@ -74,6 +74,7 @@ import type { ReplyTarget } from './sendMessageContent';
 import { DEFAULT_KEYBINDS, keybindsAtom, pushToTalkEnabledAtom } from '@/app/store/atoms';
 import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
+import { shortcutKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
 import { PaperPlaneRightIcon, ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
@@ -374,7 +375,7 @@ function ComposerForm({
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       const selectAll =
-        (IS_MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a';
+        (IS_MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && shortcutKey(e) === 'a';
       if (selectAll) {
         if (typeToFocusBlocked() || !composerVisible()) return;
         e.preventDefault();
@@ -445,7 +446,7 @@ function ComposerForm({
         ref={composerWrapRef}
         className={`${css.composerWrap}${className ? ` ${className}` : ''}`}
         onKeyDown={(e) => {
-          if (isMod(e) && e.key === ';') {
+          if (isMod(e) && shortcutKey(e) === ';') {
             e.preventDefault();
             if (emojiActive) {
               setMediaPickerOpen(false);

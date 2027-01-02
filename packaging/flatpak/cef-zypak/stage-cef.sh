@@ -58,8 +58,8 @@ out=${1:-"$flatpak_dir/stage-cef"}
 artifact=${CEF_ARTIFACT_DIR:-}
 zypak_build=${ZYPAK_BUILD_DIR:-}
 ayatana_dir=${AYATANA_LIB_DIR:-}
-expect_bin_sha=${EXPECTED_CEF_BIN_SHA256:-ae112dba4d53f90f2f5717fd8cfa1ac68fe66ffdfe83b0a1f7e345a02ed34383}
-expect_lib_sha=${EXPECTED_CEF_LIBCEF_SHA256:-8a308654d578022ecf01d3b6039fafba7c5ba1b0b9786e315989c775ba62c45c}
+expect_bin_sha=${EXPECTED_CEF_BIN_SHA256:-24b610c22577330ef11fd0a2d97e8aa10de309c4f8235de3d97c041ea64b8caf}
+expect_lib_sha=${EXPECTED_CEF_LIBCEF_SHA256:-793d23fe5572ebd3528d5d018aff432b27c93f525b6ac14df388b488a48f39a0}
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [[ $(id -u) -ne 0 ]] || fail "refusing to run as root"
@@ -77,7 +77,7 @@ symlinks=$(find "$artifact" -type l -print 2>/dev/null | head -n 5)
 [[ -z $symlinks ]] || fail "CEF artifact contains symlinks (refusing): $symlinks"
 [[ -f $artifact/bin/mudrix-desktop && ! -L $artifact/bin/mudrix-desktop ]] \
   || fail "CEF artifact missing regular bin/mudrix-desktop: $artifact"
-for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
+for f in libcef.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
          icudtl.dat resources.pak chrome_100_percent.pak chrome_200_percent.pak \
          v8_context_snapshot.bin chrome-sandbox locales/en-US.pak; do
   [[ -f $artifact/lib/mudrix/$f && ! -L $artifact/lib/mudrix/$f ]] \

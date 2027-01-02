@@ -411,11 +411,11 @@ class AppPreferences(context: Context) {
     var mirrorRtl by pref(defaults.getBoolean("mirrorRtl", true)) { putBoolean("mirrorRtl", it) }
     var developerMode by pref(defaults.getBoolean("developerMode", false)) { putBoolean("developerMode", it) }
     var pushToTalk by pref(defaults.getBoolean("pushToTalk", false)) { putBoolean("pushToTalk", it) }
-    var verifySkippedDevice by pref(defaults.getString("verifySkippedDevice", "") ?: "") {
-        putString("verifySkippedDevice", it)
-    }
-    var verificationBannerDismissed by pref(defaults.getBoolean("verificationBannerDismissed", false)) {
-        putBoolean("verificationBannerDismissed", it)
+    /** The removed global skip of older versions, read only to migrate it for the matching device/account */
+    val legacyVerifySkippedDevice: String? get() = defaults.getString("verifySkippedDevice", null)
+
+    fun clearLegacyVerifySkippedDevice() {
+        defaults.edit().remove("verifySkippedDevice").apply()
     }
 
     // The chat background is kept per account on this device (it doesn't sync): the account it was loaded for

@@ -141,7 +141,6 @@ export interface MessageProps {
   optimisticBody?: string | null;
   galleryEvents?: MatrixEvent[] | null;
   client: MatrixClient;
-  searchQuery?: string;
   receiptUsers?: ReceiptUser[];
   reactionVersion?: number;
   isFlashing?: boolean;
@@ -188,7 +187,6 @@ export const Message = memo(function Message({
   optimisticBody = null,
   galleryEvents = null,
   client,
-  searchQuery = '',
   receiptUsers = [],
   isFlashing = false,
   onReply,
@@ -695,7 +693,7 @@ export const Message = memo(function Message({
         onRemind: handleRemind,
         onHideMedia: handleHideMedia,
         onViewSource: handleViewSource,
-        onForward: isPollEvent ? undefined : handleForward,
+        onForward: isPollEvent || contentType === 'liveLocation' ? undefined : handleForward,
         onSaveMedia: canSaveMedia ? handleSaveMedia : undefined,
         onCopyImage: canCopyImage ? handleCopyImage : undefined,
       },
@@ -868,7 +866,6 @@ export const Message = memo(function Message({
         isRedacted={isRedacted}
         isEventDecrypting={isDecrypting}
         isUndecryptable={isUndecryptable}
-        searchQuery={searchQuery}
         myId={myId}
         senderName={senderName}
         loadPlainMedia={loadPlainMedia}

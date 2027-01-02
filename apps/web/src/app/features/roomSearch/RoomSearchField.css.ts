@@ -49,12 +49,6 @@ export const input = style({
   '::placeholder': { color: vars.color.textMuted },
 });
 
-export const count = style({
-  flexShrink: 0,
-  fontSize: fontSize.xs,
-  whiteSpace: 'nowrap',
-});
-
 export const iconBtn = style({
   width: '22px',
   height: '22px',

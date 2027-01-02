@@ -95,6 +95,7 @@ import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.AvatarPlaceholderStyle
+import chat.mudrix.android.matrix.ConfirmChoice
 import chat.mudrix.android.matrix.DisplayFormats
 import chat.mudrix.android.matrix.TimeAgo
 import chat.mudrix.android.ui.room.Formats
@@ -735,8 +736,7 @@ fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: 
 @Composable
 fun VerificationBanner(onVerify: () -> Unit) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
-    if (session.encryption?.deviceVerified != false || prefs.verificationBannerDismissed) return
+    if (session.encryption?.deviceVerified != false || ConfirmChoice.bannerDismissed in session.confirmChoices) return
     Row(
         Modifier
             .fillMaxWidth()
@@ -753,7 +753,7 @@ fun VerificationBanner(onVerify: () -> Unit) {
             Text(tr("common.useAnotherDeviceOr"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
         Box(
-            Modifier.touchTarget().size(WZ.Space.space9).clip(CircleShape).clickable { prefs.verificationBannerDismissed = true },
+            Modifier.touchTarget().size(WZ.Space.space9).clip(CircleShape).clickable { session.choose(ConfirmChoice.bannerDismissed) },
             contentAlignment = Alignment.Center,
         ) {
             PhIcon("x", size = WZ.SizeIcon.xs, tint = theme.textMuted, contentDescription = tr("common.dismiss"))
@@ -811,7 +811,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
  * A row's time in a thread list: the web's relative labels while it is less than a week old, then the
  * date the date-format setting asks for (the device's own place in the preferences).
  */
-internal fun timeAgoText(millis: Long): String = when (val ago = DisplayFormats.timeAgo(millis, System.currentTimeMillis())) {
+internal fun timeAgoText(millis: Long, now: Long = System.currentTimeMillis()): String = when (val ago = DisplayFormats.timeAgo(millis, now)) {
     TimeAgo.Now -> L10n.format("time.justNow")
     is TimeAgo.Minutes -> L10n.plural("time.minutesAgo", ago.value.toInt(), ago.value.toInt())
     is TimeAgo.Hours -> L10n.plural("time.hoursAgo", ago.value.toInt(), ago.value.toInt())

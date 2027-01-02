@@ -139,6 +139,15 @@ export const messageSender = style({
   fontSize: fontSize.rem82,
 });
 
+export const messageRoom = style({
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: vars.color.textMuted,
+  fontSize: fontSize.rem78,
+});
+
 export const messageTime = style({
   marginInlineStart: 'auto',
   flexShrink: 0,

@@ -51,6 +51,7 @@ import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
 import chat.mudrix.core.GalleryItemKind
 import chat.mudrix.core.LinkPreviewChoice
+import chat.mudrix.core.LiveLocationView
 import chat.mudrix.core.GroupedImage
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
@@ -58,6 +59,7 @@ import chat.mudrix.core.MediaSource
 import chat.mudrix.core.Member
 import chat.mudrix.core.MemberSummary
 import chat.mudrix.core.Mentions
+import chat.mudrix.core.WizardError
 import chat.mudrix.core.MessageKind
 import chat.mudrix.core.ReadReceiptView
 import chat.mudrix.core.ReplyPreview
@@ -163,6 +165,8 @@ data class ChatEntry(
         data class Audio(val media: MediaContent, val isVoice: Boolean, val waveform: List<Float>) : Kind
         data class File(val media: MediaContent) : Kind
         data class Location(val body: String, val geoUri: String, val description: String?) : Kind
+        /** Someone sharing where they are for a while; it changes in place while it runs */
+        data class LiveLocation(val share: LiveLocationView) : Kind
         data class Poll(val poll: PollContent) : Kind
         /** Several files in one message (MSC4274); `items` are entries of their own, to draw like single ones */
         data class Gallery(val caption: String?, val items: List<ChatEntry>) : Kind {
@@ -292,7 +296,9 @@ data class ChatEntry(
     }
 
     val allowsActions: Boolean get() = kind !is Kind.Redacted && kind !is Kind.Undecryptable
-    val canBeRepliedTo: Boolean get() = eventId != null && allowsActions
+    // A live location is a state event: replies to those can't be sent, and a copy of one would say nothing
+    val canBeRepliedTo: Boolean get() = eventId != null && allowsActions && kind !is Kind.LiveLocation
+    val canBeForwarded: Boolean get() = isContent && allowsActions && kind !is Kind.LiveLocation
 
     val summary: String
         get() = when (val kind = kind) {
@@ -303,6 +309,7 @@ data class ChatEntry(
             is Kind.Audio -> if (kind.isVoice) L10n.format("room.preview.voice") else L10n.format("timeline.audioFile")
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
+            is Kind.LiveLocation -> L10n.format("timeline.liveLocation.title")
             is Kind.Poll -> kind.poll.question
             is Kind.Gallery -> masked ?: kind.caption ?: L10n.format("timeline.summary.image")
             else -> ""
@@ -353,6 +360,9 @@ class TimelineModel(
     var typingNames by mutableStateOf<List<String>>(emptyList())
         private set
     var typingIds by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Who shares where they are in the room now, oldest first */
+    var liveLocations by mutableStateOf<List<LiveLocationView>>(emptyList())
         private set
     var sendError by mutableStateOf<String?>(null)
     var unreadStart by mutableStateOf<UnreadStart?>(null)
@@ -458,6 +468,7 @@ class TimelineModel(
                     typingNames = users.map { it.displayName ?: localpart(it.userId) }
                     typingIds = users.map { it.userId }
                 }
+                subscriptions += timeline.watchLiveLocations { liveLocations = it }
             }
         } catch (e: CancellationException) {
             throw e
@@ -1225,6 +1236,18 @@ class TimelineModel(
         report { timeline.sendLocation(body, geoUri, description) }
     }
 
+    /** Ends your own live location, whichever of your devices shares it */
+    suspend fun stopLiveLocation() {
+        val timeline = timeline ?: return
+        try {
+            timeline.stopLiveLocation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CopyToast.show(L10n.format("timeline.liveLocation.stopFailed", readableError(e)), CopyToast.Kind.error)
+        }
+    }
+
     private suspend fun report(work: suspend () -> Unit) {
         try {
             work()
@@ -1417,6 +1440,7 @@ class TimelineModel(
                     contentType = ChatEntry.ContentType.location
                     ChatEntry.Kind.Location(content.body, content.geoUri, content.description)
                 }
+                is EntryContent.LiveLocation -> ChatEntry.Kind.LiveLocation(content.share)
                 is EntryContent.Poll -> {
                     val poll = content.poll
                     ChatEntry.Kind.Poll(
@@ -1703,16 +1727,65 @@ class TimelineModel(
     }
 }
 
-/** A short message for [error]: network failures become a "can't reach the server" notice */
+/** A plain-English message for [error], translating core codes and Matrix errcodes */
 fun readableError(error: Throwable): String {
-    val message = error.message.orEmpty()
-    val network = message.contains("error sending request", ignoreCase = true) ||
-        message.contains("timed out", ignoreCase = true) ||
+    val wizard = error as? WizardError
+    val message = (wizard?.message ?: error.message).orEmpty().trim()
+    val lower = message.lowercase()
+    val code = wizard?.code
+    val errcode = wizard?.errcode?.uppercase()
+
+    when (code) {
+        "network", "homeserver", "wellKnownInvalid", "notMatrix" ->
+            return L10n.format("errors.network")
+        "invalidId" -> return L10n.format("errors.invalidId")
+        "invalidCredentials" -> return L10n.format("errors.invalidCredentials")
+        "unknownRoom" -> return L10n.format("errors.notFound")
+        "unsupportedByServer" -> return L10n.format("errors.unsupportedByServer")
+    }
+
+    when (errcode) {
+        "M_INVITE_BLOCKED", "ORG.MATRIX.MSC4155.INVITE_BLOCKED" ->
+            return L10n.format("errors.inviteBlocked")
+        "M_FORBIDDEN" -> return when {
+            lower.contains("already in the room") || lower.contains("already joined") ||
+                lower.contains("already a member") -> L10n.format("errors.alreadyInRoom")
+            lower.contains("not in room") || lower.contains("not in the room") ||
+                lower.contains("isn't in the joined state") -> L10n.format("errors.notInRoom")
+            lower.contains("invite") -> L10n.format("errors.forbiddenInvite")
+            lower.contains("kick") -> L10n.format("errors.forbiddenKick")
+            lower.contains("ban") -> L10n.format("errors.forbiddenBan")
+            lower.contains("redact") -> L10n.format("errors.forbiddenRedact")
+            else -> L10n.format("errors.forbidden")
+        }
+        "M_NOT_FOUND" -> return if (lower.contains("user") || lower.contains("profile")) {
+            L10n.format("errors.userNotFound")
+        } else {
+            L10n.format("errors.notFound")
+        }
+        "M_LIMIT_EXCEEDED" -> return L10n.format("errors.rateLimited")
+        "M_TOO_LARGE" -> return L10n.format("errors.tooLarge")
+        "M_USER_DEACTIVATED" -> return L10n.format("errors.userDeactivated")
+        "M_ROOM_IN_USE" -> return L10n.format("errors.roomInUse")
+        "M_UNRECOGNIZED" -> return L10n.format("errors.unsupportedByServer")
+        "M_RESOURCE_LIMIT_EXCEEDED" -> return L10n.format("errors.serverUnavailable")
+    }
+
+    val network = lower.contains("error sending request") ||
+        lower.contains("timed out") ||
+        lower.contains("connection refused") ||
+        lower.contains("connection reset") ||
         error is java.io.IOException
     return when {
-        network -> L10n.format("common.connectionFailed")
+        lower.contains("502 bad gateway") || lower.contains("503 service unavailable") ||
+            lower.contains("504 gateway timeout") -> L10n.format("errors.serverUnavailable")
+        network -> L10n.format("errors.network")
+        lower.contains("auth check failed") || lower.contains("does not have enough power") ||
+            lower.contains("insufficient power level") ->
+            if (lower.contains("invite")) L10n.format("errors.forbiddenInvite")
+            else L10n.format("errors.forbidden")
         message.isNotBlank() -> message
-        else -> L10n.format("common.somethingWentWrong")
+        else -> L10n.format("errors.generic")
     }
 }
 

@@ -565,6 +565,7 @@ class MessageNotifier {
             NotificationKind.voice -> L10n.format("common.voiceNotification")
             NotificationKind.file -> L10n.format("common.fileNotification")
             NotificationKind.location -> L10n.format("common.locationNotification")
+            NotificationKind.liveLocation -> L10n.format("common.liveLocationNotification")
             NotificationKind.sticker -> L10n.format("common.stickerNotification")
             NotificationKind.message -> when {
                 notification.spoiler -> L10n.format("common.spoilerNotification")

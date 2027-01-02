@@ -80,6 +80,9 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         private set
     var needsVerification by mutableStateOf(false)
         private set
+    /** This account's confirmation choices on this device, reloaded when the account starts */
+    var confirmChoices by mutableStateOf(emptySet<ConfirmChoice>())
+        private set
 
     var client: MudrixClient? = null
         private set
@@ -144,7 +147,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                         scope.launch { runCatching { MudrixClient.logoutSession(orphan) } }
                     }
                     SessionStore.remove(stored.session.userId)
-                    purgeAccount(stored.session.userId)
+                    purgeAccount(stored.session.userId, stored.session.deviceId)
                     reloadAccounts()
                 }
             }
@@ -392,7 +395,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         runCatching { MudrixClient.logoutSession(other.session) }
         Push.forget(userId)
         SessionStore.remove(userId)
-        purgeAccount(userId)
+        purgeAccount(userId, other.session.deviceId)
         reloadAccounts()
     }
 
@@ -483,6 +486,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         encryption = null
         needsEncryptionSetup = false
         needsVerification = false
+        confirmChoices = emptySet()
         syncState = SyncState.idle
         runCatching { client?.stopSync() }
     }
@@ -491,6 +495,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         this.client = client
         this.stored = stored
         userId = client.userId
+        confirmChoices = ConfirmChoiceStore.readAll(stored.session.userId, stored.session.deviceId)
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         val roomList = RoomListModel(client, scope)
@@ -536,6 +541,15 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         state = State.LoggedIn
     }
 
+    /** Remembers [choice] for the open account and this device; it never marks the device verified */
+    fun choose(choice: ConfirmChoice) {
+        val userId = userId ?: return
+        val deviceId = stored?.session?.deviceId ?: return
+        if (deviceId.isEmpty()) return
+        choice.write(userId, deviceId)
+        confirmChoices = confirmChoices + choice
+    }
+
     fun checkIdentity(client: MudrixClient? = this.client, status: EncryptionStatus? = encryption) {
         val userId = userId ?: return
         if (client == null || status == null || status.recovery == "unknown") return
@@ -565,7 +579,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionClients.remove(stored.session.userId)
         Push.forget(stored.session.userId)
         SessionStore.remove(stored.session.userId)
-        purgeAccount(stored.session.userId)
+        purgeAccount(stored.session.userId, stored.session.deviceId)
         reloadAccounts()
         KeepAliveService.apply(MudrixApplication.instance)
         state = State.Restoring
@@ -585,8 +599,9 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     }
 
     /** [discardAccountData] plus the account's own preferences: the one cleanup a sign-out runs, active or saved */
-    private suspend fun purgeAccount(userId: String) {
+    private suspend fun purgeAccount(userId: String, deviceId: String?) {
         discardAccountData(userId)
+        ConfirmChoice.forget(userId, deviceId)
         MudrixApplication.instance.prefs.forgetChatBackground(userId)
         MudrixApplication.instance.prefs.forgetLastChat(userId)
         MudrixApplication.instance.prefs.forgetRecentSearches(userId)

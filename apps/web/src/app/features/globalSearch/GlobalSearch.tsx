@@ -20,6 +20,9 @@ import {
   currentRoomIdAtom,
   exploreOpenAtom,
   globalSearchOpenAtom,
+  openRoomChatAtom,
+  openRoomThreadAtom,
+  pendingEventJumpAtom,
   roomMessageSearcherAtom,
   roomSearchAtom,
   settingsOpenAtom,
@@ -28,7 +31,11 @@ import type { RoomMessageMatch } from '@/app/store/atoms';
 import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useRoom, useSpaceGraph } from '@/app/data';
-import { findParentSpaceId } from '@/util/matrix';
+import type { SearchHit } from '@mudrix/core';
+import { useMessageSearch } from '@/app/hooks/useMessageSearch';
+import { SearchReach } from '@/app/features/timeline/SearchReach';
+import { matchedPart } from '@/app/features/timeline/searchSnippet';
+import { findParentSpaceId, formatUserId } from '@/util/matrix';
 import { formatRelativeTime } from '@/util/format';
 import { Avatar } from '@/app/components/Avatar';
 import {
@@ -45,18 +52,22 @@ const SPACE_LIMIT = 3;
 const MESSAGE_LIMIT = 5;
 const RECENT_LIMIT = 6;
 const SCOPED_LIMIT = 20;
+const MIN_MESSAGE_QUERY = 2;
 
 type Item =
   | { kind: 'place'; key: string; label: string; icon: ReactNode; run: () => void }
   | { kind: 'room'; key: string; entry: RoomEntry }
   | { kind: 'message'; key: string; match: RoomMessageMatch }
-  | { kind: 'showAll'; key: string; total: number };
+  | { kind: 'hit'; key: string; hit: SearchHit }
+  | { kind: 'more'; key: string }
+  | { kind: 'searchRoom'; key: string };
 
 interface Section {
   key: string;
   title: string;
   items: Item[];
   empty?: string;
+  note?: ReactNode;
 }
 
 const byActivity = (a: RoomEntry, b: RoomEntry) =>
@@ -106,7 +117,16 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   const setExploreOpen = useSetAtom(exploreOpenAtom);
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
 
+  const setPendingJump = useSetAtom(pendingEventJumpAtom);
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomChat = useSetAtom(openRoomChatAtom);
+
   const [query, setQuery] = useState('');
+  const term = /^[#@*]/.test(query.trim()) ? '' : query.trim();
+  const { found, searching, loadMore } = useMessageSearch(
+    client,
+    term.length >= MIN_MESSAGE_QUERY ? term : ''
+  );
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -224,6 +244,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
     }
 
     const result: Section[] = [];
+    const shown = new Set<string>();
     const matchingPlaces = places.filter(
       (p) => p.kind === 'place' && p.label.toLowerCase().includes(text)
     );
@@ -253,18 +274,33 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       });
     }
     if (messageRoom) {
-      const { matches, total } = messageRoom.find(trimmed, MESSAGE_LIMIT);
+      const { matches } = messageRoom.find(trimmed, MESSAGE_LIMIT);
+      for (const match of matches) shown.add(match.eventId);
       const items: Item[] = matches.map((match) => ({
         kind: 'message',
         key: `message:${match.eventId}`,
         match,
       }));
-      if (total > 0) items.push({ kind: 'showAll', key: 'showAll', total });
+      items.push({ kind: 'searchRoom', key: 'searchRoom' });
       result.push({
         key: 'messages',
         title: t('search.global.messagesIn', { room: messageRoomName }),
         items,
-        empty: t('search.global.noMessages'),
+      });
+    }
+    if (found || searching) {
+      const items: Item[] = (found?.hits ?? [])
+        .filter((hit) => !shown.has(hit.eventId))
+        .map((hit) => ({ kind: 'hit', key: `hit:${hit.eventId}`, hit }));
+      if (found?.more && !searching) items.push({ kind: 'more', key: 'more' });
+      result.push({
+        key: 'found',
+        title: t('room.settings.permissions.groups.messages'),
+        items,
+        empty: searching ? t('common.searching') : t('search.noResults'),
+        note: found?.reach && (
+          <SearchReach reach={found.reach} inRoom={false} className={css.sectionEmpty} />
+        ),
       });
     }
     if (result.length === 0) {
@@ -274,6 +310,8 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   }, [
     query,
     entries,
+    found,
+    searching,
     messageRoom,
     messageRoomName,
     t,
@@ -297,15 +335,37 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
 
   const run = useCallback(
     (item: Item) => {
+      if (item.kind === 'more') {
+        loadMore();
+        return;
+      }
       onClose();
       if (item.kind === 'place') item.run();
       else if (item.kind === 'room') navigate(roomPath(item.entry));
       else if (item.kind === 'message') messageRoom?.jumpTo(item.match.eventId);
-      else if (item.kind === 'showAll' && messageRoom) {
+      else if (item.kind === 'hit') {
+        const { roomId, eventId, threadRoot } = item.hit;
+        const entry = entries.find((e) => e.roomId === roomId);
+        if (threadRoot) openRoomThread({ roomId, rootEventId: threadRoot });
+        else setPendingJump({ roomId, eventId });
+        navigate(entry ? roomPath(entry) : `/r/${encodeURIComponent(roomId)}`);
+        if (entry?.isVoice && !threadRoot) openRoomChat(roomId);
+      } else if (item.kind === 'searchRoom' && messageRoom) {
         setRoomSearch({ roomId: messageRoom.roomId, query: query.trim(), openedAt: Date.now() });
       }
     },
-    [onClose, navigate, messageRoom, setRoomSearch, query]
+    [
+      onClose,
+      navigate,
+      messageRoom,
+      setRoomSearch,
+      query,
+      entries,
+      loadMore,
+      openRoomThread,
+      openRoomChat,
+      setPendingJump,
+    ]
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -425,13 +485,47 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       );
     }
 
+    if (item.kind === 'hit') {
+      const { hit } = item;
+      const flat = hit.body.replace(/\s+/g, ' ');
+      const match = matchedPart(flat, searchText);
+      const roomName = entries.find((e) => e.roomId === hit.roomId)?.name ?? hit.roomName ?? '';
+      const senderName = hit.persona?.displayName ?? hit.senderName ?? formatUserId(hit.sender);
+      return (
+        <div key={item.key} {...common} className={css.messageItem}>
+          <span className={css.itemIcon}>
+            <Avatar
+              name={senderName}
+              id={hit.sender}
+              mxcUrl={hit.persona?.avatarUrl ?? hit.senderAvatar}
+              client={client}
+              size="xs"
+              placeholder="logo"
+            />
+          </span>
+          <span className={css.messageBody}>
+            <span className={css.messageHead}>
+              <span className={css.messageSender}>{senderName}</span>
+              <span className={css.messageRoom}>{roomName}</span>
+              <span className={css.messageTime}>
+                {formatRelativeTime(hit.timestamp, t, i18n.language)}
+              </span>
+            </span>
+            <span className={css.messageSnippet}>
+              <HighlightedText text={snippet(flat, match)} query={match} />
+            </span>
+          </span>
+        </div>
+      );
+    }
+
     return (
       <div key={item.key} {...common} className={css.item}>
         <span className={css.itemIcon}>
           <ArrowRightIcon size={16} />
         </span>
         <span className={css.itemText}>
-          {t('search.global.showAll', { count: item.total, room: messageRoomName })}
+          {item.kind === 'more' ? t('room.header.loadMoreResults') : t('search.thisRoom')}
         </span>
       </div>
     );
@@ -483,6 +577,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
               ) : (
                 section.items.map((item) => renderItem(item, index++))
               )}
+              {section.note}
             </div>
           ))}
         </div>

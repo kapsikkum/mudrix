@@ -296,6 +296,22 @@ function livekitDataEncryptionPlugin(): Plugin {
   };
 }
 
+// KaTeX also lists its fonts as woff and ttf, for browsers too old to run the app
+const KATEX_OLD_FONTS = /,url\([^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g;
+function katexFontsPlugin(): Plugin {
+  return {
+    name: 'katex-fonts',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.replace(/\\/g, '/').endsWith('katex/dist/katex.min.css')) return;
+      const css = code.replace(KATEX_OLD_FONTS, '');
+      if (css === code || /\.(?:woff|ttf)\b/.test(css))
+        throw new Error(`KaTeX changed, check katexFontsPlugin in vite.config.ts (${id})`);
+      return { code: css, map: null };
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // The desktop app runs the core natively in Tauri and talks to it over IPC
   const desktop = mode === 'desktop';
@@ -310,6 +326,7 @@ export default defineConfig(({ mode }) => {
       spellcheckDictionariesPlugin(),
       denoisePlugin(),
       livekitDataEncryptionPlugin(),
+      katexFontsPlugin(),
       ...(desktop ? [] : [contentSecurityPolicyPlugin()]),
     ],
     resolve: {
