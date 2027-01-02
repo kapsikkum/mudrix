@@ -56,7 +56,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use url::{Position, Url};
 
-use crate::{rooms::parse_room_id, Error, MudrixClient, Result};
+use crate::{livekit_api, rooms::parse_room_id, Error, MudrixClient, Result};
 
 pub(crate) const CALL_MEMBER_EVENT: &str = "org.matrix.msc3401.call.member";
 pub(crate) const VOICE_ROOM_TYPE: &str = "org.matrix.msc3417.call";
@@ -72,6 +72,9 @@ const RTC_FOCI_WELL_KNOWN_KEY: &str = "org.matrix.msc4143.rtc_foci";
 
 /// How often the delayed leave is pushed back
 const DELAYED_LEAVE_RESTART_MS: u64 = 4_000;
+/// Optional homeserver delegation of the delayed leave gets its own short deadline and never
+/// delays or invalidates the SFU token; the local delayed-leave heartbeat stays the fallback.
+const DELEGATE_LEAVE_TIMEOUT_MS: u64 = 2_000;
 /// A restart that takes longer counts as a network error
 const DELAYED_LEAVE_RESTART_TIMEOUT_MS: u64 = 2_000;
 const MEMBERSHIP_EXPIRES_MS: u64 = 4 * 60 * 60 * 1000;
@@ -112,10 +115,15 @@ const RING_TIMEOUT_MS: u64 = 45_000;
 const MAX_MEMBERSHIP_EXPIRES_MS: u64 = 6 * 60 * 60 * 1000;
 /// Timestamps more than this ahead of the local clock are forged or badly skewed
 const MAX_SENDER_SKEW_MS: u64 = 5 * 60 * 1000;
-/// A key shared this recently is handed to new joiners instead of rotating
+/// A key shared this recently is handed to new joiners instead of rotating (kept above
+/// `KEY_USE_DELAY_MS` so rapid joins don't rotate before a pending key takes effect)
 const KEY_ROTATION_GRACE_MS: u64 = 10_000;
-/// Others need a moment to receive a new key before media is encrypted with it
-const KEY_USE_DELAY_MS: u64 = 1_000;
+/// Others need a moment to receive a new key over to-device messaging before media is encrypted
+/// with it (matches Element Call's 5s delay)
+const KEY_USE_DELAY_MS: u64 = 5_000;
+/// The same wait when nobody in the call has the key it replaces: until the switch they can't
+/// hear this device at all, so a long wait would only cost them its first words
+const UNHEARD_KEY_USE_DELAY_MS: u64 = 1_000;
 /// How soon to try again to reach the members whose devices weren't known yet, and the cap on
 /// how far apart the tries get
 const KEY_RETRY_MS: u64 = 1_000;
@@ -421,6 +429,19 @@ fn call_error(error: impl std::fmt::Display) -> Error {
     Error::Sdk(error.to_string())
 }
 
+/// A service URL, optionally followed by `#server_name` when the call server belongs to another
+/// homeserver (MSC4195). The suffix is only carried app-side; requests use the plain URL.
+fn service_url_parts(service_url: &str) -> (&str, Option<&str>) {
+    let trimmed = service_url.trim();
+    match trimmed.split_once('#') {
+        Some((url, server)) => {
+            let server = server.trim();
+            (url.trim(), (!server.is_empty()).then_some(server))
+        }
+        None => (trimmed, None),
+    }
+}
+
 /// A URL as it is compared and kept: lowercase scheme and host, no default port, no trailing
 /// slash. Anything that doesn't parse keeps the old trimming.
 fn normalize_url(url: &str) -> String {
@@ -504,6 +525,8 @@ struct CallServer {
     /// The SFU's address as advertised, when it has no service of its own giving out tokens: the
     /// homeserver does then (MSC4195)
     sfu: Option<String>,
+    /// The homeserver that gives out tokens for the SFU, when it isn't the account's own
+    server_name: Option<String>,
 }
 
 /// Every LiveKit call server in a list of transports, under the final type (`m.livekit`) or the
@@ -522,12 +545,14 @@ fn call_servers_from(list: Option<&Value>) -> Vec<CallServer> {
                 return Some(CallServer {
                     url: normalize_url(service),
                     sfu: None,
+                    server_name: None,
                 });
             }
             let sfu = field("url").filter(|url| is_sfu_url(url))?;
             Some(CallServer {
                 url: normalize_url(sfu),
                 sfu: Some(sfu.to_owned()),
+                server_name: field("server_name").map(ToOwned::to_owned),
             })
         })
         .collect()
@@ -663,24 +688,135 @@ async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<CallServe
     servers
 }
 
+/// What the homeserver needs to give out a token for a discovered call server.
+#[derive(Clone, Debug, PartialEq)]
+struct ServiceTarget {
+    /// The SFU's address when the homeserver gives out its tokens (MSC4195)
+    sfu: Option<String>,
+    /// The SFU's homeserver, when it isn't the account's own
+    server_name: Option<String>,
+}
+
 /// Refuses a call server the homeserver doesn't offer, before any token is sent to it. Returns
-/// the SFU's address if the homeserver gives out its tokens.
+/// the SFU's address and homeserver if the homeserver gives out its tokens.
 async fn ensure_service_url(
     client: &matrix_sdk::Client,
     service_url: &str,
-) -> Result<Option<String>> {
+) -> Result<ServiceTarget> {
+    let (base_url, encoded_server) = service_url_parts(service_url);
+    let base_url = normalize_url(base_url);
     let discovered = discovered_rtc_transports(client).await;
     let homeserver = client.homeserver().host_str().map(ToOwned::to_owned);
-    if service_url_allowed(service_url, &discovered, homeserver.as_deref()) {
-        Ok(discovered
-            .into_iter()
-            .find(|server| server.url == service_url)
-            .and_then(|server| server.sfu))
-    } else {
-        Err(Error::Call(
+    if !service_url_allowed(&base_url, &discovered, homeserver.as_deref()) {
+        return Err(Error::Call(
             "this call server isn't offered by the homeserver".into(),
-        ))
+        ));
     }
+    let Some(server) = discovered.into_iter().find(|server| server.url == base_url) else {
+        return Ok(ServiceTarget {
+            sfu: None,
+            server_name: None,
+        });
+    };
+    let sfu = server.sfu;
+    let own_server = client
+        .user_id()
+        .map(|user| user.server_name().as_str().to_owned());
+    let server_name = if sfu.is_some() {
+        encoded_server
+            .map(ToOwned::to_owned)
+            .or(server.server_name)
+            .filter(|server_name| Some(server_name.as_str()) != own_server.as_deref())
+    } else {
+        None
+    };
+    Ok(ServiceTarget { sfu, server_name })
+}
+
+fn is_livekit_transport(transport: &Value) -> bool {
+    matches!(
+        transport.get("type").and_then(Value::as_str),
+        Some("m.livekit" | "livekit")
+    )
+}
+
+fn service_url_with_server(
+    url: &str,
+    explicit_server: Option<&str>,
+    sender_server: Option<&str>,
+    own_server: Option<&str>,
+) -> String {
+    let (base, existing_server) = service_url_parts(url);
+    let base = normalize_url(base);
+    if !is_sfu_url(&base) {
+        return base;
+    }
+    let server = explicit_server
+        .filter(|server| !server.is_empty())
+        .or(existing_server)
+        .or(sender_server);
+    match server.filter(|server| Some(*server) != own_server) {
+        Some(server) => format!("{base}#{server}"),
+        None => base,
+    }
+}
+
+/// The transport a membership announces for this device: the legacy service form when the call
+/// server gives out tokens itself, otherwise the SFU's address and its homeserver when remote.
+fn membership_transport(room_id: &str, service_url: &str) -> Value {
+    let (base, server) = service_url_parts(service_url);
+    let base = normalize_url(base);
+    if is_sfu_url(&base) {
+        let mut transport = json!({
+            "type": "livekit",
+            "url": base,
+            "livekit_alias": room_id,
+        });
+        if let Some(server) = server {
+            transport["server_name"] = json!(server);
+        }
+        transport
+    } else {
+        json!({
+            "type": "livekit",
+            "livekit_service_url": base,
+            "livekit_alias": room_id,
+        })
+    }
+}
+
+fn member_service_url(
+    foci: &[Value],
+    sender_server: Option<&str>,
+    own_server: Option<&str>,
+) -> Option<String> {
+    let livekit = || foci.iter().filter(|f| is_livekit_transport(f));
+    if let Some((url, transport)) = livekit()
+        .find_map(|transport| Some((transport.get("livekit_service_url")?.as_str()?, transport)))
+    {
+        return Some(service_url_with_server(
+            url,
+            transport.get("server_name").and_then(Value::as_str),
+            sender_server,
+            own_server,
+        ));
+    }
+    let (url, transport) = livekit().find_map(|transport| {
+        let url = transport.get("url")?.as_str()?;
+        is_sfu_url(url).then_some((url, transport))
+    })?;
+    Some(service_url_with_server(
+        url,
+        transport.get("server_name").and_then(Value::as_str),
+        sender_server,
+        own_server,
+    ))
+}
+
+fn user_server_name(user_id: &str) -> Option<&str> {
+    <&matrix_sdk::ruma::UserId>::try_from(user_id)
+        .ok()
+        .map(|user| user.server_name().as_str())
 }
 
 fn parse_member(event: &Value, own: (&str, &str), now: u64) -> Option<CallMember> {
@@ -717,11 +853,8 @@ fn parse_member(event: &Value, own: (&str, &str), now: u64) -> Option<CallMember
         .get("foci_preferred")
         .and_then(Value::as_array)
         .and_then(|foci| {
-            foci.iter()
-                .find(|f| f.get("type").and_then(Value::as_str) == Some("livekit"))
-        })
-        .and_then(|f| f.get("livekit_service_url")?.as_str())
-        .map(normalize_url);
+            member_service_url(foci, user_server_name(&user_id), user_server_name(own.0))
+        });
     Some(CallMember {
         identity: participant_identity(&user_id, &device_id, service_url.as_deref()),
         is_own_device: user_id == own.0 && device_id == own.1,
@@ -937,6 +1070,8 @@ struct TokenRequest<'a> {
     service_url: &'a str,
     /// The SFU's address, when the homeserver gives out its tokens
     sfu: Option<String>,
+    /// The SFU's homeserver when it is another homeserver's (MSC4195 `server_name`)
+    server_name: Option<String>,
     room_id: &'a str,
     user_id: &'a str,
     device_id: &'a str,
@@ -1002,7 +1137,7 @@ async fn token_refused_by(response: reqwest::Response) -> Error {
 }
 
 async fn legacy_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
-    let url = format!("{}/sfu/get", request.service_url);
+    let url = format!("{}/sfu/get", service_url_parts(request.service_url).0);
     let base = json!({
         "room": request.room_id,
         "openid_token": openid,
@@ -1036,7 +1171,11 @@ async fn matrix2_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Val
         },
     });
     delay_parts(&mut body, &request.delay);
-    let response = post(format!("{}/get_token", request.service_url), &body).await?;
+    let response = post(
+        format!("{}/get_token", service_url_parts(request.service_url).0),
+        &body,
+    )
+    .await?;
     if !response.status().is_success() {
         return Err(token_refused_by(response).await);
     }
@@ -1048,18 +1187,55 @@ async fn homeserver_token(
     client: &matrix_sdk::Client,
     request: &TokenRequest<'_>,
     sfu: &str,
+    server_name: Option<&str>,
 ) -> Result<Value> {
-    let response = client
-        .rtc_livekit_get_token(
-            sfu.to_owned(),
-            parse_room_id(request.room_id)?.to_owned(),
-            CALL_SLOT.to_owned(),
-            // What the others work this device's identity out from (`participant_identity`)
-            format!("{}:{}", request.user_id, request.device_id),
-            None,
-        )
-        .await?;
-    Ok(json!({ "url": sfu, "jwt": response.jwt }))
+    let room_id = parse_room_id(request.room_id)?.to_owned();
+    // What the others work this device's identity out from (`participant_identity`)
+    let member_id = format!("{}:{}", request.user_id, request.device_id);
+    let own_server = client
+        .user_id()
+        .map(|user| user.server_name().as_str().to_owned());
+    let server_name = server_name
+        .filter(|server| Some(*server) != own_server.as_deref())
+        .map(str::parse::<matrix_sdk::OwnedServerName>)
+        .transpose()
+        .map_err(|error| Error::Call(format!("invalid SFU homeserver: {error}")))?;
+    let own_sfu = server_name.is_none();
+    let jwt = livekit_api::token(
+        client,
+        sfu,
+        server_name,
+        room_id.clone(),
+        CALL_SLOT,
+        &member_id,
+    )
+    .await
+    .map_err(|error| Error::Call(format!("SFU token request failed ({error})")))?;
+    if let (Some((delay_id, _, _)), true) = (&request.delay, own_sfu) {
+        let client = client.clone();
+        let sfu = sfu.to_owned();
+        let delay_id = delay_id.clone();
+        // MSC4195 delegation is optional and only valid for a local SFU. Run it detached with
+        // its own deadline so a stalled endpoint can't discard the token or hold up the call;
+        // the local delayed-leave heartbeat keeps running as the fallback.
+        matrix_sdk::executor::spawn(async move {
+            let delegated = within(
+                DELEGATE_LEAVE_TIMEOUT_MS,
+                livekit_api::delegate_leave(
+                    &client, &sfu, room_id, CALL_SLOT, &member_id, &delay_id,
+                ),
+            )
+            .await;
+            match delegated {
+                Some(Ok(())) => {}
+                Some(Err(error)) => {
+                    tracing::warn!(target: "mudrix::call", "leave.not_delegated {error}");
+                }
+                None => tracing::warn!(target: "mudrix::call", "leave.not_delegated timed out"),
+            }
+        });
+    }
+    Ok(json!({ "url": sfu, "jwt": jwt }))
 }
 
 /// Without a homeserver giving out tokens, the publisher asks the legacy endpoint (it also takes
@@ -1070,7 +1246,9 @@ async fn request_sfu_config(
     publisher: bool,
 ) -> Result<SfuConfig> {
     let mut body = match &request.sfu {
-        Some(sfu) => Some(homeserver_token(client, &request, sfu).await?),
+        Some(sfu) => {
+            Some(homeserver_token(client, &request, sfu, request.server_name.as_deref()).await?)
+        }
         None => None,
     };
     if body.is_none() && !publisher {
@@ -1212,11 +1390,12 @@ impl MudrixClient {
         let (user_id, device_id) = self.own_device();
         let service_url = normalize_url(service_url);
         // No OpenID token goes anywhere the homeserver didn't advertise
-        let sfu = ensure_service_url(self.sdk(), &service_url).await?;
+        let target = ensure_service_url(self.sdk(), &service_url).await?;
         let member_id = format!("{user_id}:{device_id}");
         let request = TokenRequest {
             service_url: &service_url,
-            sfu: sfu.clone(),
+            sfu: target.sfu.clone(),
+            server_name: target.server_name.clone(),
             room_id: room_id.as_str(),
             user_id: &user_id,
             device_id: &device_id,
@@ -1228,7 +1407,8 @@ impl MudrixClient {
             Err(_) => {
                 let request = TokenRequest {
                     service_url: &service_url,
-                    sfu,
+                    sfu: target.sfu,
+                    server_name: target.server_name,
                     room_id: room_id.as_str(),
                     user_id: &user_id,
                     device_id: &device_id,
@@ -1669,10 +1849,10 @@ pub(crate) async fn call_members_of(
     let discovered = discovered_rtc_transports(&client).await;
     let homeserver = client.homeserver().host_str().map(ToOwned::to_owned);
     for member in &mut members {
-        member.service_url = member
-            .service_url
-            .take()
-            .filter(|url| service_url_allowed(url, &discovered, homeserver.as_deref()));
+        member.service_url = member.service_url.take().filter(|url| {
+            let (base, _) = service_url_parts(url);
+            service_url_allowed(base, &discovered, homeserver.as_deref())
+        });
     }
     for member in members.iter_mut().filter(|_| with_profiles) {
         let Ok(user) = <&matrix_sdk::ruma::UserId>::try_from(member.user_id.as_str()) else {
@@ -1776,6 +1956,26 @@ fn key_after_send(
     );
     shared.shared_with.extend(delivered.iter().cloned());
     shared
+}
+
+/// How long to hold a new key back before encrypting with it, given the key it replaces and who
+/// gets it.
+fn key_use_delay_ms(previous: Option<&OutboundKey>, recipients: &[(String, String, u64)]) -> u64 {
+    if recipients.is_empty() {
+        0
+    } else if previous.is_some_and(|key| recipients.iter().any(|r| key.shared_with.contains(r))) {
+        KEY_USE_DELAY_MS
+    } else {
+        UNHEARD_KEY_USE_DELAY_MS
+    }
+}
+
+/// Takes the newest own key whose wait is over out of `waiting` (oldest key first). The keys
+/// before it are dropped even if their wait isn't over: going back to one would encrypt with a
+/// key that people who left know and newer members don't.
+fn take_due_key(waiting: &mut Vec<(u64, CallEvent)>, now: u64) -> Option<CallEvent> {
+    let newest = waiting.iter().rposition(|(due, _)| *due <= now)?;
+    waiting.drain(..=newest).next_back().map(|(_, key)| key)
 }
 
 fn has_undelivered(outbound: &Option<OutboundKey>) -> bool {
@@ -1946,7 +2146,7 @@ impl CallSession {
     pub async fn sfu_config(&self, service_url: &str, publisher: bool) -> Result<SfuConfig> {
         let service_url = normalize_url(service_url);
         // No OpenID token goes anywhere the homeserver didn't advertise
-        let sfu = ensure_service_url(&self.client, &service_url).await?;
+        let target = ensure_service_url(&self.client, &service_url).await?;
         let delay = if publisher {
             self.delay_id().map(|id| {
                 (
@@ -1965,7 +2165,8 @@ impl CallSession {
         let delayed = delay.is_some();
         let request = TokenRequest {
             service_url: &service_url,
-            sfu,
+            sfu: target.sfu,
+            server_name: target.server_name,
             room_id: self.room.room_id().as_str(),
             user_id: &self.user_id,
             device_id: &self.device_id,
@@ -2006,11 +2207,9 @@ impl CallSession {
             "expires": expires,
             "m.call.intent": self.intent,
             "focus_active": { "type": "livekit", "focus_selection": "multi_sfu" },
-            "foci_preferred": [{
-                "type": "livekit",
-                "livekit_service_url": self.service_url,
-                "livekit_alias": self.room.room_id(),
-            }],
+            "foci_preferred": [
+                membership_transport(self.room.room_id().as_str(), &self.service_url)
+            ],
         });
         if let Some(ts) = created_ts {
             content["created_ts"] = json!(ts);
@@ -2396,7 +2595,9 @@ impl CallSession {
 
         let events = async {
             let mut last_members: Option<Vec<CallMember>> = None;
-            let mut pending_own_key: Option<(u64, CallEvent)> = None;
+            // Each key keeps its own wait, so people leaving in quick succession can't put off
+            // the switch away from a key they know
+            let mut waiting_own_keys: Vec<(u64, CallEvent)> = Vec::new();
             // When to try again to reach the members the key missed, and the interval it grows to
             let mut key_retry = (0, KEY_RETRY_MS);
             // How often each missing member has been tried, so a device that never appears is
@@ -2413,17 +2614,14 @@ impl CallSession {
                 }
                 match next {
                     Input::Tick => {
-                        if pending_own_key
-                            .as_ref()
-                            .is_some_and(|(due, _)| *due <= now_ms())
-                        {
-                            on_event(pending_own_key.take().unwrap().1);
+                        if let Some(key) = take_due_key(&mut waiting_own_keys, now_ms()) {
+                            on_event(key);
                         }
                         // A member joined before this device knew of its device: keep trying
                         if encrypted && key_retry.0 <= now_ms() && self.has_undelivered_key() {
                             if let Some(members) = last_members.as_deref() {
                                 let shared = self.share_key(members).await;
-                                self.use_own_key(shared, &mut pending_own_key, &mut on_event);
+                                self.use_own_key(shared, &mut waiting_own_keys, &mut on_event);
                             }
                             // Some devices never appear: after a few tries the call goes on
                             // without them instead of querying `/keys` and raising an error for
@@ -2466,7 +2664,7 @@ impl CallSession {
                                         let shared = self.share_key(&members).await;
                                         self.use_own_key(
                                             shared,
-                                            &mut pending_own_key,
+                                            &mut waiting_own_keys,
                                             &mut on_event,
                                         );
                                         key_retry = (now_ms() + KEY_RETRY_MS, KEY_RETRY_MS);
@@ -2862,14 +3060,15 @@ impl CallSession {
     }
 
     /// Gives the media key to devices that lack it, rotating it when someone left. Returns the
-    /// own key event when it changed, and whether to wait before using it.
-    async fn share_key(&self, members: &[CallMember]) -> Result<Option<(CallEvent, bool)>> {
+    /// own key event when it changed, and how long to wait before using it.
+    async fn share_key(&self, members: &[CallMember]) -> Result<Option<(CallEvent, u64)>> {
         let targets: Vec<(String, String, u64)> = members
             .iter()
             .filter(|m| !m.is_own_device)
             .map(|m| (m.user_id.clone(), m.device_id.clone(), m.joined_at))
             .collect();
         let current = self.state.lock().unwrap().outbound.clone();
+        let use_delay = key_use_delay_ms(current.as_ref(), &targets);
         let now = now_ms();
         let fresh = |index| -> Result<OutboundKey> {
             Ok(OutboundKey {
@@ -2974,7 +3173,6 @@ impl CallSession {
         }
         // Whatever didn't go out is tried again on the next pass
         let shared = key_after_send(key.clone(), &recipients, &delivered);
-        let delay = changed && !recipients.is_empty();
         self.state.lock().unwrap().outbound = Some(shared);
         Ok(changed.then(|| {
             (
@@ -2983,7 +3181,7 @@ impl CallSession {
                     index: key.index,
                     key: encoded,
                 },
-                delay,
+                use_delay,
             )
         }))
     }
@@ -2991,13 +3189,18 @@ impl CallSession {
     /// Hands the own key event to the app, or holds it until others have it.
     fn use_own_key(
         &self,
-        shared: Result<Option<(CallEvent, bool)>>,
-        pending: &mut Option<(u64, CallEvent)>,
+        shared: Result<Option<(CallEvent, u64)>>,
+        waiting: &mut Vec<(u64, CallEvent)>,
         on_event: &mut impl FnMut(CallEvent),
     ) {
         match shared {
-            Ok(Some((event, true))) => *pending = Some((now_ms() + KEY_USE_DELAY_MS, event)),
-            Ok(Some((event, false))) => on_event(event),
+            Ok(Some((event, delay))) => {
+                let now = now_ms();
+                waiting.push((now + delay, event));
+                if let Some(key) = take_due_key(waiting, now) {
+                    on_event(key);
+                }
+            }
             Ok(None) => {}
             Err(error) => self.log("key.failed", error.to_string()),
         }
@@ -3305,6 +3508,7 @@ mod tests {
         CallServer {
             url: url.to_owned(),
             sfu: None,
+            server_name: None,
         }
     }
 
@@ -3312,6 +3516,7 @@ mod tests {
         CallServer {
             url: url.to_owned(),
             sfu: Some(advertised.to_owned()),
+            server_name: None,
         }
     }
 
@@ -3491,6 +3696,300 @@ mod tests {
         assert_eq!(sender_time(now + MAX_SENDER_SKEW_MS + 1, now), now);
         assert_eq!(sender_time(u64::MAX, now), now);
         assert_eq!(sender_time(now - 1000, now), now - 1000);
+    }
+
+    #[test]
+    fn member_sfu_urls_name_another_homeserver() {
+        let member = |sender: &str, own: &str, transport: Value| {
+            let event = json!({
+                "sender": sender,
+                "origin_server_ts": 1000,
+                "content": {
+                    "application": "m.call", "call_id": "", "scope": "m.room",
+                    "device_id": "DEV",
+                    "foci_preferred": [transport],
+                },
+            });
+            parse_member(&event, (own, "D"), 2000).unwrap().service_url
+        };
+        let sfu = json!({ "type": "m.livekit", "url": "wss://sfu.remote" });
+        assert_eq!(
+            member("@alice:remote", "@me:local", sfu.clone()).as_deref(),
+            Some("wss://sfu.remote#remote")
+        );
+        assert_eq!(
+            member("@me:local", "@me:local", sfu).as_deref(),
+            Some("wss://sfu.remote")
+        );
+        let explicit = json!({
+            "type": "livekit", "url": "wss://sfu.remote", "server_name": "other.example"
+        });
+        assert_eq!(
+            member("@alice:remote", "@me:local", explicit).as_deref(),
+            Some("wss://sfu.remote#other.example")
+        );
+        let service = json!({
+            "type": "livekit", "livekit_service_url": "https://jwt.remote"
+        });
+        assert_eq!(
+            member("@alice:remote", "@me:local", service).as_deref(),
+            Some("https://jwt.remote")
+        );
+    }
+
+    #[test]
+    fn transports_may_name_their_homeserver() {
+        let listed = call_servers_from(Some(&json!([{
+            "type": "m.livekit",
+            "url": "wss://sfu.other/",
+            "server_name": "other.example",
+        }])));
+        assert_eq!(
+            listed,
+            [CallServer {
+                url: "wss://sfu.other".into(),
+                sfu: Some("wss://sfu.other/".into()),
+                server_name: Some("other.example".into()),
+            }]
+        );
+        let (base, server) = service_url_parts(" wss://sfu.other/ # other.example ");
+        assert_eq!(base, "wss://sfu.other/");
+        assert_eq!(server, Some("other.example"));
+        assert_eq!(
+            service_url_parts("wss://sfu.other"),
+            ("wss://sfu.other", None)
+        );
+    }
+
+    #[test]
+    fn memberships_write_the_documented_transport_and_server_name() {
+        let legacy = membership_transport("!r:x", "https://jwt.x/");
+        assert_eq!(legacy["type"], "livekit");
+        assert_eq!(legacy["livekit_service_url"], "https://jwt.x");
+        assert!(legacy.get("url").is_none());
+
+        let local = membership_transport("!r:x", "wss://sfu.x/");
+        assert_eq!(local["type"], "livekit");
+        assert_eq!(local["url"], "wss://sfu.x");
+        assert_eq!(local["livekit_alias"], "!r:x");
+        assert!(local.get("server_name").is_none());
+
+        let remote = membership_transport("!r:x", "wss://sfu.x#other.example");
+        assert_eq!(remote["url"], "wss://sfu.x");
+        assert_eq!(remote["server_name"], "other.example");
+    }
+
+    async fn mock_token_server(
+        stable: bool,
+        delegate_status: u16,
+    ) -> crate::livekit_api::test_support::MockHttpServer {
+        use crate::livekit_api::test_support::MockHttpServer;
+        MockHttpServer::start(move |request| match request.path.as_str() {
+            "/_matrix/client/versions" => (
+                200,
+                json!({
+                    "versions": ["v1.11"],
+                    "unstable_features": if stable {
+                        json!({ "org.matrix.msc4195.stable": true })
+                    } else {
+                        json!({})
+                    }
+                }),
+            ),
+            path if path.ends_with("/rtc/livekit/get_token") => (200, json!({ "jwt": "jwt-ok" })),
+            path if path.ends_with("/rtc/livekit/delegate_delayed_leave") => (
+                delegate_status,
+                if delegate_status == 200 {
+                    json!({})
+                } else {
+                    json!({ "errcode": "M_INVALID_PARAM", "error": "not delegated" })
+                },
+            ),
+            _ => (
+                404,
+                json!({ "errcode": "M_UNRECOGNIZED", "error": "unexpected" }),
+            ),
+        })
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn homeserver_token_delegates_and_keeps_going_when_refused() {
+        use crate::livekit_api::test_support::mock_client;
+        for stable in [true, false] {
+            let server = mock_token_server(stable, 400).await;
+            let client = mock_client(&server, "@me:local", "DEV").await;
+            let delay = Some(("delay-1".into(), 18_000, "http://hs".into()));
+            let request = TokenRequest {
+                service_url: "wss://sfu.local",
+                sfu: Some("wss://sfu.local".into()),
+                server_name: None,
+                room_id: "!room:local",
+                user_id: "@me:local",
+                device_id: "DEV",
+                member_id: "@me:local:DEV",
+                delay: delay.clone(),
+            };
+            let body = homeserver_token(&client, &request, "wss://sfu.local", None)
+                .await
+                .expect("delegation refusal must not fail the token request");
+            assert_eq!(body["jwt"], "jwt-ok");
+            assert_eq!(body["url"], "wss://sfu.local");
+            let delegate_path = if stable {
+                "/_matrix/client/v1/rtc/livekit/delegate_delayed_leave"
+            } else {
+                "/_matrix/client/unstable/io.element.msc4195/rtc/livekit/delegate_delayed_leave"
+            };
+            assert!(
+                server.wait_for(
+                    |request| request.path == delegate_path,
+                    Duration::from_secs(3)
+                ),
+                "delegate request must be attempted"
+            );
+            let requests = server.requests();
+            let versions: Vec<_> = requests
+                .iter()
+                .filter(|request| request.path == "/_matrix/client/versions")
+                .collect();
+            assert_eq!(versions.len(), 1, "feature check once per session");
+            let token = requests
+                .iter()
+                .find(|request| request.path.ends_with("/rtc/livekit/get_token"))
+                .expect("token request");
+            assert_eq!(
+                token.path,
+                if stable {
+                    "/_matrix/client/v1/rtc/livekit/get_token"
+                } else {
+                    "/_matrix/client/unstable/io.element.msc4195/rtc/livekit/get_token"
+                }
+            );
+            assert!(token.body.get("server_name").is_none());
+            let delegate = requests
+                .iter()
+                .find(|request| request.path == delegate_path)
+                .expect("delegate request");
+            assert_eq!(delegate.body["delay_id"], "delay-1");
+            assert_eq!(delegate.body["member_id"], "@me:local:DEV");
+            assert_eq!(delegate.body["slot_id"], CALL_SLOT);
+            assert_eq!(delegate.body["url"], "wss://sfu.local");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn homeserver_token_survives_a_stalled_delegate() {
+        use crate::livekit_api::test_support::{mock_client, MockHttpServer};
+        use std::sync::Condvar;
+        use std::time::Instant;
+
+        // (entered, release)
+        let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+        let gate_handler = gate.clone();
+        let server = MockHttpServer::start(move |request| match request.path.as_str() {
+            "/_matrix/client/versions" => (
+                200,
+                json!({
+                    "versions": ["v1.11"],
+                    "unstable_features": { "org.matrix.msc4195.stable": true }
+                }),
+            ),
+            path if path.ends_with("/rtc/livekit/get_token") => (200, json!({ "jwt": "jwt-ok" })),
+            path if path.ends_with("/rtc/livekit/delegate_delayed_leave") => {
+                let (lock, wake) = &*gate_handler;
+                let mut state = lock.lock().unwrap();
+                state.0 = true;
+                wake.notify_all();
+                while !state.1 {
+                    let (guard, _) = wake.wait_timeout(state, Duration::from_secs(5)).unwrap();
+                    state = guard;
+                }
+                (200, json!({}))
+            }
+            _ => (
+                404,
+                json!({ "errcode": "M_UNRECOGNIZED", "error": "unexpected" }),
+            ),
+        });
+        let client = mock_client(&server, "@me:local", "DEV").await;
+        let request = TokenRequest {
+            service_url: "wss://sfu.local",
+            sfu: Some("wss://sfu.local".into()),
+            server_name: None,
+            room_id: "!room:local",
+            user_id: "@me:local",
+            device_id: "DEV",
+            member_id: "@me:local:DEV",
+            delay: Some(("delay-1".into(), 18_000, "http://hs".into())),
+        };
+        let started = Instant::now();
+        let body = homeserver_token(&client, &request, "wss://sfu.local", None)
+            .await
+            .expect("a stalled delegate must not fail the token request");
+        let elapsed = started.elapsed();
+        assert_eq!(body["jwt"], "jwt-ok");
+        assert!(
+            elapsed < Duration::from_millis(1_000),
+            "token must not wait for the delegate: {elapsed:?}"
+        );
+        assert!(
+            server.wait_for(
+                |request| request
+                    .path
+                    .ends_with("/rtc/livekit/delegate_delayed_leave"),
+                Duration::from_secs(3)
+            ),
+            "delegate request must be attempted in the background"
+        );
+        let (lock, wake) = &*gate;
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut state = lock.lock().unwrap();
+        while !state.0 {
+            let now = Instant::now();
+            assert!(now < deadline, "delegate never reached the server");
+            let (guard, _) = wake.wait_timeout(state, deadline - now).unwrap();
+            state = guard;
+        }
+        state.1 = true;
+        wake.notify_all();
+        drop(state);
+    }
+
+    #[tokio::test]
+    async fn homeserver_token_for_a_remote_sfu_sends_its_server_name() {
+        use crate::livekit_api::test_support::mock_client;
+        let server = mock_token_server(false, 200).await;
+        let client = mock_client(&server, "@me:local", "DEV").await;
+        let request = TokenRequest {
+            service_url: "wss://sfu.remote#remote.example",
+            sfu: Some("wss://sfu.remote".into()),
+            server_name: Some("remote.example".into()),
+            room_id: "!room:local",
+            user_id: "@me:local",
+            device_id: "DEV",
+            member_id: "@me:local:DEV",
+            delay: Some(("delay-1".into(), 18_000, "http://hs".into())),
+        };
+        let body = homeserver_token(
+            &client,
+            &request,
+            "wss://sfu.remote",
+            request.server_name.as_deref(),
+        )
+        .await
+        .expect("remote token request");
+        assert_eq!(body["jwt"], "jwt-ok");
+        let requests = server.requests();
+        let token = requests
+            .iter()
+            .find(|request| request.path.ends_with("/rtc/livekit/get_token"))
+            .expect("token request");
+        assert_eq!(token.body["server_name"], "remote.example");
+        assert!(
+            !requests.iter().any(|request| request
+                .path
+                .ends_with("/rtc/livekit/delegate_delayed_leave")),
+            "delegation is only for the local SFU"
+        );
     }
 
     fn server_error(status: u16, kind: ErrorKind) -> HttpError {
@@ -3816,6 +4315,66 @@ mod tests {
         assert_eq!(delivered.shared_with, recipients);
         assert!(delivered.undelivered.is_empty());
         assert!(!has_undelivered(&Some(delivered)));
+    }
+
+    #[test]
+    fn key_use_delay_fits_inside_rotation_grace() {
+        assert_eq!(KEY_USE_DELAY_MS, 5_000);
+        const { assert!(KEY_ROTATION_GRACE_MS > KEY_USE_DELAY_MS) };
+    }
+
+    #[test]
+    fn a_new_key_waits_longer_when_someone_would_lose_the_old_one() {
+        let b = [("@b:x".to_string(), "B".to_string(), 1)];
+        let b_and_c = [b[0].clone(), ("@c:x".to_string(), "C".to_string(), 2)];
+        let key = |shared_with: &[(String, String, u64)]| OutboundKey {
+            index: 0,
+            key: [7; 16],
+            created_at: 100,
+            shared_with: shared_with.to_vec(),
+            undelivered: Vec::new(),
+        };
+        // C joins or leaves while B stays
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &b_and_c), 5_000);
+        assert_eq!(key_use_delay_ms(Some(&key(&b_and_c)), &b), 5_000);
+        // Joining a call, and someone answering a ring
+        assert_eq!(key_use_delay_ms(None, &b), 1_000);
+        assert_eq!(key_use_delay_ms(Some(&key(&[])), &b), 1_000);
+        // B joined again, and lost its keys with the old membership
+        let b_again = [(b[0].0.clone(), b[0].1.clone(), 9)];
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &b_again), 1_000);
+        // Nobody to wait for
+        assert_eq!(key_use_delay_ms(None, &[]), 0);
+        assert_eq!(key_use_delay_ms(Some(&key(&b)), &[]), 0);
+    }
+
+    #[test]
+    fn waiting_keys_are_used_in_turn_and_never_go_back() {
+        let key = |index| CallEvent::Key {
+            identity: "@a:x:A".to_string(),
+            index,
+            key: String::new(),
+        };
+        let take = |waiting: &mut Vec<_>, now| match take_due_key(waiting, now) {
+            Some(CallEvent::Key { index, .. }) => Some(index),
+            _ => None,
+        };
+        // Someone leaves every 3 seconds: each key is still used 5 seconds after it was sent
+        let mut waiting = vec![(5_000, key(1)), (8_000, key(2))];
+        assert_eq!(take(&mut waiting, 4_999), None);
+        assert_eq!(take(&mut waiting, 5_000), Some(1));
+        waiting.push((11_000, key(3)));
+        assert_eq!(take(&mut waiting, 8_000), Some(2));
+        assert_eq!(take(&mut waiting, 8_500), None);
+        // Several due at once: only the newest counts
+        waiting.push((14_000, key(4)));
+        assert_eq!(take(&mut waiting, 20_000), Some(4));
+        assert!(waiting.is_empty());
+        // The last one left while a key waited: the new key is used at once and the waiting
+        // one, which they know, never
+        let mut waiting = vec![(5_000, key(5)), (2_000, key(6))];
+        assert_eq!(take(&mut waiting, 2_000), Some(6));
+        assert_eq!(take(&mut waiting, 5_000), None);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

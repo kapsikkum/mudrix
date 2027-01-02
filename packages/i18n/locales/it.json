@@ -31,6 +31,7 @@
     "hide": "Nascondi",
     "show": "Mostra",
     "newMessage": "Nuovo messaggio",
+    "newActivity": "Nuova attività",
     "newDm": "Nuovo MD",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Ha inviato uno sticker",
@@ -40,6 +41,7 @@
     "voiceNotification": "Ha inviato un messaggio vocale",
     "fileNotification": "Ha inviato un file",
     "locationNotification": "Ha condiviso una posizione",
+    "liveLocationNotification": "Ha condiviso la posizione in tempo reale",
     "pollNotification": "Sondaggio: {{question}}",
     "inviteNotification": "{{name}} ti ha invitato",
     "friendRequestNotification": "{{name}} ti ha inviato una richiesta di amicizia",
@@ -318,7 +320,8 @@
       "file": "File",
       "sticker": "Adesivo",
       "poll": "Sondaggio",
-      "call": "Chiamata"
+      "call": "Chiamata",
+      "liveLocation": "Posizione in tempo reale"
     }
   },
   "room": {
@@ -1245,6 +1248,7 @@
       "permissionDenied": "L'accesso al microfono è stato negato. Controlla i permessi del browser.",
       "unsupported": "I messaggi vocali non sono supportati da questo browser.",
       "failed": "Impossibile avviare la registrazione",
+      "tooShort": "La registrazione era troppo breve",
       "retry": "Riprova",
       "pause": "Metti in pausa la registrazione",
       "resume": "Riprendi la registrazione",
@@ -1252,7 +1256,8 @@
       "cancel": "Scarta registrazione",
       "send": "Invia messaggio vocale",
       "sendFailed": "Invio del messaggio vocale non riuscito: {{error}}",
-      "playFailed": "Impossibile riprodurre la registrazione: {{error}}"
+      "playFailed": "Impossibile riprodurre la registrazione: {{error}}",
+      "micPermission": "Consenti l'accesso al microfono per Mudrix in Impostazioni per registrare messaggi vocali."
     },
     "favourites": "Preferiti",
     "noFavourites": "Nessun preferito per ora: tocca la stella su una GIF per vederla qui",
@@ -1375,6 +1380,15 @@
     "locationShared": "Ha condiviso una posizione",
     "audioFile": "File audio",
     "openInOpenStreetMap": "Visualizza su OpenStreetMap",
+    "liveLocation": {
+      "title": "Posizione in tempo reale",
+      "until": "In tempo reale fino a: {{time}}",
+      "updated": "Aggiornata {{time}}",
+      "waiting": "In attesa della prima posizione…",
+      "ended": "Posizione in tempo reale terminata",
+      "stop": "Interrompi condivisione",
+      "stopFailed": "Impossibile interrompere la condivisione della posizione: {{error}}"
+    },
     "couldNotDecrypt": "Impossibile decifrare questo messaggio su questo dispositivo",
     "mediaLoadFailed": "Impossibile caricare questo file",
     "mediaDecryptFailed": "Impossibile decifrare questo file",
@@ -2748,6 +2762,10 @@
       "notificationSoundsNote": "Riproduci un suono quando arriva una notifica",
       "notificationBanners": "Banner di notifica",
       "notificationBannersNote": "Mostra notifiche sul desktop",
+      "closedPush": "Avvisami quando Mudrix è chiuso",
+      "closedPushNote": "Mudrix può avvisarti anche senza schede aperte, tramite il servizio push del browser. Il testo del messaggio non viene mai inviato in questo modo.",
+      "closedPushBlocked": "Il browser blocca le notifiche di Mudrix. Consentile nelle impostazioni del browser per questo sito.",
+      "closedPushFailed": "Impossibile attivare. Controlla che il browser consenta i messaggi push, poi riprova.",
       "messagesLabel": "Messaggi",
       "silentChannel": "Notifiche silenziose",
       "dms": "Messaggi diretti",
@@ -3272,6 +3290,7 @@
     "setupOverwritesConfirm": "Il tuo account ha già la crittografia configurata. Creando qui una nuova chiave di recupero e una nuova identità di firma incrociata sostituirai quelle esistenti, e gli altri tuoi dispositivi potrebbero perdere l'accesso ai messaggi crittografati. Se possibile, ripristina o verifica. Continuare con una nuova configurazione?",
     "session": {
       "title": "Verifica questa sessione",
+      "dismissReminder": "Ignora promemoria di verifica",
       "body": "Conferma che sei tu per leggere i tuoi messaggi crittografati. Fino ad allora, le app degli altri non condivideranno le chiavi dei messaggi con questa sessione.",
       "useOtherDevice": "Usa un altro dispositivo",
       "useRecoveryKey": "Usa chiave di recupero",
@@ -3343,7 +3362,16 @@
     "thisRoom": "Cerca in questa stanza",
     "searchingOlder": "Ricerca nei messaggi più vecchi…",
     "roomsAndDms": "Stanze e DM",
-    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza."
+    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza.",
+    "reach": {
+      "since": "La ricerca ha incluso tutti i messaggi dal {{date}}. Quelli precedenti non sono tutti su questo dispositivo.",
+      "unknown": "Alcuni messaggi più vecchi non sono su questo dispositivo, quindi non sono stati inclusi nella ricerca.",
+      "inRoom": "Cerca all'interno di una stanza per andare più indietro.",
+      "older": "Cerca nei messaggi più vecchi",
+      "undecryptable_one": "{{count}} messaggio non può essere decifrato, quindi non è stato incluso nella ricerca.",
+      "undecryptable_other": "{{count}} messaggi non possono essere decifrati, quindi non sono stati inclusi nella ricerca.",
+      "serverFailed": "Il server non ha risposto. La ricerca ha incluso solo i messaggi su questo dispositivo."
+    }
   },
   "explore": {
     "title": "Esplora",
@@ -3957,5 +3985,34 @@
     "starting": "Avvio…",
     "saved": "Salvato in Download",
     "showInFolderFailed": "Impossibile mostrare il file: {{error}}"
+  },
+  "errors": {
+    "title": "Qualcosa è andato storto",
+    "inviteTitle": "Impossibile inviare l'invito",
+    "actionFailedTitle": "Impossibile completare l'azione",
+    "okay": "Okay",
+    "generic": "Qualcosa è andato storto. Riprova.",
+    "network": "Impossibile raggiungere il server. Controlla la connessione Internet e riprova.",
+    "serverUnavailable": "Il server non risponde in questo momento. Riprova tra poco.",
+    "forbidden": "Non hai il permesso di farlo.",
+    "forbiddenInvite": "Non hai il permesso di invitare persone in questa stanza.",
+    "forbiddenKick": "Non hai il permesso di espellere membri da questa stanza.",
+    "forbiddenBan": "Non hai il permesso di bannare membri da questa stanza.",
+    "forbiddenPost": "Non hai il permesso di inviare messaggi in questa stanza.",
+    "forbiddenSettings": "Non hai il permesso di modificare le impostazioni di questa stanza.",
+    "forbiddenRedact": "Non hai il permesso di eliminare questo messaggio.",
+    "inviteBlocked": "Questa persona non accetta inviti al momento.",
+    "alreadyInRoom": "Questa persona è già in questa stanza.",
+    "notInRoom": "Devi unirti a questa stanza prima di farlo.",
+    "userNotFound": "Impossibile trovare l'utente. Controlla l'ID utente e riprova.",
+    "notFound": "Impossibile trovare ciò che stavi cercando.",
+    "rateLimited": "Stai andando troppo veloce. Attendi un momento e riprova.",
+    "tooLarge": "Questo file o richiesta è troppo grande per questo server.",
+    "invalidId": "Non sembra un ID Matrix valido (ad esempio, @utente:server.org).",
+    "invalidCredentials": "Nome utente o password non corretti.",
+    "userDeactivated": "Questo account è stato disattivato.",
+    "roomInUse": "Questo indirizzo della stanza è già occupato. Prova un altro nome.",
+    "unsupportedByServer": "Il tuo homeserver non supporta questa funzione.",
+    "showDetails": "Dettagli tecnici"
   }
 }

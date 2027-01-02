@@ -135,6 +135,7 @@ import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.GifFavourites
+import chat.mudrix.android.matrix.MapLinks
 import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
@@ -1193,6 +1194,16 @@ internal fun resample(samples: List<Float>, count: Int): List<Float> {
     }
 }
 
+/** Opens a place in the map app, or on OpenStreetMap when there is none */
+internal fun openOnMap(context: Context, lat: Double, lon: Double, label: String? = null) {
+    val view = { uri: String -> Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    try {
+        context.startActivity(view(MapLinks.geo(lat, lon, Uri.encode(label ?: ""))))
+    } catch (_: ActivityNotFoundException) {
+        runCatching { context.startActivity(view(MapLinks.openStreetMap(lat, lon))) }
+    }
+}
+
 /**
  * A shared location. Android has no built-in map view, so it shows a pin card that opens the
  * location in the user's maps app.
@@ -1213,18 +1224,7 @@ fun LocationMessageView(geoUri: String, description: String?) {
         Modifier
             .width(WZ.Size.sidebar)
             .clip(RoundedCornerShape(WZ.Radius.lg))
-            .messageTap {
-                val label = Uri.encode(description ?: "")
-                val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon${if (label.isEmpty()) "" else "($label)"}")
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: ActivityNotFoundException) {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=16/$lat/$lon"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }
-            },
+            .messageTap { openOnMap(context, lat, lon, description) },
     ) {
         Box(
             Modifier.fillMaxWidth().height(WZ.SizeAvatar.xxl).background(theme.accent.copy(alpha = 0.10f)),

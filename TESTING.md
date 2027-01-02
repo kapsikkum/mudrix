@@ -392,7 +392,7 @@ headlines.
       Windows, KDE and macOS styles at once; "System frame" brings the window manager's title bar
       back; the default is Windows on Windows and KDE on Linux; the window still drags, resizes and
       maximises on double-click in every style (the setting is hidden on macOS). Which backend runs
-      is chosen from this setting at startup. With the pinned `cef-custom-152.0.6-wayland` archive,
+      is chosen from this setting at startup. With the pinned `cef-custom-158.0.7-wayland` archive,
       custom styles and System both prefer native Wayland when offered: a custom start
       draws the app's buttons and drags via CEF's CSS drag regions, a System start uses the
       compositor frame. Fallback builds launch custom styles on X11/XWayland (the Flatpak grants

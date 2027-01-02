@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { PROFILE_SHEET_QUERY } from '@/const/breakpoints';
 import { FocusTrap } from 'focus-trap-react';
 import { useEscape } from '@/app/hooks/useEscape';
+import { useErrorDialog } from '@/app/hooks/useErrorDialog';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { useMutualRooms, type MutualRoom } from '@/app/hooks/useMutualRooms';
@@ -199,6 +200,7 @@ export function UserProfilePopup() {
   const ownPresence = useAtomValue(ownPresenceAtom);
   const syncReady = useSyncReady();
   const confirmDialog = useConfirm();
+  const { showErrorFrom } = useErrorDialog();
   const cropImage = useCropImage();
   const { friends, loaded: friendsLoaded } = useFriendsState(client);
   const {
@@ -311,11 +313,15 @@ export function UserProfilePopup() {
       });
       handleClose();
     } catch (err) {
-      toast.error(t('room.members.approveFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, {
+        title: t('errors.actionFailedTitle'),
+        context: 'invite',
+        onPermissionOrFatal: handleClose,
+      });
     } finally {
       setApproving(false);
     }
-  }, [client, profileState, handleClose, toast, t, queryClient]);
+  }, [client, profileState, handleClose, showErrorFrom, t, queryClient]);
 
   const handleReject = useCallback(async () => {
     if (!client || !profileState) return;
@@ -328,11 +334,15 @@ export function UserProfilePopup() {
       });
       handleClose();
     } catch (err) {
-      toast.error(t('room.members.rejectFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, {
+        title: t('errors.actionFailedTitle'),
+        context: 'kick',
+        onPermissionOrFatal: handleClose,
+      });
     } finally {
       setRejecting(false);
     }
-  }, [client, profileState, handleClose, toast, t, queryClient]);
+  }, [client, profileState, handleClose, showErrorFrom, t, queryClient]);
 
   const handleInvite = useCallback(async () => {
     if (!client || !profileState?.roomId || !profileState.userId) return;
@@ -340,9 +350,9 @@ export function UserProfilePopup() {
     try {
       await client.invite(profileState.roomId, profileState.userId);
     } catch (err) {
-      toast.error(t('common.error', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, { title: t('errors.inviteTitle'), context: 'invite' });
     }
-  }, [client, profileState, handleClose, toast, t]);
+  }, [client, profileState, handleClose, showErrorFrom, t]);
 
   const handleKick = useCallback(async () => {
     if (!client || !profileState || !profile) return;
@@ -360,9 +370,9 @@ export function UserProfilePopup() {
     try {
       await client.kick(profileState.roomId!, profile.userId, reason || undefined);
     } catch (err) {
-      toast.error(t('room.members.kickFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, { title: t('errors.actionFailedTitle'), context: 'kick' });
     }
-  }, [client, profileState, profile, toast, t, handleClose, setPrompt]);
+  }, [client, profileState, profile, showErrorFrom, t, handleClose, setPrompt]);
 
   const handleBan = useCallback(async () => {
     if (!client || !profileState || !profile) return;
@@ -380,9 +390,9 @@ export function UserProfilePopup() {
     try {
       await client.ban(profileState.roomId!, profile.userId, reason || undefined);
     } catch (err) {
-      toast.error(t('room.members.banFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, { title: t('errors.actionFailedTitle'), context: 'ban' });
     }
-  }, [client, profileState, profile, toast, t, handleClose, setPrompt]);
+  }, [client, profileState, profile, showErrorFrom, t, handleClose, setPrompt]);
 
   const handleRemoveMessages = useCallback(async () => {
     if (!client || !profileState || !profile) return;
@@ -414,11 +424,11 @@ export function UserProfilePopup() {
     try {
       await client.redactEvents(roomId, eventIds, null);
     } catch (err) {
-      toast.error(t('profile.removeMessagesFailed', { error: getErrorMessage(err) }));
+      void showErrorFrom(err, { title: t('errors.actionFailedTitle'), context: 'redact' });
     } finally {
       setRemovingMessages(false);
     }
-  }, [client, profileState, profile, toast, t, confirmDialog]);
+  }, [client, profileState, profile, toast, showErrorFrom, t, confirmDialog]);
 
   const ignoredUsers = useIgnoredUsers();
   const isIgnored = !!profile && ignoredUsers.includes(profile.userId);
