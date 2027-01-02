@@ -37,7 +37,7 @@ use matrix_sdk::{
     sleep::sleep,
     HttpError, Room, RoomState,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::{
@@ -896,6 +896,62 @@ impl Claim<'_> {
     }
 }
 
+/// The upgrade attempts this device wrote to the store. A call stopped between remembering its
+/// attempt and sending it to the server leaves the previous attempt in the space's state and the
+/// new one pending, so both still belong to this device.
+#[derive(Debug, Default, Deserialize, Serialize)]
+struct AttemptRecord {
+    /// The attempt that was in the space's state when the last claim started
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    confirmed: Option<String>,
+    /// The attempt being sent; it may or may not have reached the space yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending: Option<String>,
+}
+
+impl AttemptRecord {
+    fn parse(bytes: &[u8]) -> Self {
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return Self::default();
+        };
+        if text.is_empty() {
+            return Self::default();
+        }
+        serde_json::from_str(text).unwrap_or_else(|_| Self {
+            confirmed: Some(text.to_owned()),
+            pending: None,
+        })
+    }
+
+    fn owns(&self, attempt: &str) -> bool {
+        self.confirmed.as_deref() == Some(attempt) || self.pending.as_deref() == Some(attempt)
+    }
+
+    fn for_claim(&self, server: Option<&str>, pending: String) -> Self {
+        Self {
+            confirmed: server
+                .filter(|attempt| self.owns(attempt))
+                .map(ToOwned::to_owned),
+            pending: Some(pending),
+        }
+    }
+}
+
+/// Whether another admin or device is upgrading the space, judging by `record` of this device's
+/// attempts.
+fn runs_elsewhere_at(state: &SpaceState, record: &AttemptRecord, now: u64) -> bool {
+    let existing = state.event(UPGRADE_EVENT, "");
+    let attempt = existing.and_then(|event| text(event.get("content")?, "attempt"));
+    let Some(attempt) = attempt else { return false };
+    if record.owns(attempt) {
+        return false;
+    }
+    let started = existing
+        .and_then(|event| event.get("origin_server_ts")?.as_u64())
+        .unwrap_or(0);
+    now.abs_diff(started) < CLAIM_MS
+}
+
 impl MudrixClient {
     fn note_copy(&self, copy: &RoomId, old: Option<&RoomId>) {
         let mut upgrades = self.space_upgrades.lock().unwrap();
@@ -1147,40 +1203,52 @@ impl MudrixClient {
         Ok(self.finish_upgrade(&old, &new, not_moved).await)
     }
 
+    async fn attempt_record(&self, old: &RoomId) -> AttemptRecord {
+        let store_key = format!("{ATTEMPT_STORE_KEY}{old}");
+        let stored = self
+            .sdk()
+            .state_store()
+            .get_custom_value(store_key.as_bytes())
+            .await;
+        stored
+            .ok()
+            .flatten()
+            .map_or_else(AttemptRecord::default, |bytes| AttemptRecord::parse(&bytes))
+    }
+
     /// Whether another admin or device is upgrading the space. An upgrade of this device that the
     /// app was closed on can go on right away.
     async fn runs_elsewhere(&self, old: &RoomId, state: &SpaceState) -> bool {
-        let existing = state.event(UPGRADE_EVENT, "");
-        let attempt = existing.and_then(|event| text(event.get("content")?, "attempt"));
-        let Some(attempt) = attempt else { return false };
-        let started = existing
-            .and_then(|event| event.get("origin_server_ts")?.as_u64())
-            .unwrap_or(0);
-        let store_key = format!("{ATTEMPT_STORE_KEY}{old}");
-        let store = self.sdk().state_store();
-        let last = store.get_custom_value(store_key.as_bytes()).await;
-        let last = last.ok().flatten();
-        last.as_deref() != Some(attempt.as_bytes()) && now_ms().abs_diff(started) < CLAIM_MS
+        let record = self.attempt_record(old).await;
+        runs_elsewhere_at(state, &record, now_ms())
     }
 
     /// Tells other admins, and this user's other devices, that the upgrade is being done
     async fn claim_upgrade<'a>(&self, old: &'a RoomId, state: &SpaceState) -> Result<Claim<'a>> {
-        if self.runs_elsewhere(old, state).await {
+        let previous = self.attempt_record(old).await;
+        let now = now_ms();
+        if runs_elsewhere_at(state, &previous, now) {
             return Err(Error::SpaceUpgradeRunning);
         }
         let content = state.content(UPGRADE_EVENT, "");
+        let attempt = random_uuid()?;
+        let record = previous.for_claim(
+            content.and_then(|content| text(content, "attempt")),
+            attempt.clone(),
+        );
         let claim = Claim {
             old,
-            attempt: random_uuid()?,
+            attempt,
             copy: content
                 .and_then(|content| text(content, "roomId"))
                 .and_then(|id| OwnedRoomId::try_from(id).ok()),
             made_copy: false,
-            renewed: now_ms(),
+            renewed: now,
         };
         let store = self.sdk().state_store();
         let store_key = format!("{ATTEMPT_STORE_KEY}{old}");
-        let remembered = claim.attempt.clone().into_bytes();
+        let remembered =
+            serde_json::to_vec(&record).map_err(|error| Error::Sdk(error.to_string()))?;
         if let Err(error) = store
             .set_custom_value_no_read(store_key.as_bytes(), remembered)
             .await
@@ -2431,5 +2499,85 @@ mod tests {
         assert!(moved_key(rooms, "!old:hs", "!new:hs"));
         assert_eq!(rooms["!new:hs"], json!({ "a": {}, "c": {} }));
         assert_eq!(rooms.len(), 2);
+    }
+
+    fn attempt_state(attempt: &str, started: u64) -> SpaceState {
+        SpaceState(vec![json!({
+            "type": UPGRADE_EVENT,
+            "state_key": "",
+            "content": { "attempt": attempt },
+            "sender": "@own:hs",
+            "origin_server_ts": started,
+            "event_id": "$e",
+        })])
+    }
+
+    #[test]
+    fn a_cancelled_claim_keeps_both_attempts_ours() {
+        let now = CLAIM_MS + 10_000;
+        let first = AttemptRecord::default().for_claim(None, "a".into());
+        assert!(first.owns("a"));
+        assert!(!runs_elsewhere_at(&attempt_state("a", now), &first, now));
+        assert!(runs_elsewhere_at(&attempt_state("other", now), &first, now));
+
+        // Making a new claim after the first one reached the server keeps both: the server may
+        // still have the old one if the call stopped before it sent the new one...
+        let second = first.for_claim(Some("a"), "b".into());
+        assert!(!runs_elsewhere_at(&attempt_state("a", now), &second, now));
+        // ...or the new one if the answer to that call was lost.
+        assert!(!runs_elsewhere_at(&attempt_state("b", now), &second, now));
+        assert!(runs_elsewhere_at(
+            &attempt_state("other", now),
+            &second,
+            now
+        ));
+        // A stale attempt can be taken over; a fresh one from someone else cannot.
+        assert!(!runs_elsewhere_at(
+            &attempt_state("other", now - CLAIM_MS),
+            &second,
+            now
+        ));
+        assert!(!runs_elsewhere_at(&SpaceState(Vec::new()), &second, now));
+
+        // After cancelling between attempts, the server's old attempt is still ours.
+        let third = second.for_claim(Some("a"), "c".into());
+        assert!(third.owns("a") && third.owns("c") && !third.owns("b"));
+        let after_b = second.for_claim(Some("b"), "c".into());
+        assert!(after_b.owns("b") && after_b.owns("c"));
+
+        // An attempt only becomes ours when it was already in the record.
+        let taken = second.for_claim(Some("other"), "c".into());
+        assert!(!taken.owns("other") && taken.owns("c"));
+        assert!(!taken.owns("a") && !taken.owns("b"));
+    }
+
+    #[test]
+    fn a_single_attempt_record_from_older_state_still_counts() {
+        let now = 10_000;
+        let legacy = AttemptRecord::parse(b"a9a1ee50-d2a6-4946-b8f6-cfbf06137aff");
+        let state = attempt_state("a9a1ee50-d2a6-4946-b8f6-cfbf06137aff", now);
+        assert!(!runs_elsewhere_at(&state, &legacy, now));
+        assert!(runs_elsewhere_at(
+            &attempt_state("other", now),
+            &legacy,
+            now
+        ));
+        assert!(runs_elsewhere_at(
+            &attempt_state("other", now),
+            &AttemptRecord::parse(b""),
+            now
+        ));
+        assert!(!runs_elsewhere_at(
+            &SpaceState(Vec::new()),
+            &AttemptRecord::parse(b"junk"),
+            now
+        ));
+        let roundtrip = AttemptRecord {
+            confirmed: Some("a".into()),
+            pending: Some("b".into()),
+        };
+        let bytes = serde_json::to_vec(&roundtrip).unwrap();
+        let parsed = AttemptRecord::parse(&bytes);
+        assert!(parsed.owns("a") && parsed.owns("b") && !parsed.owns("c"));
     }
 }
