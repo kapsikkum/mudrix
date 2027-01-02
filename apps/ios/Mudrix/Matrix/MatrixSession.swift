@@ -541,7 +541,7 @@ final class MatrixSession: ObservableObject {
         VoiceRecorder.purgeRecordings()
     }
 
-    /// [discardAccountData] plus the account's own chat background, last chat and shown notifications: the
+    /// [discardAccountData] plus the account's own chat background, last chat, recent searches and shown notifications: the
     /// one cleanup a sign-out runs, whether the account was open or only saved on the device.
     /// Only a real sign-out drops the chat background, not switching away from the account.
     private static func purgeAccount(_ userId: String, deviceId: String?) {
@@ -549,6 +549,7 @@ final class MatrixSession: ObservableObject {
         ConfirmChoice.forget(userId, deviceId: deviceId)
         AppPreferences.forgetChatBackground(userId)
         AppPreferences.forgetLastChat(userId)
+        RecentSearches.forget(userId)
         MessageNotifier.removeDelivered(userId: userId)
     }
 }
