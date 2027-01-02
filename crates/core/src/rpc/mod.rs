@@ -146,6 +146,7 @@ impl From<Error> for RpcError {
             Error::Cancelled => "cancelled",
             Error::UnsupportedByServer(_) => "unsupportedByServer",
             Error::Unsupported(_) => "unsupported",
+            Error::Network(_) => "network",
             Error::Sdk(_) => "sdk",
         };
         let errcode = match &error {

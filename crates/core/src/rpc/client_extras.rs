@@ -8,7 +8,7 @@ use crate::{
     Notification, PersonaCatalog, PusherConfig, QrLoginControl, QrLoginStatus, ReactedEvent,
     RedactedEvent, ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona,
     ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
-    SpaceNode, SpaceSections, StateChange, SyncedSettings,
+    SpaceNode, SpaceSections, StateChange, SyncedSettings, WebPusherConfig, WebPusherState,
 };
 
 rpc_methods! {
@@ -391,6 +391,28 @@ rpc_methods! {
 
         call fn removePusher(app_id: String, pushkey: String) -> () {
             this.remove_pusher(app_id, pushkey).await
+        }
+
+        /// The key a browser's push subscription has to be made with. `null` means the homeserver
+        /// doesn't push to browsers.
+        call fn webPushKey() -> Option<String> {
+            this.web_push_key().await
+        }
+
+        /// Has the homeserver push to this browser. A new subscription first gets a push with an
+        /// `ack_token` for `ackWebPusher`; nothing else is pushed before that.
+        call fn setWebPusher(config: WebPusherConfig) -> () {
+            this.set_web_pusher(config).await
+        }
+
+        call fn webPusherState(app_id: String, pushkey: String) -> WebPusherState {
+            this.web_pusher_state(&app_id, &pushkey).await
+        }
+
+        /// Answers the token pushed to a new subscription. `false` when it isn't this account's or
+        /// is too old; setting the pusher again sends another.
+        call fn ackWebPusher(app_id: String, ack_token: String) -> bool {
+            this.ack_web_pusher(&app_id, &ack_token).await
         }
 
         /// The notification for a push. `null` means the event isn't worth one (a reaction,

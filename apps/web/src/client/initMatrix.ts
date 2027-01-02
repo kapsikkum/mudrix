@@ -25,6 +25,8 @@ import { queryClient } from '@/app/queryClient';
 import { publicUrl } from '@/util/publicUrl';
 import { toCredentials } from './accounts';
 import { tabLockIfHeld } from './singleTab';
+import { disableWebPush } from './webPush';
+import { forgetWebPush } from './webPushStore';
 import type { MatrixCredentials } from './types';
 
 export { DEVICE_NAME, appInfo, loadCore };
@@ -400,6 +402,7 @@ function deleteDatabase(name: string): Promise<void> {
 
 /** What this device keeps for an account besides the core's store */
 async function deleteAccountData(userId: string): Promise<void> {
+  await forgetWebPush(userId).catch(() => {});
   if (activeAccount()?.session.userId === userId) await clearMediaCache();
   await deleteDatabase(mediaCacheDbName(userId));
   Object.keys(localStorage)
@@ -422,6 +425,12 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
   // without a record there is no location to name (and no other account's lock to touch).
   const storeLocation = stored?.store.location ?? null;
 
+  if (isCurrent && current) {
+    // The server drops the pusher with the device too, but only if the sign-out gets there
+    const removing = disableWebPush(current).catch(() => {});
+    trackClientWork(current, removing);
+    await Promise.race([removing, sleep(SESSION_END_TIMEOUT_MS)]);
+  }
   if (isCurrent) await endSession();
   if (isCurrent && current) {
     const loggingOut = current.logout();

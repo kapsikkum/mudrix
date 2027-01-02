@@ -64,6 +64,9 @@ pub enum Error {
     /// Not possible on this platform (the browser) or in this room
     #[error("{0}")]
     Unsupported(String),
+    /// Couldn't reach the server or the request timed out
+    #[error("{0}")]
+    Network(String),
     #[error("{0}")]
     Sdk(String),
 }
@@ -89,9 +92,36 @@ fn matrix_error(api: Option<&matrix_sdk::ruma::api::error::Error>, fallback: Str
     }
 }
 
+fn http_error(error: &matrix_sdk::HttpError) -> Error {
+    let api = error.as_client_api_error();
+    if let Some(matrix_sdk::ruma::api::error::ErrorBody::Standard(
+        matrix_sdk::ruma::api::error::StandardErrorBody { kind, message, .. },
+    )) = api.map(|e| &e.body)
+    {
+        let errcode = kind.errcode().to_string();
+        return Error::Matrix {
+            message: if message.trim().is_empty() {
+                errcode.clone()
+            } else {
+                message.clone()
+            },
+            errcode,
+        };
+    }
+    if matches!(error, matrix_sdk::HttpError::Reqwest(_))
+        || api.is_some_and(|e| e.status_code.is_server_error())
+    {
+        return Error::Network(error.to_string());
+    }
+    Error::Sdk(error.to_string())
+}
+
 impl From<matrix_sdk::Error> for Error {
     fn from(error: matrix_sdk::Error) -> Self {
-        matrix_error(error.as_client_api_error(), error.to_string())
+        match error {
+            matrix_sdk::Error::Http(http) => http_error(&http),
+            other => matrix_error(other.as_client_api_error(), other.to_string()),
+        }
     }
 }
 
@@ -114,7 +144,7 @@ impl From<matrix_sdk::ClientBuildError> for Error {
 
 impl From<matrix_sdk::HttpError> for Error {
     fn from(error: matrix_sdk::HttpError) -> Self {
-        matrix_error(error.as_client_api_error(), error.to_string())
+        http_error(&error)
     }
 }
 
@@ -156,5 +186,57 @@ impl From<matrix_sdk::encryption::recovery::RecoveryError> for Error {
             RecoveryError::Sdk(error) => error.into(),
             other => Error::Sdk(other.to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rpc::RpcError;
+    use matrix_sdk::ruma::api::client::uiaa::UiaaResponse;
+    use matrix_sdk::ruma::api::error::{
+        Error as RumaError, ErrorBody, FromHttpResponseError, StandardErrorBody,
+    };
+    use matrix_sdk::HttpError;
+    use reqwest::StatusCode;
+
+    #[test]
+    fn maps_matrix_forbidden_error() {
+        let api = RumaError::new(
+            StatusCode::FORBIDDEN,
+            ErrorBody::Standard(StandardErrorBody::new(
+                ErrorKind::Forbidden,
+                "Auth check failed: sender does not have enough power to invite".into(),
+            )),
+        );
+        let http_err = HttpError::Api(Box::new(FromHttpResponseError::Server(
+            UiaaResponse::MatrixError(api),
+        )));
+        let err = Error::from(http_err);
+        let rpc = RpcError::from(err);
+        assert_eq!(rpc.code, "matrix");
+        assert_eq!(rpc.errcode.as_deref(), Some("M_FORBIDDEN"));
+        assert!(rpc.message.contains("enough power to invite"));
+    }
+
+    #[test]
+    fn maps_5xx_non_standard_body_to_network() {
+        let bytes = b"<html>502 Bad Gateway</html>".to_vec();
+        let deserialization_error =
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap_err();
+        let api = RumaError::new(
+            StatusCode::BAD_GATEWAY,
+            ErrorBody::NotJson {
+                bytes: bytes.into(),
+                deserialization_error: deserialization_error.into(),
+            },
+        );
+        let http_err = HttpError::Api(Box::new(FromHttpResponseError::Server(
+            UiaaResponse::MatrixError(api),
+        )));
+        let err = Error::from(http_err);
+        let rpc = RpcError::from(err);
+        assert_eq!(rpc.code, "network");
+        assert_eq!(rpc.errcode, None);
     }
 }
