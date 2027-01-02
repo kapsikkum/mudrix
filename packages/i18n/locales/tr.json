@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Hesabında zaten bir şifreleme kurulumu var. Burada yeni bir kurtarma anahtarı ve çapraz imzalama kimliği oluşturmak mevcut olanın yerini alır ve diğer cihazların şifreli mesajlarına erişimini kaybedebilir. Mümkünse bunun yerine geri yükle veya doğrula. Yeni kuruluma devam edilsin mi?",
     "session": {
       "title": "Bu oturumu doğrula",
+      "dismissReminder": "Doğrulama hatırlatıcısını kapat",
       "body": "Şifreli mesajlarını okumak için kendin olduğunu onayla. O zamana kadar başkalarının uygulamaları mesaj anahtarlarını bu oturumla paylaşmaz.",
       "useOtherDevice": "Başka bir cihaz kullan",
       "useRecoveryKey": "Kurtarma anahtarını kullan",

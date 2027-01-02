@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Dein Konto hat bereits eine Verschlüsselung. Das Erstellen eines neuen Wiederherstellungsschlüssels und einer neuen Cross-Signing-Identität ersetzt die bestehende und kann deine anderen Geräte von deinen verschlüsselten Nachrichten aussperren. Stelle nach Möglichkeit zuerst wieder her oder verifiziere. Mit neuer Einrichtung fortfahren?",
     "session": {
       "title": "Diese Sitzung verifizieren",
+      "dismissReminder": "Verifizierungserinnerung schließen",
       "body": "Bestätige, dass du es bist, um deine verschlüsselten Nachrichten zu lesen. Bis dahin teilen die Apps anderer keine Nachrichtenschlüssel mit dieser Sitzung.",
       "useOtherDevice": "Anderes Gerät verwenden",
       "useRecoveryKey": "Wiederherstellungsschlüssel verwenden",

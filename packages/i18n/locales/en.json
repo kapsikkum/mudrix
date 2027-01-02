@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Your account already has an encryption setup. Creating a new recovery key and cross-signing identity here will replace the existing one, which can lock your other devices out of your encrypted messages. Restore or verify instead where possible. Continue with a new setup?",
     "session": {
       "title": "Verify this session",
+      "dismissReminder": "Dismiss verification reminder",
       "body": "Confirm it's you to read your encrypted messages. Until then, other people's apps won't share message keys with this session.",
       "useOtherDevice": "Use another device",
       "useRecoveryKey": "Use recovery key",

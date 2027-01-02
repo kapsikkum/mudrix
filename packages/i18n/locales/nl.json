@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Je account heeft al versleuteling ingesteld. Als je hier een nieuwe herstelsleutel en cross-signing-identiteit aanmaakt, wordt de bestaande vervangen en kunnen je andere apparaten de toegang tot je versleutelde berichten verliezen. Herstel of verifieer liever als dat kan. Doorgaan met een nieuwe instelling?",
     "session": {
       "title": "Deze sessie verifiëren",
+      "dismissReminder": "Verificatieherinnering sluiten",
       "body": "Bevestig dat jij het bent om je versleutelde berichten te lezen. Tot die tijd delen de apps van anderen geen berichtsleutels met deze sessie.",
       "useOtherDevice": "Ander apparaat gebruiken",
       "useRecoveryKey": "Herstelsleutel gebruiken",

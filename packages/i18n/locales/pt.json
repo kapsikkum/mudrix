@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Sua conta já tem a criptografia configurada. Criar aqui uma nova chave de recuperação e uma nova identidade de assinatura cruzada substituirá as existentes, e seus outros dispositivos podem perder o acesso às suas mensagens criptografadas. Se possível, restaure ou verifique. Continuar com uma nova configuração?",
     "session": {
       "title": "Verificar esta sessão",
+      "dismissReminder": "Dispensar lembrete de verificação",
       "body": "Confirme que é você para ler suas mensagens criptografadas. Até lá, os aplicativos das outras pessoas não compartilharão as chaves das mensagens com esta sessão.",
       "useOtherDevice": "Usar outro dispositivo",
       "useRecoveryKey": "Usar chave de recuperação",

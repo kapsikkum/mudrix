@@ -3255,6 +3255,7 @@
     "setupOverwritesConfirm": "Il tuo account ha già la crittografia configurata. Creando qui una nuova chiave di recupero e una nuova identità di firma incrociata sostituirai quelle esistenti, e gli altri tuoi dispositivi potrebbero perdere l'accesso ai messaggi crittografati. Se possibile, ripristina o verifica. Continuare con una nuova configurazione?",
     "session": {
       "title": "Verifica questa sessione",
+      "dismissReminder": "Ignora promemoria di verifica",
       "body": "Conferma che sei tu per leggere i tuoi messaggi crittografati. Fino ad allora, le app degli altri non condivideranno le chiavi dei messaggi con questa sessione.",
       "useOtherDevice": "Usa un altro dispositivo",
       "useRecoveryKey": "Usa chiave di recupero",
