@@ -1,15 +1,15 @@
 // Shared pin/verification for the CEF binary distribution (see docs/CEF_CODECS.md).
 //
 // Where the distribution comes from today, exactly:
-//   apps/desktop/src-tauri/Cargo.toml pins tauri-runtime-cef@98deb1763, whose
-//   Cargo.toml pins cef/cef-dll-sys "=152.3.0" (Cargo.lock resolves
-//   152.3.0+152.0.6). cef-dll-sys' build.rs derives the CEF version "152.0.6"
-//   from that crate version and, when no usable CEF_PATH is provisioned,
-//   download-cef 3.0.1 fetches https://cef-builds.spotifycdn.com/index.json,
-//   finds cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_<platform>,
+//   apps/desktop/src-tauri/Cargo.toml pins kapsikkum/tauri-runtime-cef at the
+//   CEF 158 bump, whose Cargo.toml pins cef/cef-dll-sys "=158.1.1"
+//   (Cargo.lock resolves 158.1.1+158.0.7). cef-dll-sys' build.rs derives the
+//   CEF version "158.0.7" from that crate version and, when no usable CEF_PATH
+//   is provisioned, download-cef fetches https://cef-builds.spotifycdn.com/index.json,
+//   finds cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_<platform>,
 //   downloads its **minimal** file (CefVersion::minimal) — SHA1-verifying the
 //   archive bytes against the index at download time — and extracts Release/
-//   into <CEF_PATH>/152.0.6/cef_linux_* with an archive.json {type,name,sha1}.
+//   into <CEF_PATH>/158.0.7/cef_linux_* with an archive.json {type,name,sha1}.
 //
 // What this module does and does not prove (read before trusting it):
 //   - archive.json is a self-reported file inside the distribution directory.
@@ -48,8 +48,6 @@ export const PROVIDER_ENV_VARS = ['FLATPAK', 'NIX_CEF_BINARY'];
 // download-cef's extract_target_archive produces from the official archive.
 export const REQUIRED_DISTRIBUTION_FILES = [
   'libcef.so',
-  'libEGL.so',
-  'libGLESv2.so',
   'icudtl.dat',
   'resources.pak',
   'chrome_100_percent.pak',
@@ -62,8 +60,6 @@ export const REQUIRED_DISTRIBUTION_FILES = [
 // Files stage-cef.mjs copies into the shipped artifact (cef-dist).
 export const STAGED_FILES = [
   'libcef.so',
-  'libEGL.so',
-  'libGLESv2.so',
   'libvk_swiftshader.so',
   'libvulkan.so.1',
   'vk_swiftshader_icd.json',
@@ -135,7 +131,7 @@ export function checkDownloadUrl(env = process.env, { forbid = false } = {}) {
   return normalized;
 }
 
-// Same resolution cef-dll-sys build.rs 152.3.0 applies to CEF_PATH:
+// Same resolution cef-dll-sys build.rs 158.1.1 applies to CEF_PATH:
 // <base>/<cefVersion> exists -> <base>/<cefVersion>/<cef_linux_*>
 // (resolve_from_versioned, even if that dir is still missing — build.rs would
 // then download into it, which custom mode must never allow to be reached);

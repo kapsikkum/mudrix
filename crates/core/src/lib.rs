@@ -39,6 +39,7 @@ mod key_recovery;
 mod link_embed;
 mod link_label;
 mod link_previews;
+mod live_location;
 pub mod logging;
 mod media_download;
 mod media_preview;
@@ -52,6 +53,7 @@ mod personas;
 mod profile;
 mod push;
 mod qr_login;
+mod readers;
 mod rich_text;
 mod role_tags;
 mod room_admin;
@@ -79,6 +81,7 @@ mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;
 mod trust;
+mod web_push;
 mod widgets;
 
 pub use account::{RegistrationInfo, ServerFeatures, ThirdPartyId};
@@ -125,6 +128,7 @@ pub use link_embed::{
 };
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
+pub use live_location::{LiveLocationView, LivePlace};
 pub use media_download::{DownloadProgress, MediaDownloadRequest};
 pub use media_preview::MediaPreviewConfig;
 #[cfg(not(target_arch = "wasm32"))]
@@ -169,4 +173,5 @@ pub use timeline::{
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
+pub use web_push::{WebPusherConfig, WebPusherState};
 pub use widgets::{Widget, WidgetTemplate};

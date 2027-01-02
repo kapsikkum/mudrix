@@ -31,6 +31,7 @@
     "hide": "Verbergen",
     "show": "Tonen",
     "newMessage": "Nieuw bericht",
+    "newActivity": "Nieuwe activiteit",
     "newDm": "Nieuwe DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Heeft een sticker gestuurd",
@@ -40,6 +41,7 @@
     "voiceNotification": "Heeft een spraakbericht gestuurd",
     "fileNotification": "Heeft een bestand gestuurd",
     "locationNotification": "Heeft een locatie gedeeld",
+    "liveLocationNotification": "Heeft de live locatie gedeeld",
     "pollNotification": "Peiling: {{question}}",
     "inviteNotification": "{{name}} heeft je uitgenodigd",
     "friendRequestNotification": "{{name}} heeft je een vriendschapsverzoek gestuurd",
@@ -318,7 +320,8 @@
       "file": "Bestand",
       "sticker": "Sticker",
       "poll": "Peiling",
-      "call": "Oproep"
+      "call": "Oproep",
+      "liveLocation": "Live locatie"
     }
   },
   "room": {
@@ -1215,6 +1218,7 @@
       "permissionDenied": "Toegang tot de microfoon is geweigerd. Controleer je browsermachtigingen.",
       "unsupported": "Spraakberichten worden niet ondersteund in deze browser.",
       "failed": "Opname kon niet worden gestart",
+      "tooShort": "De opname was te kort",
       "retry": "Opnieuw proberen",
       "pause": "Opname pauzeren",
       "resume": "Opname hervatten",
@@ -1222,7 +1226,8 @@
       "cancel": "Opname verwerpen",
       "send": "Spraakbericht verzenden",
       "sendFailed": "Spraakbericht verzenden mislukt: {{error}}",
-      "playFailed": "Opname kon niet worden afgespeeld: {{error}}"
+      "playFailed": "Opname kon niet worden afgespeeld: {{error}}",
+      "micPermission": "Sta microfoontoegang voor Mudrix toe in Instellingen om spraakberichten op te nemen."
     },
     "favourites": "Favorieten",
     "noFavourites": "Nog geen favorieten - tik op de ster bij een GIF om die hier te zien",
@@ -1345,6 +1350,15 @@
     "locationShared": "Heeft een locatie gedeeld",
     "audioFile": "Audiobestand",
     "openInOpenStreetMap": "Bekijken in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live locatie",
+      "until": "Live tot {{time}}",
+      "updated": "Bijgewerkt: {{time}}",
+      "waiting": "Wachten op de eerste locatie…",
+      "ended": "Live locatie beëindigd",
+      "stop": "Stoppen met delen",
+      "stopFailed": "Kan het delen van je locatie niet stoppen: {{error}}"
+    },
     "couldNotDecrypt": "Dit bericht kon op dit apparaat niet worden ontsleuteld",
     "mediaLoadFailed": "Kan dit bestand niet laden",
     "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
@@ -2718,6 +2732,10 @@
       "notificationSoundsNote": "Speel een geluid af wanneer er een melding binnenkomt",
       "notificationBanners": "Meldingsbanners",
       "notificationBannersNote": "Bureaubladmeldingen tonen",
+      "closedPush": "Mij een melding geven als Mudrix gesloten is",
+      "closedPushNote": "Mudrix kan je ook zonder open tabblad meldingen geven, via de pushdienst van je browser. De berichttekst wordt nooit op deze manier verstuurd.",
+      "closedPushBlocked": "Je browser blokkeert meldingen van Mudrix. Sta ze toe in de browserinstellingen voor deze site.",
+      "closedPushFailed": "Inschakelen is niet gelukt. Controleer of je browser pushberichten toestaat en probeer het opnieuw.",
       "messagesLabel": "Berichten",
       "silentChannel": "Stille meldingen",
       "dms": "Directe berichten",
@@ -3242,6 +3260,7 @@
     "setupOverwritesConfirm": "Je account heeft al versleuteling ingesteld. Als je hier een nieuwe herstelsleutel en cross-signing-identiteit aanmaakt, wordt de bestaande vervangen en kunnen je andere apparaten de toegang tot je versleutelde berichten verliezen. Herstel of verifieer liever als dat kan. Doorgaan met een nieuwe instelling?",
     "session": {
       "title": "Deze sessie verifiëren",
+      "dismissReminder": "Verificatieherinnering sluiten",
       "body": "Bevestig dat jij het bent om je versleutelde berichten te lezen. Tot die tijd delen de apps van anderen geen berichtsleutels met deze sessie.",
       "useOtherDevice": "Ander apparaat gebruiken",
       "useRecoveryKey": "Herstelsleutel gebruiken",
@@ -3936,5 +3955,34 @@
     "starting": "Starten…",
     "saved": "Opgeslagen in Downloads",
     "showInFolderFailed": "Kan het bestand niet tonen: {{error}}"
+  },
+  "errors": {
+    "title": "Er ging iets mis",
+    "inviteTitle": "Uitnodiging kon niet worden verzonden",
+    "actionFailedTitle": "Actie kon niet worden voltooid",
+    "okay": "Oké",
+    "generic": "Er ging iets mis. Probeer het opnieuw.",
+    "network": "Kan de server niet bereiken. Controleer je internetverbinding en probeer het opnieuw.",
+    "serverUnavailable": "De server reageert momenteel niet. Probeer het zo meteen nog eens.",
+    "forbidden": "Je hebt geen toestemming om dat te doen.",
+    "forbiddenInvite": "Je hebt geen toestemming om mensen voor deze kamer uit te nodigen.",
+    "forbiddenKick": "Je hebt geen toestemming om leden uit deze kamer te verwijderen.",
+    "forbiddenBan": "Je hebt geen toestemming om leden uit deze kamer te verbannen.",
+    "forbiddenPost": "Je hebt geen toestemming om berichten in deze kamer te sturen.",
+    "forbiddenSettings": "Je hebt geen toestemming om de instellingen van deze kamer te wijzigen.",
+    "forbiddenRedact": "Je hebt geen toestemming om dit bericht te verwijderen.",
+    "inviteBlocked": "Deze persoon accepteert momenteel geen uitnodigingen.",
+    "alreadyInRoom": "Die persoon zit al in deze kamer.",
+    "notInRoom": "Je moet eerst lid worden van deze kamer voordat je dat kunt doen.",
+    "userNotFound": "We konden die gebruiker niet vinden. Controleer de gebruikers-ID en probeer het opnieuw.",
+    "notFound": "We konden niet vinden wat je zocht.",
+    "rateLimited": "Je doet dat te snel. Wacht even en probeer het opnieuw.",
+    "tooLarge": "Dat bestand of verzoek is te groot voor deze server.",
+    "invalidId": "Dat lijkt geen geldige Matrix-ID (bijvoorbeeld @gebruiker:server.org).",
+    "invalidCredentials": "Onjuiste gebruikersnaam of wachtwoord.",
+    "userDeactivated": "Dit account is gedeactiveerd.",
+    "roomInUse": "Dat kameradres is al in gebruik. Probeer een andere naam.",
+    "unsupportedByServer": "Je homeserver ondersteunt deze functie niet.",
+    "showDetails": "Technische details"
   }
 }

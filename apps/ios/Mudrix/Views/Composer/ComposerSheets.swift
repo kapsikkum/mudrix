@@ -214,7 +214,8 @@ struct LocationShareSheet: View {
 
 @MainActor
 final class VoiceRecorder: NSObject, ObservableObject {
-    enum State: Equatable { case idle, requesting, recording, paused, denied, failed }
+    enum State: Equatable { case idle, requesting, recording, paused, recorded, denied, failed }
+    typealias Recording = (url: URL, duration: TimeInterval, waveform: [Float])
 
     @Published var state = State.idle
     @Published var elapsed: TimeInterval = 0
@@ -222,6 +223,8 @@ final class VoiceRecorder: NSObject, ObservableObject {
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
     private(set) var fileURL: URL?
+    private(set) var recording: Recording?
+    let playback = AudioPlayback()
 
     func start() async {
         state = .requesting
@@ -261,31 +264,52 @@ final class VoiceRecorder: NSObject, ObservableObject {
         if state == .recording {
             recorder.pause()
             state = .paused
-        } else {
+        } else if state == .paused {
             AudioPlayback.pauseCurrent()
             recorder.record()
             state = .recording
         }
     }
 
-    func finish() -> (url: URL, duration: TimeInterval, waveform: [Float])? {
-        guard let recorder, let fileURL else { return nil }
+    /// Stops recording and keeps the clip ready to play back before sending
+    func stop() {
+        guard let recorder, let fileURL else { return }
         let duration = recorder.currentTime > 0 ? recorder.currentTime : elapsed
         recorder.stop()
-        reset()
-        return (fileURL, duration, WaveformView.resample(samples, to: 100))
+        endSession()
+        playback.stop()
+        recording = (fileURL, duration, WaveformView.resample(samples, to: 100))
+        self.fileURL = nil
+        state = .recorded
+    }
+
+    /// Hands over the recording to send; the file is the caller's from then on
+    func take() -> Recording? {
+        guard let recording else { return nil }
+        playback.stop()
+        self.recording = nil
+        state = .idle
+        return recording
     }
 
     func cancel() {
-        recorder?.stop()
-        recorder?.deleteRecording()
-        reset()
-        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        if let recorder {
+            recorder.stop()
+            recorder.deleteRecording()
+            endSession()
+            if let fileURL {
+                try? FileManager.default.removeItem(at: fileURL)
+                self.fileURL = nil
+            }
+        } else if let recording = take() {
+            try? FileManager.default.removeItem(at: recording.url)
+        }
+        state = .idle
     }
 
-    /// The composer going away: an active recording is cancelled and its file taken, as [cancel] does
+    /// The composer going away: an active or un-sent recording is cancelled and its file removed
     func dispose() {
-        if recorder != nil { cancel() }
+        if recorder != nil || recording != nil { cancel() }
     }
 
     /// Whether [name] is one of the temporary voice recordings kept in the temporary directory
@@ -303,11 +327,10 @@ final class VoiceRecorder: NSObject, ObservableObject {
         }
     }
 
-    private func reset() {
+    private func endSession() {
         timer?.invalidate()
         timer = nil
         recorder = nil
-        state = .idle
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

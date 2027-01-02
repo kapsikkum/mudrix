@@ -494,37 +494,47 @@ struct VerificationBanner: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var showVerify = false
-    @AppStorage("verificationBannerDismissed") private var dismissed = false
 
     var body: some View {
-        if session.encryption?.deviceVerified == false && !dismissed {
-            HStack(spacing: WZ.Space.space5) {
-                Image("ph-shield-warning-regular")
-                    .font(.system(size: WZ.SizeIcon.lg))
-                    .foregroundStyle(theme.danger)
-                VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                    Text(String(localized: "verification.session.title"))
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                    Text(String(localized: "common.useAnotherDeviceOr"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+        if session.encryption?.deviceVerified == false && !session.confirmChoices.contains(.bannerDismissed) {
+            ZStack(alignment: .trailing) {
+                Button {
+                    showVerify = true
+                } label: {
+                    HStack(spacing: WZ.Space.space5) {
+                        Image("ph-shield-warning-regular")
+                            .font(.system(size: WZ.SizeIcon.lg))
+                            .foregroundStyle(theme.danger)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                            Text(String(localized: "verification.session.title"))
+                                .font(.wizard(WZ.FontSize.md, .semibold))
+                                .foregroundStyle(theme.textPrimary)
+                            Text(String(localized: "common.useAnotherDeviceOr"))
+                                .font(.wizard(WZ.FontSize.sm))
+                                .foregroundStyle(theme.textMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        Color.clear
+                            .frame(width: WZ.Size.touchTarget, height: WZ.Size.touchTarget)
+                    }
+                    .padding(WZ.Space.space5)
+                    .contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
-                Button { dismissed = true } label: {
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "verification.session.title"))
+                .accessibilityHint(String(localized: "common.useAnotherDeviceOr"))
+                Button { session.choose(.bannerDismissed) } label: {
                     Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold)).foregroundStyle(theme.textMuted)
                         .frame(width: WZ.Space.space9, height: WZ.Space.space9)
                         .minTouchTarget()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "common.dismiss"))
+                .accessibilityLabel(String(localized: "verification.session.dismissReminder"))
+                .padding(.trailing, WZ.Space.space5)
             }
-            .padding(WZ.Space.space5)
             .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-            .contentShape(Rectangle())
-            .onTapGesture { showVerify = true }
-            .accessibilityAddTraits(.isButton)
             .sheet(isPresented: $showVerify) {
                 NavigationStack {
                     SessionsSettings()

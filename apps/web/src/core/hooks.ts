@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ListDiff,
+  LiveLocationView,
   RoomTimeline,
   TimelineDisplay,
   TimelineEntry,
@@ -175,6 +176,18 @@ export function useTimeline(
   }, [loading, atStart, nextPageBackoff]);
 
   return { entries, atStart, loading, loadOlder, timeline, live, openAt, unreadStart };
+}
+
+/** The live locations shared in the room now, while the timeline is open */
+export function useLiveLocations(timeline: RoomTimeline | null) {
+  const [shares, setShares] = useState<LiveLocationView[]>([]);
+  useEffect(() => {
+    setShares([]);
+    if (!timeline) return;
+    const subscription = timeline.watchLiveLocations(setShares);
+    return () => subscription.cancel();
+  }, [timeline]);
+  return shares;
 }
 
 /** Other users typing in the room, while the timeline is open */

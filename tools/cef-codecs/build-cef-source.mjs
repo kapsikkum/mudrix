@@ -12,9 +12,9 @@
 // docs/CEF_CODECS.md (licence review before distributing, acceptance test).
 //
 // Pinned inputs come from apps/desktop/cef-distribution.json (custom.sourceBuild
-// + custom.gnDefines) — the CEF commit/branch is the exact 152.0.6+g708dc14
-// build's revision on CEF branch 7977, whose CHROMIUM_BUILD_COMPATIBILITY.txt
-// pins Chromium refs/tags/152.0.7977.83 (automate-git.py's default; we never
+// + custom.gnDefines) — the CEF commit/branch is the exact 158.0.7+g8900448
+// build's revision on CEF branch 8127, whose CHROMIUM_BUILD_COMPATIBILITY.txt
+// pins Chromium refs/tags/158.0.8127.108 (automate-git.py's default; we never
 // pass --chromium-checkout/--url overrides). Trusted sources only: CEF and
 // depot_tools/Chromium from their official git URLs, as automate-git.py itself
 // fetches them. This script installs no software; missing host tools fail the
@@ -101,7 +101,7 @@ export function sha256Hex(value) {
 
 // Pure patch selection from pin data. `custom.waylandFrameless: true` is the
 // capability flag for the frameless-Wayland patch (upstream CEF PR 4274
-// against the pinned 708dc140 window_view.cc; the ozone_platform.h header it
+// against the pinned 89004482 window_view.cc; the ozone_platform.h header it
 // relies on is already included there under IS_OZONE). Any other value
 // (absent/false) selects no patches.
 export function selectSourcePatches(pin) {
