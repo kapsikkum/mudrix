@@ -113,9 +113,8 @@ class ThemeDeriveTest {
     fun unreadTimeTintsAreReadableOnEveryBuiltInTheme() {
         for (id in WZ.Theme.entries) {
             val theme = MudrixTheme(id)
-            for (tint in listOf(theme.accent, theme.danger)) {
-                val readable = theme.readableOn(tint, theme.bgPrimary)
-                assertTrue(id.label, ThemeDerive.contrastRatio(readable, theme.bgPrimary) >= 4.5 - 0.001)
+            for ((name, tint) in listOf("mention" to theme.mentionTimeColor, "unread" to theme.unreadTimeColor)) {
+                assertTrue("${id.label} $name", ThemeDerive.contrastRatio(tint, theme.bgPrimary) >= 4.5 - 0.001)
             }
         }
     }
@@ -123,20 +122,23 @@ class ThemeDeriveTest {
     @Test
     fun unreadTimeTintsStayWhenTheyAlreadyContrastAndAdjustWhenTheyDoNot() {
         val dracula = MudrixTheme(WZ.Theme.DRACULA)
-        assertEquals(
-            ThemeDerive.hexOf(dracula.accent),
-            ThemeDerive.hexOf(dracula.readableOn(dracula.accent, dracula.bgPrimary)),
-        )
+        assertEquals(ThemeDerive.hexOf(dracula.accent), ThemeDerive.hexOf(dracula.unreadTimeColor))
 
         val daybreak = MudrixTheme(WZ.Theme.DAYBREAK)
-        assertTrue(
-            ThemeDerive.hexOf(daybreak.accent) !=
-                ThemeDerive.hexOf(daybreak.readableOn(daybreak.accent, daybreak.bgPrimary)),
-        )
+        assertTrue(ThemeDerive.hexOf(daybreak.accent) != ThemeDerive.hexOf(daybreak.unreadTimeColor))
         val nord = MudrixTheme(WZ.Theme.NORD)
-        assertTrue(
-            ThemeDerive.hexOf(nord.danger) != ThemeDerive.hexOf(nord.readableOn(nord.danger, nord.bgPrimary)),
+        assertTrue(ThemeDerive.hexOf(nord.danger) != ThemeDerive.hexOf(nord.mentionTimeColor))
+    }
+
+    @Test
+    fun customThemeUnreadTimeTintFollowsItsColours() {
+        val custom = MudrixTheme(
+            ThemeDerive.withAccent(ThemeDerive.build(light), "#d9730d", light = true),
+            isDark = false,
         )
+        assertTrue(ThemeDerive.contrastRatio(custom.mentionTimeColor, custom.bgPrimary) >= 4.5 - 0.001)
+        assertTrue(ThemeDerive.contrastRatio(custom.unreadTimeColor, custom.bgPrimary) >= 4.5 - 0.001)
+        assertTrue(ThemeDerive.hexOf(custom.accent) != ThemeDerive.hexOf(custom.unreadTimeColor))
     }
 
     @Test

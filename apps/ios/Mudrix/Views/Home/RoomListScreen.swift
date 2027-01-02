@@ -994,12 +994,8 @@ private struct RoomTime: View {
     private var color: Color {
         // Nameplate art can be any brightness, so the white haloed time stays
         if onNameplate { return .white }
-        if unread.mention {
-            return ThemeDerive.readableOn(theme.danger, background: theme.bgPrimary)
-        }
-        if unread.unread {
-            return ThemeDerive.readableOn(theme.accent, background: theme.bgPrimary)
-        }
+        if unread.mention { return theme.mentionTimeColor }
+        if unread.unread { return theme.unreadTimeColor }
         return theme.textMuted
     }
 

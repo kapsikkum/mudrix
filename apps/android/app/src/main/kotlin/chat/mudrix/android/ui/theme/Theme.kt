@@ -84,6 +84,9 @@ class MudrixTheme(val colors: WZ.ThemeColors, val isDark: Boolean) {
     val mention get() = colors.statusMention
     val error get() = colors.statusDanger
     val danger get() = colors.statusDanger
+    /** Row timestamp tints, readable on [bgPrimary]; computed once per built-in or custom theme */
+    val mentionTimeColor = ThemeDerive.readableOn(colors.statusDanger, colors.bgApp)
+    val unreadTimeColor = ThemeDerive.readableOn(colors.accentDefault, colors.bgApp)
     val success get() = colors.statusSuccess
     val warningColor get() = colors.statusWarning
     val linkColor get() = colors.textLink
@@ -116,10 +119,6 @@ class MudrixTheme(val colors: WZ.ThemeColors, val isDark: Boolean) {
     val fill get() = bgHover
     val groupedBackground get() = if (isDark) bgPrimary else bgSecondary
     val groupedRow get() = if (isDark) bgSecondary else bgPrimary
-
-    /** A state tint readable as row text on [background]; see [ThemeDerive.readableOn] */
-    fun readableOn(tint: Color, background: Color, minimum: Double = 4.5): Color =
-        ThemeDerive.readableOn(tint, background, minimum)
 
     companion object {
         val default = MudrixTheme(WZ.Theme.default)
