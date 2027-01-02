@@ -3327,7 +3327,16 @@
     "thisRoom": "Bu odada ara",
     "searchingOlder": "Eski mesajlar aranıyor…",
     "roomsAndDms": "Odalar ve DM'ler",
-    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan."
+    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan.",
+    "reach": {
+      "since": "Şu tarihten bu yana tüm mesajlar arandı: {{date}}. Daha eskilerin hepsi bu cihazda değil.",
+      "unknown": "Bazı eski mesajlar bu cihazda olmadığı için aranmadı.",
+      "inRoom": "Daha geriye gitmek için bir odanın içinde ara.",
+      "older": "Daha eski mesajlarda ara",
+      "undecryptable_one": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "undecryptable_other": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "serverFailed": "Sunucu yanıt vermedi. Yalnızca bu cihazdaki mesajlar arandı."
+    }
   },
   "explore": {
     "title": "Keşfet",

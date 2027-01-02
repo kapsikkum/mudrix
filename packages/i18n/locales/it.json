@@ -3327,7 +3327,16 @@
     "thisRoom": "Cerca in questa stanza",
     "searchingOlder": "Ricerca nei messaggi più vecchi…",
     "roomsAndDms": "Stanze e DM",
-    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza."
+    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza.",
+    "reach": {
+      "since": "La ricerca ha incluso tutti i messaggi dal {{date}}. Quelli precedenti non sono tutti su questo dispositivo.",
+      "unknown": "Alcuni messaggi più vecchi non sono su questo dispositivo, quindi non sono stati inclusi nella ricerca.",
+      "inRoom": "Cerca all'interno di una stanza per andare più indietro.",
+      "older": "Cerca nei messaggi più vecchi",
+      "undecryptable_one": "{{count}} messaggio non può essere decifrato, quindi non è stato incluso nella ricerca.",
+      "undecryptable_other": "{{count}} messaggi non possono essere decifrati, quindi non sono stati inclusi nella ricerca.",
+      "serverFailed": "Il server non ha risposto. La ricerca ha incluso solo i messaggi su questo dispositivo."
+    }
   },
   "explore": {
     "title": "Esplora",

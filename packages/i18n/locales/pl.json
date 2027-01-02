@@ -3449,7 +3449,18 @@
     "thisRoom": "Szukaj w tym pokoju",
     "searchingOlder": "Przeszukiwanie starszych wiadomości…",
     "roomsAndDms": "Pokoje i wiadomości bezpośrednie",
-    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w ustawieniach pokoju."
+    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w ustawieniach pokoju.",
+    "reach": {
+      "since": "Przeszukano wszystkie wiadomości od {{date}}. Nie wszystkie starsze są na tym urządzeniu.",
+      "unknown": "Niektórych starszych wiadomości nie ma na tym urządzeniu, więc nie zostały przeszukane.",
+      "inRoom": "Aby sięgnąć dalej wstecz, szukaj wewnątrz pokoju.",
+      "older": "Przeszukaj starsze wiadomości",
+      "undecryptable_one": "Nie można odszyfrować {{count}} wiadomości, więc nie została przeszukana.",
+      "undecryptable_other": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "undecryptable_few": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "undecryptable_many": "Nie można odszyfrować {{count}} wiadomości, więc nie zostały przeszukane.",
+      "serverFailed": "Serwer nie odpowiedział. Przeszukano tylko wiadomości na tym urządzeniu."
+    }
   },
   "explore": {
     "title": "Odkrywaj",

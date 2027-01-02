@@ -3327,7 +3327,16 @@
     "thisRoom": "Rechercher dans ce salon",
     "searchingOlder": "Recherche dans les messages plus anciens…",
     "roomsAndDms": "Salons et MP",
-    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les paramètres d'un salon."
+    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les paramètres d'un salon.",
+    "reach": {
+      "since": "Tous les messages depuis {{date}} ont été parcourus. Les plus anciens ne sont pas tous sur cet appareil.",
+      "unknown": "Certains messages plus anciens ne sont pas sur cet appareil et n'ont donc pas été parcourus.",
+      "inRoom": "Lance la recherche dans un salon pour remonter plus loin.",
+      "older": "Rechercher dans les messages plus anciens",
+      "undecryptable_one": "{{count}} message ne peut pas être déchiffré et n'a donc pas été parcouru.",
+      "undecryptable_other": "{{count}} messages ne peuvent pas être déchiffrés et n'ont donc pas été parcourus.",
+      "serverFailed": "Le serveur n'a pas répondu. Seuls les messages présents sur cet appareil ont été parcourus."
+    }
   },
   "explore": {
     "title": "Explorer",

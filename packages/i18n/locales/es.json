@@ -3327,7 +3327,16 @@
     "thisRoom": "Buscar en esta sala",
     "searchingOlder": "Buscando mensajes anteriores…",
     "roomsAndDms": "Salas y MD",
-    "encryptedRoomsHint": "El servidor no puede buscar en las salas cifradas. Usa Buscar en los ajustes de la sala."
+    "encryptedRoomsHint": "El servidor no puede buscar en las salas cifradas. Usa Buscar en los ajustes de la sala.",
+    "reach": {
+      "since": "Se ha buscado en todos los mensajes desde {{date}}. Los anteriores no están todos en este dispositivo.",
+      "unknown": "Algunos mensajes anteriores no están en este dispositivo, así que no se ha buscado en ellos.",
+      "inRoom": "Busca dentro de una sala para llegar más atrás.",
+      "older": "Buscar en mensajes anteriores",
+      "undecryptable_one": "No se puede descifrar {{count}} mensaje, así que no se ha buscado en él.",
+      "undecryptable_other": "No se pueden descifrar {{count}} mensajes, así que no se ha buscado en ellos.",
+      "serverFailed": "El servidor no ha respondido. Solo se ha buscado en los mensajes de este dispositivo."
+    }
   },
   "explore": {
     "title": "Explorar",

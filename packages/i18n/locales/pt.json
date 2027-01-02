@@ -3327,7 +3327,16 @@
     "thisRoom": "Buscar nesta sala",
     "searchingOlder": "Buscando mensagens mais antigas…",
     "roomsAndDms": "Salas e mensagens diretas",
-    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas configurações da sala."
+    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas configurações da sala.",
+    "reach": {
+      "since": "Todas as mensagens desde {{date}} foram pesquisadas. Nem todas as mais antigas estão neste dispositivo.",
+      "unknown": "Algumas mensagens mais antigas não estão neste dispositivo, por isso não foram pesquisadas.",
+      "inRoom": "Pesquise dentro de uma sala para ir mais longe.",
+      "older": "Pesquisar mensagens mais antigas",
+      "undecryptable_one": "{{count}} mensagem não pode ser descriptografada, por isso não foi pesquisada.",
+      "undecryptable_other": "{{count}} mensagens não podem ser descriptografadas, por isso não foram pesquisadas.",
+      "serverFailed": "O servidor não respondeu. Apenas as mensagens neste dispositivo foram pesquisadas."
+    }
   },
   "explore": {
     "title": "Explorar",
