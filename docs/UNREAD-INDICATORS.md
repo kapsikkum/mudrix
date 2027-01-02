@@ -9,9 +9,11 @@ What the dots and badges in Mudrix mean, on web, desktop, Android and iOS.
 | Accent dot, no number           | Something new to read                       |
 | Red (`danger`) badge with count | Someone mentioned you (the unread mentions) |
 
-Red always wins over the accent dot. On Android and iOS the time in a room row has the same colour
-as its dot or badge. Where there is no room for a number (section headers, the inbox button, thread
-pills, the threads button) the red version is a dot.
+Red always wins over the accent dot. On Android and iOS the time in a room row is tinted like its
+dot or badge, mixed toward black or white when that colour would fall below 4.5:1 against the row;
+rows over nameplate artwork keep the white haloed time, and the dot or badge still shows the state.
+Where there is no room for a number (section headers, the inbox button, thread pills, the threads
+button) the red version is a dot.
 
 Notification settings (all messages, mentions only, mute, keywords) only decide what alerts you:
 system notifications, sounds and the app icon, tray and tab badges. They don't change the dots and

@@ -1192,9 +1192,10 @@ private fun RoomTime(time: Instant, nameplate: Boolean, unread: UnreadState) {
         }
     }
     val color = when {
-        unread.mention -> theme.danger
-        unread.unread -> theme.accent
+        // Nameplate art can be any brightness, so the white haloed time stays
         nameplate -> Color.White
+        unread.mention -> theme.readableOn(theme.danger, theme.bgPrimary)
+        unread.unread -> theme.readableOn(theme.accent, theme.bgPrimary)
         else -> theme.textMuted
     }
     Text(

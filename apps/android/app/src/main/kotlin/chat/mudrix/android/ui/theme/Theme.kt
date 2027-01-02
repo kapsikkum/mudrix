@@ -117,6 +117,10 @@ class MudrixTheme(val colors: WZ.ThemeColors, val isDark: Boolean) {
     val groupedBackground get() = if (isDark) bgPrimary else bgSecondary
     val groupedRow get() = if (isDark) bgSecondary else bgPrimary
 
+    /** A state tint readable as row text on [background]; see [ThemeDerive.readableOn] */
+    fun readableOn(tint: Color, background: Color, minimum: Double = 4.5): Color =
+        ThemeDerive.readableOn(tint, background, minimum)
+
     companion object {
         val default = MudrixTheme(WZ.Theme.default)
         val baseLogo get() = default.logo

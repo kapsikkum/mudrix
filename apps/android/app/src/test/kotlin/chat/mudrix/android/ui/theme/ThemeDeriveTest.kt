@@ -110,6 +110,36 @@ class ThemeDeriveTest {
     }
 
     @Test
+    fun unreadTimeTintsAreReadableOnEveryBuiltInTheme() {
+        for (id in WZ.Theme.entries) {
+            val theme = MudrixTheme(id)
+            for (tint in listOf(theme.accent, theme.danger)) {
+                val readable = theme.readableOn(tint, theme.bgPrimary)
+                assertTrue(id.label, ThemeDerive.contrastRatio(readable, theme.bgPrimary) >= 4.5 - 0.001)
+            }
+        }
+    }
+
+    @Test
+    fun unreadTimeTintsStayWhenTheyAlreadyContrastAndAdjustWhenTheyDoNot() {
+        val dracula = MudrixTheme(WZ.Theme.DRACULA)
+        assertEquals(
+            ThemeDerive.hexOf(dracula.accent),
+            ThemeDerive.hexOf(dracula.readableOn(dracula.accent, dracula.bgPrimary)),
+        )
+
+        val daybreak = MudrixTheme(WZ.Theme.DAYBREAK)
+        assertTrue(
+            ThemeDerive.hexOf(daybreak.accent) !=
+                ThemeDerive.hexOf(daybreak.readableOn(daybreak.accent, daybreak.bgPrimary)),
+        )
+        val nord = MudrixTheme(WZ.Theme.NORD)
+        assertTrue(
+            ThemeDerive.hexOf(nord.danger) != ThemeDerive.hexOf(nord.readableOn(nord.danger, nord.bgPrimary)),
+        )
+    }
+
+    @Test
     fun customThemesSurviveASyncRoundTrip() {
         val theme = CustomTheme("0123456789ab", "  My   theme ", dark)
         val json = CustomThemes.toJson(listOf(theme))
