@@ -110,6 +110,38 @@ class ThemeDeriveTest {
     }
 
     @Test
+    fun unreadTimeTintsAreReadableOnEveryBuiltInTheme() {
+        for (id in WZ.Theme.entries) {
+            val theme = MudrixTheme(id)
+            for ((name, tint) in listOf("mention" to theme.mentionTimeColor, "unread" to theme.unreadTimeColor)) {
+                assertTrue("${id.label} $name", ThemeDerive.contrastRatio(tint, theme.bgPrimary) >= 4.5 - 0.001)
+            }
+        }
+    }
+
+    @Test
+    fun unreadTimeTintsStayWhenTheyAlreadyContrastAndAdjustWhenTheyDoNot() {
+        val dracula = MudrixTheme(WZ.Theme.DRACULA)
+        assertEquals(ThemeDerive.hexOf(dracula.accent), ThemeDerive.hexOf(dracula.unreadTimeColor))
+
+        val daybreak = MudrixTheme(WZ.Theme.DAYBREAK)
+        assertTrue(ThemeDerive.hexOf(daybreak.accent) != ThemeDerive.hexOf(daybreak.unreadTimeColor))
+        val nord = MudrixTheme(WZ.Theme.NORD)
+        assertTrue(ThemeDerive.hexOf(nord.danger) != ThemeDerive.hexOf(nord.mentionTimeColor))
+    }
+
+    @Test
+    fun customThemeUnreadTimeTintFollowsItsColours() {
+        val custom = MudrixTheme(
+            ThemeDerive.withAccent(ThemeDerive.build(light), "#d9730d", light = true),
+            isDark = false,
+        )
+        assertTrue(ThemeDerive.contrastRatio(custom.mentionTimeColor, custom.bgPrimary) >= 4.5 - 0.001)
+        assertTrue(ThemeDerive.contrastRatio(custom.unreadTimeColor, custom.bgPrimary) >= 4.5 - 0.001)
+        assertTrue(ThemeDerive.hexOf(custom.accent) != ThemeDerive.hexOf(custom.unreadTimeColor))
+    }
+
+    @Test
     fun customThemesSurviveASyncRoundTrip() {
         val theme = CustomTheme("0123456789ab", "  My   theme ", dark)
         val json = CustomThemes.toJson(listOf(theme))

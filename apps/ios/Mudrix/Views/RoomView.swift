@@ -1,4 +1,5 @@
 import MudrixCore
+import Observation
 import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
 
@@ -83,6 +84,7 @@ struct RoomView: View {
     @State private var composerTop: CGFloat = .infinity
     /// Follows the docked emoji picker while it is dragged, so the newest message moves with the composer
     @State private var pickerLift = PickerLift()
+    @State private var floatingDate = FloatingDate()
     @State private var listBottom: CGFloat = 0
     /// Space under the newest message: the list runs under the composer, down to the bottom of
     /// the window or the top of the keyboard. Both ends are measured, because dragging the
@@ -279,11 +281,13 @@ struct RoomView: View {
                         Task {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
+                            if isAtBottom, !timeline.isLive { loadNewer() }
                         }
                     }
                     // A task, so leaving the thread while it loads also ends the jump
                     .task(id: threadJump) {
                         guard let eventId = threadJump else { return }
+                        await timeline.start()
                         let isOutside = await timeline.isOutsideThread(eventId: eventId)
                         guard !Task.isCancelled else { return }
                         if isOutside {
@@ -463,9 +467,14 @@ struct RoomView: View {
         }
         .sheet(isPresented: $showSearch) {
             NavigationStack {
-                RoomSearchView(room: room, client: timeline.client) { eventId in
+                RoomSearchView(room: room, client: timeline.client) { eventId, root in
                     showSearch = false
-                    notifier.eventToFocus = (room.id, eventId)
+                    if let root {
+                        notifier.replyToFocus = (root, eventId)
+                        openThread = IdentifiedString(id: root)
+                    } else {
+                        notifier.eventToFocus = (room.id, eventId)
+                    }
                 }
             }
         }
@@ -482,6 +491,9 @@ struct RoomView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { callBarHeight = $0 }
                     .onDisappear { callBarHeight = 0 }
             }
+        }
+        .safeAreaInset(edge: .top, spacing: WZ.Space.space0) {
+            LiveLocationBar(shares: timeline.liveLocations) { await timeline.stopLiveLocation() }
         }
         .sheet(isPresented: $showInfo, onDismiss: { Task { await timeline.loadPinned() } }) {
             RoomInfoView(room: room, client: timeline.client, onRoomReplaced: { newRoom in
@@ -616,6 +628,10 @@ struct RoomView: View {
             if threadRoot == nil { notifier.activeRoomId = room.id }
             // Opening a thread, from the inbox or anywhere, marks it seen
             if let threadRoot { ThreadLastSeen.shared.markSeen(threadRoot) }
+            if let focus = notifier.replyToFocus, focus.rootId == threadRoot {
+                notifier.replyToFocus = nil
+                threadJump = focus.eventId
+            }
         }
         .onDisappear {
             isTopPage = false
@@ -687,6 +703,7 @@ struct RoomView: View {
             delete: { deleting = $0 },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
+            stopLiveLocation: { await timeline.stopLiveLocation() },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
             jump: { if threadRoot == nil { notifier.eventToFocus = (room.id, $0) } else { threadJump = $0 } },
@@ -779,6 +796,7 @@ struct RoomView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
+                            .modifier(PassingFloatingDate(entry: entry, floatingDate: floatingDate, top: visualTopMargin))
                             .flippedVertically()
                             .modifier(MessageContextMenu(entry: entry, actions: actions))
                             .id(entry.id)
@@ -808,6 +826,13 @@ struct RoomView: View {
                     }
                 }
                 .flippedVertically()
+            }
+            .scrollTargetLayout()
+        }
+        .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.01) { visible in
+            let visible = Set(visible)
+            if let top = timeline.entries.first(where: { visible.contains($0.id) }) {
+                floatingDate.show(top.timestamp)
             }
         }
         // Read the real scroll position: lazily built rows that leave the screen stop
@@ -840,6 +865,11 @@ struct RoomView: View {
                 dragStartGap = ScrollEdges(context.geometry).bottomGap
             } else if phase == .idle {
                 dragStartGap = nil
+            }
+            if phase == .interacting, fillsScreen {
+                floatingDate.scrollingStarted()
+            } else if !isUserScrolling {
+                floatingDate.scrollingEnded()
             }
             if phase == .interacting, backAnchorVisible { loadOlder() }
         }
@@ -881,7 +911,7 @@ struct RoomView: View {
     }
 
     private func unreadBar(_ proxy: ScrollViewProxy) -> some View {
-        VStack {
+        VStack(spacing: WZ.Space.space0) {
             if showsUnreadBar, let start = timeline.unreadStart {
                 UnreadBar(start: start) {
                     Task { await jumpToUnread(proxy) }
@@ -891,6 +921,11 @@ struct RoomView: View {
                 }
                 .padding(.top, callBarHeight + WZ.Space.space3)
                 .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            // Three bars at once would be too much
+            if !showsUnreadBar || callBarHeight == 0 {
+                FloatingDatePill(floatingDate: floatingDate)
+                    .padding(.top, WZ.Space.space3 + (showsUnreadBar ? 0 : callBarHeight))
             }
         }
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
@@ -956,7 +991,7 @@ struct RoomView: View {
 
     /// Loads newer messages while the room shows the ones around the read marker
     private func loadNewer() {
-        guard positioned, !opening, !loadingNewer else { return }
+        guard positioned, !opening, !jumping, !loadingNewer else { return }
         loadingNewer = true
         Task {
             _ = await timeline.paginateForwards()
@@ -970,7 +1005,7 @@ struct RoomView: View {
             try? await Task.sleep(for: .milliseconds(50))
         }
         if notifier.opensAtMessage(room.id) || timeline.entry(eventId: eventId) == nil { await timeline.goLive() }
-        guard await timeline.loadUntil(eventId: eventId),
+        guard await timeline.show(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
             CopyToast.shared.show(String(localized: "timeline.messageNotFound"), .note)
@@ -1015,6 +1050,90 @@ struct RoomView: View {
                 try? await Task.sleep(for: .milliseconds(80))
             } while !fillsScreen && !timeline.reachedStart && !timeline.historyPaused && !Task.isCancelled
         }
+    }
+}
+
+/// The day of the messages at the top, shown while you scroll
+@MainActor @Observable
+private final class FloatingDate {
+    private var day: Date?
+    private var isScrolling = false
+    private var passingDays: [String: Date] = [:]
+    @ObservationIgnored var bottom: CGFloat = 0
+    @ObservationIgnored private var hiding: Task<Void, Never>?
+
+    var shownDay: Date? { isScrolling ? passingDays.values.max() ?? day : nil }
+
+    func show(_ date: Date) {
+        if let day, Calendar.current.isDate(day, inSameDayAs: date) { return }
+        day = date
+    }
+
+    func setPassing(_ divider: ChatEntry, _ passes: Bool) {
+        guard passes != (passingDays[divider.id] != nil) else { return }
+        passingDays[divider.id] = passes ? divider.timestamp : nil
+    }
+
+    func scrollingStarted() {
+        hiding?.cancel()
+        if !isScrolling { isScrolling = true }
+    }
+
+    func scrollingEnded() {
+        guard isScrolling else { return }
+        hiding?.cancel()
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { isScrolling = false }
+        }
+    }
+}
+
+/// While the chat's own date line passes the floating date, both show the same day
+private struct PassingFloatingDate: ViewModifier {
+    let entry: ChatEntry
+    let floatingDate: FloatingDate
+    let top: CGFloat
+
+    func body(content: Content) -> some View {
+        if case .dateDivider = entry.kind {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    floatingDate.setPassing(entry, frame.maxY > top && frame.minY < floatingDate.bottom)
+                }
+                .onDisappear { floatingDate.setPassing(entry, false) }
+        } else {
+            content
+        }
+    }
+}
+
+private struct FloatingDatePill: View {
+    let floatingDate: FloatingDate
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(verbatim: " ")
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .padding(.vertical, WZ.Space.space2)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { floatingDate.bottom = $0 }
+            .overlay {
+                if let day = floatingDate.shownDay {
+                    Text(TimelineRow.dateText(day, prefs.dateFormat, weekday: true))
+                        .font(.wizard(WZ.FontSize.sm, .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                        .padding(.horizontal, WZ.Space.space5)
+                        .padding(.vertical, WZ.Space.space2)
+                        .floatingGlass(in: Capsule())
+                        .fixedSize()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: WZ.MotionDuration.normal), value: floatingDate.shownDay)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -1767,10 +1886,10 @@ private struct TimelineRow: View, Equatable {
         }
     }
 
-    private static func dateText(_ date: Date, _ style: DateFormatStyle) -> String {
+    static func dateText(_ date: Date, _ style: DateFormatStyle, weekday: Bool = false) -> String {
         if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
         if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
-        return Formats.longDate(date, style)
+        return Formats.longDate(date, style, weekday: weekday)
     }
 }
 
@@ -2408,6 +2527,8 @@ struct MessageRow: View {
             }
         case .location(_, let geoUri, let description):
             LocationMessageView(geoUri: geoUri, description: description)
+        case .liveLocation(let share):
+            LiveLocationMessageView(share: share, stop: actions?.stopLiveLocation)
         case .poll(let poll):
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
@@ -2749,6 +2870,7 @@ struct MessageActions {
     let delete: (ChatEntry) -> Void
     let vote: (String, ChatEntry) -> Void
     let endPoll: (ChatEntry) -> Void
+    var stopLiveLocation: () async -> Void = {}
     let roomId: String
     let openProfile: (String) -> Void
     /// Goes to a message by event ID, e.g. the one a reply quotes

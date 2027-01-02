@@ -50,6 +50,36 @@ object ThemeDerive {
     fun onAccentColor(accent: String) =
         if (1.05 / (luminance(accent) + 0.05) >= 2.5) "#ffffff" else "#0b0d12"
 
+    /** WCAG contrast ratio of two opaque colours */
+    fun contrastRatio(a: Color, b: Color): Double {
+        val la = luminance(hexOf(a))
+        val lb = luminance(hexOf(b))
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    /** [a] mixed toward [b] by [t] (0..1), on opaque colours */
+    fun mixColor(a: Color, b: Color, t: Double): Color = parse(mixHex(hexOf(a), hexOf(b), t))
+
+    /**
+     * [tint] as row text on [background]: itself when it reaches [minimum] contrast, else mixed toward black or
+     * white just far enough to reach it. The badge or dot still carries the state when the tint is adjusted.
+     */
+    fun readableOn(tint: Color, background: Color, minimum: Double = 4.5): Color {
+        if (contrastRatio(tint, background) >= minimum) return tint
+        val target = if (contrastRatio(Color.Black, background) >= contrastRatio(Color.White, background)) {
+            Color.Black
+        } else {
+            Color.White
+        }
+        var low = 0.0
+        var high = 1.0
+        repeat(12) {
+            val mid = (low + high) / 2
+            if (contrastRatio(mixColor(tint, target, mid), background) >= minimum) high = mid else low = mid
+        }
+        return mixColor(tint, target, high)
+    }
+
     /** `#rrggbb` or `#rrggbbaa` as a colour */
     fun parse(hex: String): Color {
         val r = hex.substring(1, 3).toInt(16)
