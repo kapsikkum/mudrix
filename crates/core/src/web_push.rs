@@ -228,6 +228,9 @@ impl MudrixClient {
         if let Err(error) = self.add_reference_push_rule().await {
             tracing::warn!("couldn't add the push rule for poll answers: {error}");
         }
+        if let Err(error) = self.add_ring_push_rule().await {
+            tracing::warn!("couldn't add the push rule for calls: {error}");
+        }
         self.update_room_mention_sounds().await;
         Ok(())
     }
@@ -326,6 +329,12 @@ mod tests {
     }
 
     #[test]
+    fn the_subscription_stays_out_of_debug_output() {
+        let request = SetPusher(Some(pusher_body("@me:x", config(), false)));
+        assert_eq!(format!("{request:?}"), "SetPusher");
+    }
+
+    #[test]
     fn a_pusher_is_active_only_once_the_server_says_so() {
         let list = |activated: Value| {
             json!({ "pushers": [
@@ -401,6 +410,14 @@ mod tests {
             assert!(hits
                 .iter()
                 .any(|l| l.starts_with("POST /_matrix/client/v3/pushers/set ")));
+            assert!(hits.iter().any(|l| {
+                l.contains("/pushrules/global/override/org.wizardchat.suppress_references ")
+            }));
+            assert!(hits.iter().any(|l| {
+                l.contains(
+                    "/pushrules/global/underride/io.github.kapsikkum.mudrix.rtc_notification ",
+                )
+            }));
         }
     }
 }
