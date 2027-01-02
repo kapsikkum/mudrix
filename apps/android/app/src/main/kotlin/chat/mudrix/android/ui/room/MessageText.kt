@@ -20,12 +20,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.DisplayFormats
 import chat.mudrix.android.matrix.TimeFormat
 import chat.mudrix.android.matrix.MessageMention
 import chat.mudrix.android.matrix.RoomMention
+import chat.mudrix.android.ui.L10n
 import uniffi.mudrix_core_ffi.linkLabel
 
 /** Pills for mentions: [own] for you and whole-room mentions, [other] for everyone else */
@@ -298,14 +300,28 @@ internal object Formats {
     fun monthYear(instant: Instant): String =
         cached("yMMMM") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yMMMM"), it) }.format(instant.atZone(zone))
 
-    /** "October 31, 2026" */
-    fun longDate(instant: Instant): String =
-        numericDate(instant)
-            ?: cached("MMMMdy") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "MMMMdy"), it) }.format(instant.atZone(zone))
+    /** "October 31, 2026", with [weekday] "Saturday, October 31, 2026"; a numeric date format is kept as it is */
+    fun longDate(instant: Instant, weekday: Boolean = false): String {
+        val skeleton = if (weekday) "EEEEMMMMdy" else "MMMMdy"
+        return numericDate(instant)
+            ?: cached(skeleton) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, skeleton), it) }.format(instant.atZone(zone))
+    }
 
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
     fun isYesterday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone).minusDays(1)
+
+    /** The time today, "Yesterday", the weekday for the last six days, else a short date */
+    fun recent(instant: Instant, today: LocalDate): String {
+        val days = ChronoUnit.DAYS.between(instant.atZone(zone).toLocalDate(), today)
+        return when {
+            days <= 0 -> time(instant)
+            days == 1L -> L10n.format("timeline.dateYesterday")
+            days <= 6 -> cached("EEEE") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "EEEE"), it) }.format(instant.atZone(zone))
+            else -> numericDate(instant)
+                ?: cached("yyMMdd") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yyMMdd"), it) }.format(instant.atZone(zone))
+        }
+    }
 
     /** "1:05" */
     fun duration(seconds: Double): String {

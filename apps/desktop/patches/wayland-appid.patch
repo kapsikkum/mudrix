@@ -9,7 +9,7 @@ index 158c818..6fb121c 100644
 -      properties.wayland_app_id = CefString::from(self.config.app_id.as_str());
 +      // SAFETY ownership: `CefString::from(&str)` produces a `Clear`-owned
 +      // string, but conversion back to a raw CEF string only supports
-+      // `Borrowed` in cef-rs 152. Build the raw UTF-16 string directly via
++      // `Borrowed` in cef-rs 158. Build the raw UTF-16 string directly via
 +      // `cef_string_utf8_to_utf16` and convert that raw (Borrowed) value.
 +      let id = self.config.app_id.as_bytes();
 +      let mut raw = cef::sys::_cef_string_utf16_t { str_: std::ptr::null_mut(), length: 0, dtor: None };

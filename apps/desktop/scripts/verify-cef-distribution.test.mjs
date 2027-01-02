@@ -34,7 +34,7 @@ function customPinFor(dir, overrides = {}) {
   return {
     ...pin,
     custom: {
-      archiveName: `cef_binary_${pin.cefVersion}+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2`,
+      archiveName: `cef_binary_${pin.cefVersion}+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2`,
       archiveSha1: 'a'.repeat(40),
       archiveSha256Provenance: 'b'.repeat(64),
       stagedFilesSha256: computeManifest(dir),
@@ -68,7 +68,7 @@ test('official mode rejects a different archive', (t) => {
   const dir = fakeDistribution(t, { type: 'standard', name: standard.name, sha1: standard.sha1 });
   assert.throws(
     () => verifyDistribution({ mode: 'official', explicitDir: dir, pin, arch: 'linux64', env: {} }),
-    /expected "cef_binary_152\.0\.6/
+    /expected "cef_binary_158\.0\.7/
   );
 });
 
@@ -183,7 +183,7 @@ test('custom mode accepts the versioned $CEF_PATH/<version>/cef_linux_x86_64 lay
   );
   const result = verifyDistribution({
     mode: 'custom',
-    explicitDir: base, // resolves through 152.0.6/cef_linux_x86_64, same canonical dir
+    explicitDir: base, // resolves through 158.0.7/cef_linux_x86_64, same canonical dir
     pin: custom,
     arch: 'linux64',
     env: { CEF_PATH: base },
@@ -222,11 +222,11 @@ test('custom mode byte-checks every manifest file, not just libcef', (t) => {
       sha1: custom.custom.archiveSha1,
     })
   );
-  writeFileSync(join(dir, 'libEGL.so'), 'tampered');
+  writeFileSync(join(dir, 'libvulkan.so.1'), 'tampered');
   assert.throws(
     () =>
       verifyDistribution({ mode: 'custom', pin: custom, arch: 'linux64', env: { CEF_PATH: dir } }),
-    /libEGL\.so sha256 is .* expected/
+    /libvulkan\.so\.1 sha256 is .* expected/
   );
 });
 
