@@ -89,6 +89,21 @@ export const confirmModalAtom = atom<ConfirmState>({
   message: '',
 });
 
+// Centered error alert dialog (Discord-style)
+export interface ErrorDialogState {
+  open: boolean;
+  title: string;
+  message: string;
+  details?: string;
+  buttonLabel?: string;
+  resolve?: () => void;
+}
+export const errorDialogAtom = atom<ErrorDialogState>({
+  open: false,
+  title: '',
+  message: '',
+});
+
 // Prompt modal
 export interface PromptState {
   open: boolean;

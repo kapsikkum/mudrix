@@ -4,7 +4,10 @@
 use std::{collections::HashMap, time::Duration};
 
 use eyeball_im::VectorDiff;
-use futures_util::future::{select, Either};
+use futures_util::{
+    future::{select, Either},
+    stream::{FuturesUnordered, StreamExt},
+};
 use matrix_sdk::{
     deserialized_responses::{SyncOrStrippedState, TimelineEvent},
     event_cache::{RoomEventCache, RoomEventCacheUpdate},
@@ -15,11 +18,13 @@ use matrix_sdk::{
             beacon_info::{BeaconInfoEventContent, OriginalSyncBeaconInfoEvent},
             relation::RelationType,
             room::member::MembershipState,
-            SyncStateEvent,
+            AnySyncStateEvent, SyncStateEvent,
         },
+        serde::Raw,
         uint, MilliSecondsSinceUnixEpoch, OwnedEventId,
     },
-    Room,
+    sync::{RoomUpdate, State},
+    Room, RoomState,
 };
 use serde::Serialize;
 use tokio::sync::{broadcast::error::RecvError, watch};
@@ -31,6 +36,8 @@ pub(crate) const BEACON_INFO_TYPES: [&str; 2] = ["org.matrix.msc3672.beacon_info
 /// How often to look whether a share is over, as timers stand still while a device sleeps
 const RECHECK: Duration = Duration::from_secs(60);
 const SERVER_TIMEOUT: Duration = Duration::from_secs(15);
+/// Relation lookups allowed at once, so many shares can't flood the homeserver
+const MAX_RELATION_LOOKUPS: usize = 4;
 /// The latest date JavaScript can show
 const MAX_TIME_MS: u64 = 8_640_000_000_000_000;
 
@@ -181,6 +188,9 @@ impl Share {
 /// The shares running now, longest running first. State holds one per person, so starting another
 /// one replaces the first.
 async fn running(room: &Room) -> Vec<Share> {
+    if room.state() != RoomState::Joined {
+        return Vec::new();
+    }
     let Ok(infos) = room
         .get_state_events_static::<BeaconInfoEventContent>()
         .await
@@ -304,21 +314,55 @@ impl Asked {
 }
 
 /// The newest beacons of a share; `None` when the server didn't answer
-async fn server_beacons(room: &Room, share: &Share) -> Option<Vec<TimelineEvent>> {
+async fn server_beacons(room: &Room, share_id: OwnedEventId) -> Option<Vec<TimelineEvent>> {
     let options = RelationsOptions {
         limit: Some(uint!(20)),
         include_relations: IncludeRelations::RelationsOfType(RelationType::Reference),
         ..Default::default()
     };
-    let request = room.relations(share.info.event_id.clone(), options);
+    let request = room.relations(share_id, options);
     let page = matrix_sdk::timeout::timeout(request, SERVER_TIMEOUT).await;
     Some(page.ok()?.ok()?.chunk)
+}
+
+/// Whether a state event changes who shares, their name or membership
+fn state_touches_shares(event: &Raw<AnySyncStateEvent>) -> bool {
+    event
+        .get_field::<String>("type")
+        .ok()
+        .flatten()
+        .is_some_and(|kind| BEACON_INFO_TYPES.contains(&kind.as_str()) || kind == "m.room.member")
+}
+
+/// What a sync update can change for the shares outside the event cache's timeline diffs
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RoomChange {
+    None,
+    Shares,
+    Left,
+}
+
+fn room_change_of(update: &RoomUpdate) -> RoomChange {
+    match update {
+        RoomUpdate::Joined { updates, .. } => {
+            let events = match &updates.state {
+                State::Before(events) | State::After(events) => events,
+            };
+            if events.iter().any(state_touches_shares) {
+                RoomChange::Shares
+            } else {
+                RoomChange::None
+            }
+        }
+        RoomUpdate::Left { .. } => RoomChange::Left,
+        _ => RoomChange::None,
+    }
 }
 
 /// What an update of the room's messages changes for its live locations
 #[derive(Default)]
 struct Changes {
-    /// Someone started or stopped
+    /// Someone started or stopped, or a member changed
     shares: bool,
     /// A beacon or a share was deleted
     deleted: bool,
@@ -337,7 +381,9 @@ impl Changes {
                     .get_field::<String>("type")
                     .ok()
                     .flatten()
-                    .is_some_and(|t| BEACON_INFO_TYPES.contains(&t.as_str()));
+                    .is_some_and(|t| {
+                        BEACON_INFO_TYPES.contains(&t.as_str()) || t == "m.room.member"
+                    });
                 changes.deleted |=
                     crate::server_threads::redacted_id(event).is_some_and(|redacted| {
                         shares.iter().any(|share| share.info.event_id == redacted)
@@ -373,21 +419,30 @@ pub(crate) async fn keep_up(room: &Room, views: &watch::Sender<Vec<LiveLocationV
     let Ok((_, mut updates)) = cache.subscribe().await else {
         return;
     };
+    let mut room_updates = room.client().subscribe_to_room_updates(room.room_id());
+    let mut ignored_changes = room.client().subscribe_to_ignore_user_list_changes();
     let (mut shares, mut places) = stored(room, &cache).await;
     // Beacons sent while this device was offline, or before it joined, are only on the server
     let mut asked = Asked::default();
+    let mut pending_beacons = FuturesUnordered::new();
     loop {
         publish(views, places.views(&shares, room));
         for share in &shares {
-            if asked.is_due(share, now_ms()) {
-                let beacons = server_beacons(room, share).await;
-                asked.answered(share, beacons.as_deref(), now_ms());
-                for beacon in beacons.iter().flatten() {
-                    places.add(&shares, beacon);
-                }
+            if pending_beacons.len() >= MAX_RELATION_LOOKUPS {
+                break;
+            }
+            let now = now_ms();
+            if asked.is_due(share, now) {
+                // Marked before the request so it runs beside expiry and updates, not ahead of them
+                asked.answered(share, None, now);
+                let room = room.clone();
+                let share_id = share.info.event_id.clone();
+                pending_beacons.push(async move {
+                    let beacons = server_beacons(&room, share_id.clone()).await;
+                    (share_id, beacons)
+                });
             }
         }
-        publish(views, places.views(&shares, room));
 
         let now = now_ms();
         let next_end = shares.iter().map(|share| share.until()).min();
@@ -398,35 +453,100 @@ pub(crate) async fn keep_up(room: &Room, views: &watch::Sender<Vec<LiveLocationV
             let left = Duration::from_millis(end.saturating_sub(now).saturating_add(1));
             matrix_sdk::sleep::sleep(left.min(RECHECK)).await;
         };
-        let update = {
-            let received = std::pin::pin!(updates.recv());
-            match select(received, std::pin::pin!(recheck)).await {
-                Either::Left((received, _)) => Some(received),
-                Either::Right(_) => None,
+        enum Wake {
+            Cache(Result<RoomEventCacheUpdate, RecvError>),
+            Recheck,
+            Room(RoomChange),
+            Ignored,
+            Beacons(OwnedEventId, Option<Vec<TimelineEvent>>),
+        }
+        let wake = {
+            let cache_update = std::pin::pin!(updates.recv());
+            let recheck = std::pin::pin!(recheck);
+            // Sliding sync delivers state changes in required_state, outside timeline diffs
+            let room_change = std::pin::pin!(async {
+                loop {
+                    match room_updates.recv().await {
+                        Ok(update) => match room_change_of(&update) {
+                            RoomChange::None => {}
+                            change => return change,
+                        },
+                        Err(RecvError::Lagged(_)) => return RoomChange::Shares,
+                        Err(RecvError::Closed) => return std::future::pending().await,
+                    }
+                }
+            });
+            let ignored_change = std::pin::pin!(async {
+                match ignored_changes.next().await {
+                    Some(_) => {}
+                    None => std::future::pending().await,
+                }
+            });
+            let beacon = std::pin::pin!(async {
+                match pending_beacons.next().await {
+                    Some(result) => result,
+                    None => std::future::pending().await,
+                }
+            });
+            match select(
+                select(cache_update, recheck),
+                select(select(room_change, ignored_change), beacon),
+            )
+            .await
+            {
+                Either::Left((Either::Left((update, _)), _)) => Wake::Cache(update),
+                Either::Left((Either::Right(((), _)), _)) => Wake::Recheck,
+                Either::Right((Either::Left((Either::Left((change, _)), _)), _)) => {
+                    Wake::Room(change)
+                }
+                Either::Right((Either::Left((Either::Right(((), _)), _)), _)) => Wake::Ignored,
+                Either::Right((Either::Right(((share_id, beacons), _)), _)) => {
+                    Wake::Beacons(share_id, beacons)
+                }
             }
         };
-        match update {
-            Some(Ok(RoomEventCacheUpdate::UpdateTimelineEvents(update))) => {
+        match wake {
+            Wake::Cache(Ok(RoomEventCacheUpdate::UpdateTimelineEvents(update))) => {
                 let changes = Changes::of(&update.diffs, &shares, &places);
                 if changes.gap || changes.deleted {
+                    pending_beacons.clear();
                     asked.0.clear();
                 }
-                if changes.deleted {
+                if changes.gap || changes.deleted {
                     (shares, places) = stored(room, &cache).await;
-                } else if changes.gap || changes.shares {
+                } else if changes.shares {
                     shares = running(room).await;
                 }
                 for diff in &update.diffs {
                     crate::timeline::diff_values(diff, |event| places.add(&shares, event));
                 }
             }
-            Some(Ok(_)) => {}
-            Some(Err(RecvError::Closed)) => return,
-            Some(Err(RecvError::Lagged(_))) => {
+            Wake::Cache(Ok(_)) => {}
+            Wake::Cache(Err(RecvError::Closed)) => return,
+            Wake::Cache(Err(RecvError::Lagged(_))) => {
+                pending_beacons.clear();
                 asked.0.clear();
                 (shares, places) = stored(room, &cache).await;
             }
-            None => shares = running(room).await,
+            Wake::Recheck | Wake::Ignored => shares = running(room).await,
+            Wake::Room(change) => {
+                if change == RoomChange::Left || room.state() != RoomState::Joined {
+                    pending_beacons.clear();
+                    asked.0.clear();
+                    shares = Vec::new();
+                    places = Places::default();
+                } else {
+                    shares = running(room).await;
+                }
+            }
+            Wake::Beacons(share_id, beacons) => {
+                if let Some(share) = shares.iter().find(|share| share.info.event_id == share_id) {
+                    asked.answered(share, beacons.as_deref(), now_ms());
+                }
+                for beacon in beacons.iter().flatten() {
+                    places.add(&shares, beacon);
+                }
+            }
         }
     }
 }
@@ -617,6 +737,616 @@ mod tests {
         assert!(!changes(redaction("$other")).deleted);
         assert!(!changes(sent("$2", "@ash:x", "$share", "geo:1,2", at, at)).shares);
         assert!(changes(raw(json!({ "type": "org.matrix.msc3672.beacon_info" }))).shares);
+        assert!(changes(raw(json!({ "type": "m.room.member" }))).shares);
         assert!(Changes::of(&[VectorDiff::Clear], &shares, &places).gap);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod sync_tests {
+        use std::{
+            sync::{
+                atomic::{AtomicBool, AtomicUsize, Ordering},
+                Arc, Mutex,
+            },
+            time::{Duration, Instant},
+        };
+
+        use serde_json::{json, Value};
+        use tokio::sync::watch;
+
+        use super::*;
+        use crate::{
+            catch_up::tests::{client, serve_with},
+            live_location::now_ms,
+            MudrixClient,
+        };
+
+        const ROOM: &str = "!room:localhost";
+        const ASH: &str = "@ash:localhost";
+
+        fn member(id: &str, user: &str, membership: &str, name: &str) -> Value {
+            json!({
+                "type": "m.room.member", "state_key": user, "sender": user,
+                "event_id": id, "origin_server_ts": 1,
+                "content": { "membership": membership, "displayname": name },
+            })
+        }
+
+        fn message(id: &str, sender: &str, ts: u64) -> Value {
+            json!({
+                "type": "m.room.message", "event_id": id, "sender": sender,
+                "origin_server_ts": ts,
+                "content": { "msgtype": "m.text", "body": id },
+            })
+        }
+
+        fn beacon_info(id: &str, sender: &str, live: bool, start: u64, timeout: u64) -> Value {
+            json!({
+                "type": "org.matrix.msc3672.beacon_info", "state_key": sender, "sender": sender,
+                "event_id": id, "origin_server_ts": start,
+                "content": {
+                    "live": live, "timeout": timeout,
+                    "org.matrix.msc3488.ts": start,
+                    "org.matrix.msc3488.asset": { "type": "m.self" },
+                },
+            })
+        }
+
+        fn beacon(id: &str, sender: &str, about: &str, geo: &str, at: u64) -> Value {
+            json!({
+                "type": "org.matrix.msc3672.beacon", "event_id": id, "sender": sender,
+                "origin_server_ts": at,
+                "content": {
+                    "m.relates_to": { "rel_type": "m.reference", "event_id": about },
+                    "org.matrix.msc3488.location": { "uri": geo },
+                    "org.matrix.msc3488.ts": at,
+                },
+            })
+        }
+
+        fn redaction(id: &str, redacts: &str, sender: &str, at: u64) -> Value {
+            json!({
+                "type": "m.room.redaction", "event_id": id, "sender": sender,
+                "origin_server_ts": at, "redacts": redacts,
+                "content": { "redacts": redacts },
+            })
+        }
+
+        fn sync(pos: &str, required: Vec<Value>, timeline: Vec<Value>) -> Value {
+            json!({
+                "pos": pos,
+                "rooms": { ROOM: {
+                    "initial": pos == "1",
+                    "required_state": required,
+                    "timeline": timeline,
+                }},
+            })
+        }
+
+        /// A homeserver whose sliding sync responses are `syncs` in order. Only required_state
+        /// delivers beacon_info changes, as when they are older than the timeline window.
+        fn homeserver(
+            syncs: Vec<Value>,
+            relations_delay: Option<Duration>,
+        ) -> (String, Arc<AtomicBool>) {
+            let next = Mutex::new(0usize);
+            let started = Arc::new(AtomicBool::new(false));
+            let relations_started = started.clone();
+            let url = serve_with(move |request| {
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                if request.starts_with("POST") && path.contains("/sync") {
+                    let mut next = next.lock().unwrap();
+                    let response = syncs
+                        .get(*next)
+                        .cloned()
+                        .or_else(|| syncs.last().cloned())
+                        .unwrap_or_else(|| json!({ "pos": "done", "rooms": {} }));
+                    *next += 1;
+                    return response;
+                }
+                if path.contains("/relations/") {
+                    relations_started.store(true, Ordering::SeqCst);
+                    if let Some(delay) = relations_delay {
+                        std::thread::sleep(delay);
+                    }
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                if path.contains("/messages") {
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                json!({ "versions": ["v1.11"], "unstable_features": {
+                    "org.matrix.simplified_msc3575": true
+                }})
+            });
+            (url, started)
+        }
+
+        async fn wait_for(
+            rx: &mut watch::Receiver<Vec<LiveLocationView>>,
+            timeout: Duration,
+            what: &str,
+            check: impl Fn(&[LiveLocationView]) -> bool,
+        ) {
+            let wait = async {
+                loop {
+                    let matched = {
+                        let views = rx.borrow_and_update();
+                        check(&views)
+                    };
+                    if matched {
+                        return;
+                    }
+                    if rx.changed().await.is_err() {
+                        panic!("watcher stopped before {what}");
+                    }
+                }
+            };
+            tokio::time::timeout(timeout, wait)
+                .await
+                .unwrap_or_else(|_| panic!("timed out: {what}"));
+        }
+
+        /// Starts `keep_up` and waits until it has subscribed and published its first list
+        async fn open_watcher(
+            client: &MudrixClient,
+        ) -> (
+            tokio::task::JoinHandle<()>,
+            watch::Receiver<Vec<LiveLocationView>>,
+        ) {
+            let sentinel = LiveLocationView::ended(
+                Some("$sentinel"),
+                "@sentinel:localhost",
+                false,
+                0,
+                Duration::ZERO,
+            );
+            let (views, mut rx) = watch::channel(vec![sentinel]);
+            let room = client.room(ROOM).unwrap();
+            let task = tokio::spawn(async move {
+                keep_up(&room, &views).await;
+            });
+            wait_for(&mut rx, Duration::from_secs(3), "watcher ready", |views| {
+                !views.iter().any(|view| view.event_id == "$sentinel")
+            })
+            .await;
+            (task, rx)
+        }
+
+        fn members() -> Vec<Value> {
+            vec![
+                member("$me", "@me:localhost", "join", "Me"),
+                member("$ash", ASH, "join", "Ash"),
+            ]
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn start_and_stop_in_required_state_reach_the_watcher() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let stop = beacon_info("$stop", ASH, false, now, 15 * MINUTE);
+            let mut with_share = members();
+            with_share.push(share);
+            let mut with_stop = members();
+            with_stop.push(stop);
+            let syncs = vec![
+                sync("1", members(), vec![message("$m1", "@me:localhost", now)]),
+                sync(
+                    "2",
+                    with_share,
+                    vec![message("$m2", "@me:localhost", now + 1)],
+                ),
+                sync(
+                    "3",
+                    with_stop,
+                    vec![message("$m3", "@me:localhost", now + 2)],
+                ),
+            ];
+            let (client, dir) = client("live-state", homeserver(syncs, None).0).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "a share from required_state",
+                |views| views.iter().any(|view| view.user_id == ASH && !view.ended),
+            )
+            .await;
+
+            client.catch_up_room(ROOM, "$m3").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "a stop from required_state",
+                |views| views.is_empty(),
+            )
+            .await;
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_sharer_leaving_in_required_state_ends_the_share() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let mut with_share = members();
+            with_share.push(share.clone());
+            let left = vec![
+                member("$me", "@me:localhost", "join", "Me"),
+                member("$ash-left", ASH, "leave", "Ash"),
+                share,
+            ];
+            let syncs = vec![
+                sync("1", with_share, vec![message("$m1", "@me:localhost", now)]),
+                sync("2", left, vec![message("$m2", "@me:localhost", now + 1)]),
+            ];
+            let (client, dir) = client("live-leave", homeserver(syncs, None).0).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share before the member left",
+                |views| views.iter().any(|view| view.user_id == ASH),
+            )
+            .await;
+
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share after the member left",
+                |views| views.is_empty(),
+            )
+            .await;
+            task.abort();
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_ignored_sharer_is_dropped_from_required_state_changes() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let mut with_share = members();
+            with_share.push(share.clone());
+            let mut second = sync(
+                "2",
+                with_share.clone(),
+                vec![message("$m2", "@me:localhost", now + 1)],
+            );
+            second["extensions"] = json!({ "account_data": { "global": [{
+                "type": "m.ignored_user_list",
+                "content": { "ignored_users": { ASH: {} } },
+            }]}});
+            let syncs = vec![
+                sync("1", with_share, vec![message("$m1", "@me:localhost", now)]),
+                second,
+            ];
+            let (client, dir) = client("live-ignored", homeserver(syncs, None).0).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share before ignoring",
+                |views| views.iter().any(|view| view.user_id == ASH),
+            )
+            .await;
+
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share after ignoring",
+                |views| views.is_empty(),
+            )
+            .await;
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_slow_relations_request_does_not_hold_up_expiry() {
+            let next = Mutex::new(0usize);
+            let started_flag = Arc::new(AtomicBool::new(false));
+            let members_for_server = members();
+            let url = serve_with(move |request| {
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                if request.starts_with("POST") && path.contains("/sync") {
+                    let mut next = next.lock().unwrap();
+                    let at = *next;
+                    *next += 1;
+                    let start = now_ms();
+                    let mut required = members_for_server.clone();
+                    required.push(beacon_info("$share", ASH, true, start, 1_200));
+                    return match at {
+                        0 => sync("1", required, vec![message("$m1", "@me:localhost", start)]),
+                        _ => sync("2", members_for_server.clone(), vec![]),
+                    };
+                }
+                if path.contains("/relations/") {
+                    started_flag.store(true, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(3000));
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                if path.contains("/messages") {
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                json!({ "versions": ["v1.11"], "unstable_features": {
+                    "org.matrix.simplified_msc3575": true
+                }})
+            });
+            let (client, dir) = client("live-slow-expiry", url).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the short share",
+                |views| views.iter().any(|view| view.user_id == ASH),
+            )
+            .await;
+            wait_for(
+                &mut rx,
+                Duration::from_millis(2000),
+                "the short share to expire while relations is loading",
+                |views| views.is_empty(),
+            )
+            .await;
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_pending_relations_response_cannot_revive_a_redacted_place() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let old = beacon("$beacon-old", ASH, "$share", "geo:1,1", now + 1_000);
+            let redaction = redaction("$redact", "$beacon-old", ASH, now + 2_000);
+            let mut with_share = members();
+            with_share.push(share);
+            let syncs = [
+                sync(
+                    "1",
+                    with_share.clone(),
+                    vec![message("$m1", "@me:localhost", now), old.clone()],
+                ),
+                sync(
+                    "2",
+                    with_share,
+                    vec![message("$m2", "@me:localhost", now + 1), redaction],
+                ),
+            ];
+            let next = Mutex::new(0usize);
+            let relations_started = Arc::new(AtomicBool::new(false));
+            let release_relations = Arc::new(AtomicBool::new(false));
+            let relations_requests = Arc::new(AtomicUsize::new(0));
+            let started_flag = relations_started.clone();
+            let release_flag = release_relations.clone();
+            let requests_flag = relations_requests.clone();
+            let old_for_relations = old.clone();
+            let url = serve_with(move |request| {
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                if request.starts_with("POST") && path.contains("/sync") {
+                    let mut next = next.lock().unwrap();
+                    let response = syncs
+                        .get(*next)
+                        .cloned()
+                        .unwrap_or_else(|| sync("3", vec![], vec![]));
+                    *next += 1;
+                    return response;
+                }
+                if path.contains("/relations/") {
+                    let attempt = requests_flag.fetch_add(1, Ordering::SeqCst) + 1;
+                    if attempt == 1 {
+                        started_flag.store(true, Ordering::SeqCst);
+                        let deadline = Instant::now() + Duration::from_secs(5);
+                        while !release_flag.load(Ordering::SeqCst) && Instant::now() < deadline {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                        return json!({ "chunk": [old_for_relations], "start": "s", "end": null });
+                    }
+                    // After the redaction the server no longer returns the old beacon
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                if path.contains("/messages") {
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                json!({ "versions": ["v1.11"], "unstable_features": {
+                    "org.matrix.simplified_msc3575": true
+                }})
+            });
+            let (client, dir) = client("live-redaction", url).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(&mut rx, Duration::from_secs(3), "the old place", |views| {
+                views.iter().any(|view| {
+                    view.user_id == ASH && view.place.is_some_and(|place| place.latitude == 1.0)
+                })
+            })
+            .await;
+            tokio::time::timeout(Duration::from_secs(1), async {
+                while !relations_started.load(Ordering::SeqCst) {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the relations lookup should start");
+
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the redacted place gone",
+                |views| {
+                    views
+                        .iter()
+                        .any(|view| view.user_id == ASH && view.place.is_none())
+                },
+            )
+            .await;
+            release_relations.store(true, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            let views = rx.borrow_and_update().clone();
+            let current = views
+                .iter()
+                .find(|view| view.user_id == ASH)
+                .expect("the share should still run");
+            assert!(
+                current.place.is_none(),
+                "stale relations response re-added redacted place: {:?}",
+                current.place
+            );
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn own_room_leave_clears_views_and_stops_relations() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let mut with_share = members();
+            with_share.push(share.clone());
+            let left = vec![
+                member("$me-left", "@me:localhost", "leave", "Me"),
+                member("$ash", ASH, "join", "Ash"),
+                share,
+            ];
+            let syncs = [
+                sync("1", with_share, vec![message("$m1", "@me:localhost", now)]),
+                sync("2", left, vec![message("$m2", ASH, now + 1)]),
+            ];
+            let next = Mutex::new(0usize);
+            let relations_requests = Arc::new(AtomicUsize::new(0));
+            let release_relations = Arc::new(AtomicBool::new(false));
+            let requests_flag = relations_requests.clone();
+            let release_flag = release_relations.clone();
+            let url = serve_with(move |request| {
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                if request.starts_with("POST") && path.contains("/sync") {
+                    let mut next = next.lock().unwrap();
+                    let response = syncs
+                        .get(*next)
+                        .cloned()
+                        .unwrap_or_else(|| sync("3", vec![], vec![]));
+                    *next += 1;
+                    return response;
+                }
+                if path.contains("/relations/") {
+                    requests_flag.fetch_add(1, Ordering::SeqCst);
+                    let deadline = Instant::now() + Duration::from_secs(5);
+                    while !release_flag.load(Ordering::SeqCst) && Instant::now() < deadline {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                if path.contains("/messages") {
+                    return json!({ "chunk": [], "start": "s", "end": null });
+                }
+                json!({ "versions": ["v1.11"], "unstable_features": {
+                    "org.matrix.simplified_msc3575": true
+                }})
+            });
+            let (client, dir) = client("live-left", url).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share before leaving",
+                |views| views.iter().any(|view| view.user_id == ASH),
+            )
+            .await;
+            tokio::time::timeout(Duration::from_secs(1), async {
+                while relations_requests.load(Ordering::SeqCst) == 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the relations lookup should start");
+
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the views after leaving",
+                |views| views.is_empty(),
+            )
+            .await;
+            release_relations.store(true, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            assert!(rx.borrow_and_update().is_empty());
+            assert_eq!(
+                relations_requests.load(Ordering::SeqCst),
+                1,
+                "the room leave should not enqueue another relations lookup"
+            );
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_slow_relations_request_does_not_hold_up_a_stop() {
+            let now = now_ms();
+            let share = beacon_info("$share", ASH, true, now, 15 * MINUTE);
+            let stop = beacon_info("$stop", ASH, false, now, 15 * MINUTE);
+            let mut with_share = members();
+            with_share.push(share);
+            let mut with_stop = members();
+            with_stop.push(stop);
+            let syncs = vec![
+                sync("1", with_share, vec![message("$m1", "@me:localhost", now)]),
+                sync(
+                    "2",
+                    with_stop,
+                    vec![message("$m2", "@me:localhost", now + 1)],
+                ),
+            ];
+            let (url, relations_started) = homeserver(syncs, Some(Duration::from_millis(1500)));
+            let (client, dir) = client("live-slow-stop", url).await;
+            client.catch_up_room(ROOM, "$m1").await.unwrap();
+            let (task, mut rx) = open_watcher(&client).await;
+            wait_for(
+                &mut rx,
+                Duration::from_secs(3),
+                "the share before its stop",
+                |views| views.iter().any(|view| view.user_id == ASH),
+            )
+            .await;
+            tokio::time::timeout(Duration::from_secs(1), async {
+                while !relations_started.load(Ordering::SeqCst) {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the slow relations request should start");
+
+            let started = std::time::Instant::now();
+            client.catch_up_room(ROOM, "$m2").await.unwrap();
+            wait_for(
+                &mut rx,
+                Duration::from_millis(700),
+                "the stop while relations is loading",
+                |views| views.is_empty(),
+            )
+            .await;
+            assert!(started.elapsed() < Duration::from_millis(700));
+            task.abort();
+            let _ = task.await;
+            drop(client);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

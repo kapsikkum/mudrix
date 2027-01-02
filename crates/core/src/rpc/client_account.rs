@@ -4,8 +4,9 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    EmojiPack, MediaPreviewConfig, MentionRule, MudrixClient, NotificationMode, NotificationPrefs,
-    Presence, PresenceInfo, SearchHit, UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate,
+    EmojiPack, MediaPreviewConfig, MentionRule, MessageSearch, MudrixClient, NotificationMode,
+    NotificationPrefs, Presence, PresenceInfo, SearchHit, UiaAuth, UiaOutcome, UserProfile, Widget,
+    WidgetTemplate,
 };
 
 rpc_methods! {
@@ -196,6 +197,24 @@ rpc_methods! {
                     tracing::error!("devices stream failed: {error}");
                 }
             }))
+        }
+
+        /// Searches one room's messages, or every joined room's, for the newest `limit` with all the
+        /// words of `term`: those stored on this device, also in encrypted rooms, and for
+        /// unencrypted ones also what the server finds. For more, watch again with a higher `limit`.
+        watch fn watchMessageSearch(term: String, room_id: Option<String>, limit: u32, listener: Listener<MessageSearch>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                let found = |search| listener.emit(&search);
+                if let Err(error) = this.watch_message_search(&term, room_id.as_deref(), limit, found).await {
+                    tracing::error!("message search failed: {error}");
+                }
+            }))
+        }
+
+        /// Loads a page of messages older than those stored on this device, for searching further
+        /// back; whether the start of the room is reached.
+        call fn loadOlderMessages(room_id: String) -> bool {
+            this.load_older_messages(&room_id).await
         }
 
         /// Searches messages on the server (not possible for encrypted rooms).

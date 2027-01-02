@@ -1111,7 +1111,7 @@ struct UserPickerView: View {
             do {
                 try await client.invite(roomId: roomId, userId: user.userId)
             } catch {
-                failed.append((user.userId, error.localizedDescription))
+                failed.append((user.userId, readableError(error)))
             }
         }
         RecentPeople.record(selected.filter { user in !failed.contains { $0.userId == user.userId } }, session: session)

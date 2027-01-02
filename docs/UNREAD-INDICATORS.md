@@ -9,8 +9,11 @@ What the dots and badges in Mudrix mean, on web, desktop, Android and iOS.
 | Accent dot, no number           | Something new to read                       |
 | Red (`danger`) badge with count | Someone mentioned you (the unread mentions) |
 
-Red always wins over the accent dot. Where there is no room for a number (section headers, the
-inbox button, thread pills, the threads button) the red version is a dot.
+Red always wins over the accent dot. On Android and iOS the time in a room row is tinted like its
+dot or badge, mixed toward black or white when that colour would fall below 4.5:1 against the row;
+rows over nameplate artwork keep the white haloed time, and the dot or badge still shows the state.
+Where there is no room for a number (section headers, the inbox button, thread pills, the threads
+button) the red version is a dot.
 
 Notification settings (all messages, mentions only, mute, keywords) only decide what alerts you:
 system notifications, sounds and the app icon, tray and tab badges. They don't change the dots and
@@ -34,6 +37,8 @@ icon.
   only that thread's receipt.
 - A room or thread counts as read only while its newest message is on screen: scrolled to the end, with
   the app in front (on Android, the screen's lifecycle is `STARTED`) and no call, picture or other page over it.
+- The people shown as having read a message read up to there or wrote it. Reacting, editing or deleting
+  doesn't count as reading, and neither does reading the room for its threads.
 - "Mark as read" (room menu, swipe, space menu, inbox) sends an unthreaded receipt, which reads the
   room and all its threads. It is offered whenever the room, or a thread you take part in, is
   unread.
@@ -62,7 +67,7 @@ take part in included, plus rooms marked unread. Muted rooms don't count, unless
 
 - Core: `unread_counts`, `scan_unread` (main timeline), `scan_threads` (each thread) and
   `thread_unreads` in `crates/core/src/rooms.rs`; the read receipts in `crates/core/src/timeline.rs`
-  (`mark_room_read`, `RoomTimeline::mark_as_read`).
+  (`mark_room_read`, `RoomTimeline::mark_as_read`); who has read what in `crates/core/src/readers.rs`.
 - Web: `apps/web/src/util/mentions.ts` (`roomUnreadState`, `sumUnread`, `getRoomUnreadCount` for the
   app icon and tray) and `apps/web/src/app/hooks/useHasUnreadThreads.ts` (thread unreads).
 - Android: `RoomSummary.isUnread` and `RoomListModel.unreadStateOf` in `matrix/RoomListModel.kt`;

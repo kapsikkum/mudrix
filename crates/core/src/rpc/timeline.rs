@@ -236,6 +236,12 @@ rpc_methods! {
             this.show_unread().await
         }
 
+        /// Shows the part of the room with this message, however old it is (`Unread` timelines
+        /// only); whether it is there.
+        call fn showEvent(event_id: String) -> bool {
+            this.show_event(&event_id).await
+        }
+
         /// Loads a thread's older replies until `eventId` shows; resolves `false` when the message
         /// isn't part of this thread, so it is in the room.
         call fn showInThread(event_id: String) -> bool {
