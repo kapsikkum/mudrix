@@ -64,7 +64,7 @@ final class RoomInfoLiveDetailsTests: XCTestCase {
     func testLiveRoomDetailsUpdateTheHistoryChipAndRefreshableFields() throws {
         let room = makeRoom()
         let before = RoomInfoFields(
-            details: makeDetails(name: "Old", historyReaders: .newMembers, isEncrypted: false), room: room, partnerAvatar: nil
+            details: makeDetails(name: "Old", isEncrypted: false, historyReaders: .newMembers), room: room, partnerAvatar: nil
         )
         XCTAssertEqual(before.historyReaders, HistoryReaders.newMembers)
         XCTAssertFalse(before.encrypted)
