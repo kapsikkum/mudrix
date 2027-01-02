@@ -72,6 +72,9 @@ const RTC_FOCI_WELL_KNOWN_KEY: &str = "org.matrix.msc4143.rtc_foci";
 
 /// How often the delayed leave is pushed back
 const DELAYED_LEAVE_RESTART_MS: u64 = 4_000;
+/// Optional homeserver delegation of the delayed leave gets its own short deadline and never
+/// delays or invalidates the SFU token; the local delayed-leave heartbeat stays the fallback.
+const DELEGATE_LEAVE_TIMEOUT_MS: u64 = 2_000;
 /// A restart that takes longer counts as a network error
 const DELAYED_LEAVE_RESTART_TIMEOUT_MS: u64 = 2_000;
 const MEMBERSHIP_EXPIRES_MS: u64 = 4 * 60 * 60 * 1000;
@@ -1206,13 +1209,28 @@ async fn homeserver_token(
     .await
     .map_err(|error| Error::Call(format!("SFU token request failed ({error})")))?;
     if let (Some((delay_id, _, _)), true) = (&request.delay, own_sfu) {
-        let delegated =
-            livekit_api::delegate_leave(client, sfu, room_id, CALL_SLOT, &member_id, delay_id)
-                .await;
-        // Delegation is best effort: the local delayed-leave heartbeat keeps running.
-        if let Err(error) = delegated {
-            tracing::warn!(target: "mudrix::call", "leave.not_delegated {error}");
-        }
+        let client = client.clone();
+        let sfu = sfu.to_owned();
+        let delay_id = delay_id.clone();
+        // MSC4195 delegation is optional and only valid for a local SFU. Run it detached with
+        // its own deadline so a stalled endpoint can't discard the token or hold up the call;
+        // the local delayed-leave heartbeat keeps running as the fallback.
+        matrix_sdk::executor::spawn(async move {
+            let delegated = within(
+                DELEGATE_LEAVE_TIMEOUT_MS,
+                livekit_api::delegate_leave(
+                    &client, &sfu, room_id, CALL_SLOT, &member_id, &delay_id,
+                ),
+            )
+            .await;
+            match delegated {
+                Some(Ok(())) => {}
+                Some(Err(error)) => {
+                    tracing::warn!(target: "mudrix::call", "leave.not_delegated {error}");
+                }
+                None => tracing::warn!(target: "mudrix::call", "leave.not_delegated timed out"),
+            }
+        });
     }
     Ok(json!({ "url": sfu, "jwt": jwt }))
 }
@@ -3767,7 +3785,7 @@ mod tests {
         })
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn homeserver_token_delegates_and_keeps_going_when_refused() {
         use crate::livekit_api::test_support::mock_client;
         for stable in [true, false] {
@@ -3789,6 +3807,18 @@ mod tests {
                 .expect("delegation refusal must not fail the token request");
             assert_eq!(body["jwt"], "jwt-ok");
             assert_eq!(body["url"], "wss://sfu.local");
+            let delegate_path = if stable {
+                "/_matrix/client/v1/rtc/livekit/delegate_delayed_leave"
+            } else {
+                "/_matrix/client/unstable/io.element.msc4195/rtc/livekit/delegate_delayed_leave"
+            };
+            assert!(
+                server.wait_for(
+                    |request| request.path == delegate_path,
+                    Duration::from_secs(3)
+                ),
+                "delegate request must be attempted"
+            );
             let requests = server.requests();
             let versions: Vec<_> = requests
                 .iter()
@@ -3810,25 +3840,91 @@ mod tests {
             assert!(token.body.get("server_name").is_none());
             let delegate = requests
                 .iter()
-                .find(|request| {
-                    request
-                        .path
-                        .ends_with("/rtc/livekit/delegate_delayed_leave")
-                })
+                .find(|request| request.path == delegate_path)
                 .expect("delegate request");
-            assert_eq!(
-                delegate.path,
-                if stable {
-                    "/_matrix/client/v1/rtc/livekit/delegate_delayed_leave"
-                } else {
-                    "/_matrix/client/unstable/io.element.msc4195/rtc/livekit/delegate_delayed_leave"
-                }
-            );
             assert_eq!(delegate.body["delay_id"], "delay-1");
             assert_eq!(delegate.body["member_id"], "@me:local:DEV");
             assert_eq!(delegate.body["slot_id"], CALL_SLOT);
             assert_eq!(delegate.body["url"], "wss://sfu.local");
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn homeserver_token_survives_a_stalled_delegate() {
+        use crate::livekit_api::test_support::{mock_client, MockHttpServer};
+        use std::sync::Condvar;
+        use std::time::Instant;
+
+        // (entered, release)
+        let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+        let gate_handler = gate.clone();
+        let server = MockHttpServer::start(move |request| match request.path.as_str() {
+            "/_matrix/client/versions" => (
+                200,
+                json!({
+                    "versions": ["v1.11"],
+                    "unstable_features": { "org.matrix.msc4195.stable": true }
+                }),
+            ),
+            path if path.ends_with("/rtc/livekit/get_token") => (200, json!({ "jwt": "jwt-ok" })),
+            path if path.ends_with("/rtc/livekit/delegate_delayed_leave") => {
+                let (lock, wake) = &*gate_handler;
+                let mut state = lock.lock().unwrap();
+                state.0 = true;
+                wake.notify_all();
+                while !state.1 {
+                    let (guard, _) = wake.wait_timeout(state, Duration::from_secs(5)).unwrap();
+                    state = guard;
+                }
+                (200, json!({}))
+            }
+            _ => (
+                404,
+                json!({ "errcode": "M_UNRECOGNIZED", "error": "unexpected" }),
+            ),
+        });
+        let client = mock_client(&server, "@me:local", "DEV").await;
+        let request = TokenRequest {
+            service_url: "wss://sfu.local",
+            sfu: Some("wss://sfu.local".into()),
+            server_name: None,
+            room_id: "!room:local",
+            user_id: "@me:local",
+            device_id: "DEV",
+            member_id: "@me:local:DEV",
+            delay: Some(("delay-1".into(), 18_000, "http://hs".into())),
+        };
+        let started = Instant::now();
+        let body = homeserver_token(&client, &request, "wss://sfu.local", None)
+            .await
+            .expect("a stalled delegate must not fail the token request");
+        let elapsed = started.elapsed();
+        assert_eq!(body["jwt"], "jwt-ok");
+        assert!(
+            elapsed < Duration::from_millis(1_000),
+            "token must not wait for the delegate: {elapsed:?}"
+        );
+        assert!(
+            server.wait_for(
+                |request| request
+                    .path
+                    .ends_with("/rtc/livekit/delegate_delayed_leave"),
+                Duration::from_secs(3)
+            ),
+            "delegate request must be attempted in the background"
+        );
+        let (lock, wake) = &*gate;
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut state = lock.lock().unwrap();
+        while !state.0 {
+            let now = Instant::now();
+            assert!(now < deadline, "delegate never reached the server");
+            let (guard, _) = wake.wait_timeout(state, deadline - now).unwrap();
+            state = guard;
+        }
+        state.1 = true;
+        wake.notify_all();
+        drop(state);
     }
 
     #[tokio::test]

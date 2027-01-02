@@ -131,10 +131,10 @@ pub(crate) mod test_support {
         net::{TcpListener, TcpStream},
         sync::{
             atomic::{AtomicBool, Ordering},
-            Arc, Mutex,
+            Arc, Condvar, Mutex,
         },
         thread::{self, JoinHandle},
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     use matrix_sdk::{
@@ -154,6 +154,8 @@ pub(crate) mod test_support {
     pub(crate) struct MockHttpServer {
         pub(crate) url: String,
         pub(crate) requests: Arc<Mutex<Vec<RecordedRequest>>>,
+        changed: Arc<Condvar>,
+        change_lock: Arc<Mutex<()>>,
         stop: Arc<AtomicBool>,
         thread: Option<JoinHandle<()>>,
     }
@@ -168,8 +170,12 @@ pub(crate) mod test_support {
                 .expect("non-blocking listener");
             let addr = listener.local_addr().expect("mock homeserver address");
             let requests = Arc::new(Mutex::new(Vec::new()));
+            let changed = Arc::new(Condvar::new());
+            let change_lock = Arc::new(Mutex::new(()));
             let stop = Arc::new(AtomicBool::new(false));
             let thread_requests = requests.clone();
+            let thread_changed = changed.clone();
+            let thread_change_lock = change_lock.clone();
             let thread_stop = stop.clone();
             let thread = thread::spawn(move || {
                 while !thread_stop.load(Ordering::SeqCst) {
@@ -177,7 +183,13 @@ pub(crate) mod test_support {
                         Ok((stream, _)) => {
                             let _ = stream.set_nonblocking(false);
                             let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-                            let _ = handle(stream, &handler, &thread_requests);
+                            let _ = handle(
+                                stream,
+                                &handler,
+                                &thread_requests,
+                                &thread_change_lock,
+                                &thread_changed,
+                            );
                         }
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                             thread::sleep(Duration::from_millis(5));
@@ -189,6 +201,8 @@ pub(crate) mod test_support {
             Self {
                 url: format!("http://{addr}"),
                 requests,
+                changed,
+                change_lock,
                 stop,
                 thread: Some(thread),
             }
@@ -197,11 +211,35 @@ pub(crate) mod test_support {
         pub(crate) fn requests(&self) -> Vec<RecordedRequest> {
             self.requests.lock().unwrap().clone()
         }
+
+        pub(crate) fn wait_for(
+            &self,
+            predicate: impl Fn(&RecordedRequest) -> bool,
+            timeout: Duration,
+        ) -> bool {
+            let deadline = Instant::now() + timeout;
+            let mut wake = self.change_lock.lock().unwrap();
+            loop {
+                if self.requests.lock().unwrap().iter().any(&predicate) {
+                    return true;
+                }
+                let now = Instant::now();
+                if now >= deadline {
+                    return false;
+                }
+                let (guard, _) = self.changed.wait_timeout(wake, deadline - now).unwrap();
+                wake = guard;
+            }
+        }
     }
 
     impl Drop for MockHttpServer {
         fn drop(&mut self) {
             self.stop.store(true, Ordering::SeqCst);
+            {
+                let _wake = self.change_lock.lock().unwrap();
+                self.changed.notify_all();
+            }
             if let Some(thread) = self.thread.take() {
                 let _ = thread.join();
             }
@@ -212,6 +250,8 @@ pub(crate) mod test_support {
         mut stream: TcpStream,
         handler: &(impl Fn(&RecordedRequest) -> (u16, Value) + Send + Sync),
         requests: &Arc<Mutex<Vec<RecordedRequest>>>,
+        change_lock: &Arc<Mutex<()>>,
+        changed: &Arc<Condvar>,
     ) -> std::io::Result<()> {
         let mut bytes = Vec::new();
         let header_end = loop {
@@ -261,6 +301,10 @@ pub(crate) mod test_support {
         };
         let request = RecordedRequest { method, path, body };
         requests.lock().unwrap().push(request.clone());
+        {
+            let _wake = change_lock.lock().unwrap();
+            changed.notify_all();
+        }
         let (status, response) = handler(&request);
         let body = serde_json::to_vec(&response).unwrap_or_else(|_| b"{}".to_vec());
         let reason = match status {
