@@ -173,7 +173,7 @@ export function refreshWebPush(client: MudrixClient, allowed: boolean): Promise<
       // Banners and the permission are the browser's, so this goes for every account. Only this one
       // can reach its homeserver; the others' pushers end with the subscription they used.
       for (const other of pushUsers()) {
-        if (other !== userId) await forgetWebPush(other);
+        if (other !== userId) await forgetWebPush(other).catch(() => {});
       }
       await unregister(client, userId);
       return;

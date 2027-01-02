@@ -97,18 +97,21 @@ export async function pushWorkerRegistration(
   return stored ? registrationAt(stored.scope).catch(() => null) : null;
 }
 
-function openStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) {
-  return new Promise<T>((resolve, reject) => {
+function openStore(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(DB_NAME, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: 'userId' });
     open.onerror = () => reject(open.error ?? new Error('Could not open the push database'));
     open.onsuccess = () => {
       const db = open.result;
       const transaction = db.transaction(STORE, mode);
-      const request = run(transaction.objectStore(STORE));
+      run(transaction.objectStore(STORE));
       transaction.oncomplete = () => {
         db.close();
-        resolve(request.result);
+        resolve();
       };
       transaction.onabort = () => {
         db.close();
@@ -119,9 +122,12 @@ function openStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
 }
 
 export async function savePushAccount(account: PushAccount): Promise<void> {
-  // Signed out or switched off meanwhile: its room names must not come back
+  // Signed out or switched off meanwhile: its room names must not come back. Checked again when
+  // the transaction starts, as `forgetWebPush` may have run while the database was opening.
   if (!pushRegistration(account.userId)) return;
-  await openStore('readwrite', (store) => store.put(account));
+  await openStore('readwrite', (store) =>
+    pushRegistration(account.userId) ? store.put(account) : store.delete(account.userId)
+  );
 }
 
 /** Drops a registration, and with it the browser's subscription, once no account needs it */
@@ -129,8 +135,8 @@ export async function releasePushScope(scope: string): Promise<void> {
   if (isScopeUsed(scope)) return;
   const registration = await registrationAt(scope);
   if (!registration) return;
-  const subscription = await registration.pushManager.getSubscription();
-  await subscription?.unsubscribe();
+  const subscription = await registration.pushManager.getSubscription().catch(() => null);
+  await subscription?.unsubscribe().catch(() => {});
   await registration.unregister();
 }
 
@@ -143,10 +149,16 @@ export async function forgetWebPush(userId: string): Promise<void> {
   if (!stored) return;
   const registration = await pushWorkerRegistration(userId);
   setPushRegistration(userId, null);
-  await openStore('readwrite', (store) => store.delete(userId));
-  const shown = (await registration?.getNotifications()) ?? [];
+  const shown = (await registration?.getNotifications().catch(() => [])) ?? [];
   shown
-    .filter((notification) => notification.tag.startsWith(`room:${userId}|`))
+    .filter(
+      (notification) =>
+        notification.data?.userId === userId || notification.tag.startsWith(`room:${userId}|`)
+    )
     .forEach((notification) => notification.close());
-  await releasePushScope(stored.scope);
+  try {
+    await openStore('readwrite', (store) => store.delete(userId));
+  } finally {
+    await releasePushScope(stored.scope);
+  }
 }

@@ -46,11 +46,20 @@ function parsePush(data) {
   const nested = data.notification;
   const fields = nested && typeof nested === 'object' ? nested : data;
   const payload = fields.devices?.[0]?.data?.default_payload;
+  const text = (value) => (typeof value === 'string' && value !== '' ? value : undefined);
+  // Sygnal's event_id_only pushes call the count `unread_count`, and some send it as a string
+  const rawUnread = fields.counts?.unread ?? fields.unread ?? fields.unread_count;
+  const unread =
+    typeof rawUnread === 'number'
+      ? rawUnread
+      : typeof rawUnread === 'string' && rawUnread.trim() !== ''
+        ? Number(rawUnread)
+        : undefined;
   return {
-    roomId: fields.room_id,
-    eventId: fields.event_id,
-    userId: data.user_id ?? fields.user_id ?? payload?.user_id,
-    unread: fields.counts?.unread ?? fields.unread,
+    roomId: text(fields.room_id),
+    eventId: text(fields.event_id),
+    userId: text(data.user_id) ?? text(fields.user_id) ?? text(payload?.user_id),
+    unread: Number.isFinite(unread) ? unread : undefined,
   };
 }
 
@@ -121,11 +130,14 @@ async function onPush(data) {
   if (!account) return;
   const { userId } = account;
 
-  // Only a new unread count. The pusher asks not to get these, and there is nothing to show.
-  if (!push.roomId || !push.eventId) {
-    if (push.unread === 0) await closeAccountNotifications(userId);
+  // Nothing is unread any more: the account was read here or on another device, so even an event
+  // push that raced with the read needs no notification and clears what is up.
+  if (push.unread === 0) {
+    await closeAccountNotifications(userId);
     return;
   }
+  // Only a new unread count. The pusher asks not to get these, and there is nothing to show.
+  if (!push.roomId || !push.eventId) return;
 
   const tag = roomTag(userId, push.roomId);
   const tab = await liveWindow(userId);
@@ -140,7 +152,7 @@ async function onPush(data) {
   shownAt.set(tag, Date.now());
 
   // An unknown room may be an invite, so neither "message" nor a link into the room would be right
-  const room = account.rooms[push.roomId];
+  const room = Object.hasOwn(account.rooms, push.roomId) ? account.rooms[push.roomId] : undefined;
   const text = room ? account.texts.message : account.texts.activity;
   await self.registration.showNotification(room?.name || 'Mudrix', {
     body: accounts.length > 1 ? `${text}\n${userId}` : text,
@@ -158,7 +170,14 @@ async function onPush(data) {
 
 async function onClick({ url = BASE, userId } = {}) {
   // The app's own notifications, shown through this worker, carry a path
-  const target = new URL(url, BASE);
+  let target;
+  try {
+    target = new URL(url, BASE);
+  } catch {
+    target = new URL(BASE);
+  }
+  // A notification is only ever a way into Mudrix itself
+  if (target.origin !== new URL(BASE).origin) target = new URL(BASE);
   const message = { type: 'pushOpen', url: target.href, userId };
   const windows = await appWindows();
   const answers = await Promise.all(windows.map((client) => ask(client, message, CLICK_ANSWER_MS)));

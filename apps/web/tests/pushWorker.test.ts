@@ -190,6 +190,35 @@ test('a count without an event shows nothing, and zero closes what the account h
   );
 });
 
+test('an event push already read elsewhere clears its account and shows nothing', async () => {
+  const w = worker([account('@me:x'), account('@other:x')]);
+  await w.push(message());
+  await w.push(message(ROOM, '@other:x'));
+  await w.push({ user_id: '@me:x', room_id: ROOM, event_id: '$2', counts: { unread: 0 } });
+  assert.deepEqual(
+    w.shown().map((n) => n.data?.userId),
+    ['@other:x']
+  );
+});
+
+test("Sygnal's unread_count, as text too, clears what a read left up", async () => {
+  const w = worker([account('@me:x')]);
+  await w.push(message());
+  assert.equal(w.shown().length, 1);
+  await w.push({ user_id: '@me:x', room_id: ROOM, event_id: '$2', unread_count: '0' });
+  assert.equal(w.shown().length, 0);
+  await w.push({ user_id: '@me:x', room_id: '!dm:x', event_id: '$3', unread_count: '2' });
+  assert.equal(w.shown().length, 1);
+});
+
+test('a room id like __proto__ is still an unknown room and not linked', async () => {
+  const w = worker([account('@me:x')]);
+  await w.push(message('__proto__'));
+  assert.equal(w.shown()[0].title, 'Mudrix');
+  assert.equal(w.shown()[0].body, 'New activity');
+  assert.equal(w.shown()[0].data?.url, BASE);
+});
+
 test('messages arriving together notify once', async () => {
   const w = worker([account('@me:x')]);
   await w.push(message());
@@ -266,4 +295,12 @@ test("a click on the app's own notification, which carries a path, finds its tab
   assert.equal(open.messages[0].url, `${BASE}r/!a?thread=$1`);
   assert.equal(open.focused, true);
   assert.equal(w.opened.length, 0);
+});
+
+test('a click only ever opens Mudrix, never another site a notification names', async () => {
+  const w = worker([]);
+  await w.fire('notificationclick', {
+    notification: { data: { url: 'https://elsewhere.example/', userId: '@me:x' }, close: () => {} },
+  });
+  assert.deepEqual(w.opened, [`${BASE}?account=%40me%3Ax`]);
 });
