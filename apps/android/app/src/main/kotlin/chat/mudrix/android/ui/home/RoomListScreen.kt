@@ -1170,6 +1170,7 @@ private fun previewLabels() = RoomPreviewLabels(
     sticker = tr("room.preview.sticker"),
     poll = tr("timeline.poll.title"),
     call = tr("room.preview.call"),
+    liveLocation = tr("nav.preview.liveLocation"),
     newMessage = tr("common.newMessage"),
 )
 

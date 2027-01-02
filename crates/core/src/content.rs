@@ -17,7 +17,7 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::persona::PersonaView;
+use crate::{live_location::LiveLocationView, persona::PersonaView};
 
 /// What happened to a room pack in a state change
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -105,6 +105,10 @@ pub enum EntryContent {
         /// `geo:lat,long`
         geo_uri: String,
         description: Option<String>,
+    },
+    /// Someone sharing where they are for a while, shown on the event that started it
+    LiveLocation {
+        share: LiveLocationView,
     },
     /// An in-room request to verify, from the sender to `to`
     VerificationRequest {
@@ -977,6 +981,20 @@ pub(crate) fn content_with_fallback(
                             editable: None,
                         }
                     })
+                }
+            }
+            MsgLikeKind::LiveLocation(state) => {
+                let sender = raw.and_then(|r| r.get("sender")).and_then(Value::as_str);
+                EntryContent::LiveLocation {
+                    share: LiveLocationView::ended(
+                        raw.and_then(|r| r.get("event_id")).and_then(Value::as_str),
+                        sender.unwrap_or_default(),
+                        own_user.is_some_and(|own| sender == Some(own.as_str())),
+                        raw.and_then(|r| r.get("origin_server_ts"))
+                            .and_then(Value::as_u64)
+                            .unwrap_or_else(|| state.ts().0.into()),
+                        state.timeout(),
+                    ),
                 }
             }
             _ => EntryContent::Other,

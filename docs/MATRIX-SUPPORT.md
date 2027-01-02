@@ -82,7 +82,7 @@ the core.
 | Stickers                                     |                      | Base     | All apps |                                                                                                                                                                                                                        |
 | Polls                                        | [MSC3381]            | Accepted | All apps | Reads, votes on, edits and ends both `org.matrix.msc3381.poll.*` and `m.poll.*`. Creates new polls as `org.matrix.msc3381.poll.start` for compatibility                                                                |
 | A place on the map                           | [MSC3488]            | Open     | All apps | `m.location` with the `org.matrix.msc3488` fields                                                                                                                                                                      |
-| Live location                                | [MSC3489]            | Open     | No       | Not shown either                                                                                                                                                                                                       |
+| Live location                                | [MSC3489], [MSC3672] | Open     | All apps | Shows live locations others share (`org.matrix.msc3672.beacon_info` and `.beacon`) and ends your own. Sharing one is not supported                                                                                     |
 | Link previews from the server                | [MSC4452]            | v1.20    | All apps | Unencrypted rooms, or where the user allows it. Not asked for when `m.preview_url` (or `io.element.msc4452.preview_url`) says they are off                                                                             |
 | Link previews sent with the message          | [MSC4095]            | Accepted | All apps | Sends `m.url_previews`, reads `com.beeper.linkpreviews` too                                                                                                                                                            |
 | Send later                                   | [MSC4140]            | v1.20    | All apps | Not in encrypted rooms. Uses the Matrix v1.20 endpoints when `m.delayed_events` reports positive limits (falling back to `org.matrix.msc4140` on `M_UNRECOGNIZED` when also advertised), or `org.matrix.msc4140` alone |
@@ -282,6 +282,7 @@ Everyone in the room or space can read these, and changing them needs the right 
 [MSC3440]: https://github.com/matrix-org/matrix-spec-proposals/pull/3440
 [MSC3488]: https://github.com/matrix-org/matrix-spec-proposals/pull/3488
 [MSC3489]: https://github.com/matrix-org/matrix-spec-proposals/pull/3489
+[MSC3672]: https://github.com/matrix-org/matrix-spec-proposals/pull/3672
 [MSC3765]: https://github.com/matrix-org/matrix-spec-proposals/pull/3765
 [MSC3771]: https://github.com/matrix-org/matrix-spec-proposals/pull/3771
 [MSC3784]: https://github.com/matrix-org/matrix-spec-proposals/pull/3784

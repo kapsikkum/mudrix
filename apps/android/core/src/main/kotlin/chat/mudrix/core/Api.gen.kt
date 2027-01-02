@@ -433,6 +433,11 @@ sealed interface EntryContent {
         val geoUri: String,
         val description: String? = null,
     ) : EntryContent
+    /** Someone sharing where they are for a while, shown on the event that started it */
+    @Serializable
+    data class LiveLocation(
+        val share: LiveLocationView,
+    ) : EntryContent
     /** An in-room request to verify, from the sender to `to` */
     @Serializable
     data class VerificationRequest(
@@ -515,6 +520,7 @@ sealed interface EntryContent {
             "poll" -> CoreJson.decodeFromJsonElement(Poll.serializer(), json)
             "gallery" -> CoreJson.decodeFromJsonElement(Gallery.serializer(), json)
             "location" -> CoreJson.decodeFromJsonElement(Location.serializer(), json)
+            "liveLocation" -> CoreJson.decodeFromJsonElement(LiveLocation.serializer(), json)
             "verificationRequest" -> CoreJson.decodeFromJsonElement(VerificationRequest.serializer(), json)
             "redacted" -> CoreJson.decodeFromJsonElement(Redacted.serializer(), json)
             "unableToDecrypt" -> CoreJson.decodeFromJsonElement(UnableToDecrypt.serializer(), json)
@@ -540,6 +546,7 @@ sealed interface EntryContent {
             is Poll -> tagged(CoreJson.encodeToJsonElement(Poll.serializer(), value), "type", "poll")
             is Gallery -> tagged(CoreJson.encodeToJsonElement(Gallery.serializer(), value), "type", "gallery")
             is Location -> tagged(CoreJson.encodeToJsonElement(Location.serializer(), value), "type", "location")
+            is LiveLocation -> tagged(CoreJson.encodeToJsonElement(LiveLocation.serializer(), value), "type", "liveLocation")
             is VerificationRequest -> tagged(CoreJson.encodeToJsonElement(VerificationRequest.serializer(), value), "type", "verificationRequest")
             is Redacted -> tagged(CoreJson.encodeToJsonElement(Redacted.serializer(), value), "type", "redacted")
             is UnableToDecrypt -> tagged(CoreJson.encodeToJsonElement(UnableToDecrypt.serializer(), value), "type", "unableToDecrypt")
@@ -824,6 +831,7 @@ enum class LastMessageKind {
     @SerialName("sticker") sticker,
     @SerialName("poll") poll,
     @SerialName("call") call,
+    @SerialName("liveLocation") liveLocation,
     @SerialName("other") other,
 }
 
@@ -1005,6 +1013,32 @@ sealed interface ListDiff<out T> {
         }
     }
 }
+
+/** Someone sharing where they are for a while (MSC3489) */
+@Serializable
+data class LiveLocationView(
+    /** The event that started it: its message in the timeline, if that is loaded */
+    val eventId: String,
+    val userId: String,
+    val userName: String? = null,
+    val isOwn: Boolean,
+    /** Milliseconds since the Unix epoch */
+    val startedAt: Long,
+    /** When it ends unless stopped before, in milliseconds since the Unix epoch */
+    val until: Long,
+    /** Over: its time is up, it was stopped, or the same person started another one */
+    val ended: Boolean,
+    /** The last place sent, as long as the share runs */
+    val place: LivePlace? = null,
+)
+
+@Serializable
+data class LivePlace(
+    val latitude: Double,
+    val longitude: Double,
+    /** When they were there, in milliseconds since the Unix epoch */
+    val timestamp: Long,
+)
 
 /**
  * How far the account's data has loaded, for the loading screen and for anything that must
@@ -1265,6 +1299,7 @@ enum class NotificationKind {
     @SerialName("voice") voice,
     @SerialName("file") file,
     @SerialName("location") location,
+    @SerialName("liveLocation") liveLocation,
     @SerialName("sticker") sticker,
     @SerialName("poll") poll,
     @SerialName("invite") invite,
@@ -4728,6 +4763,19 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with the other users currently typing. */
     fun watchTyping(listener: (List<TypingUser>) -> Unit): Subscription =
         Runtime.watch("RoomTimeline.watchTyping", handle, listOf(Arg.listener<List<TypingUser>>(listener)), ::Subscription)
+
+    /**
+     * Calls `listener` with the live locations shared in the room now, first at once and then
+     * on every change, while the timeline is watched. The event that started one may be
+     * further up than the loaded messages.
+     */
+    fun watchLiveLocations(listener: (List<LiveLocationView>) -> Unit): Subscription =
+        Runtime.watch("RoomTimeline.watchLiveLocations", handle, listOf(Arg.listener<List<LiveLocationView>>(listener)), ::Subscription)
+
+    /** Ends the user's own live location in this room, whichever of their devices shares it. */
+    suspend fun stopLiveLocation() {
+        Runtime.callUnit("RoomTimeline.stopLiveLocation", handle, listOf())
+    }
 
     /**
      * Marks the room read up to its latest message (unthreaded receipt and fully-read
