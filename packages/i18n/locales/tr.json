@@ -31,6 +31,7 @@
     "hide": "Gizle",
     "show": "Göster",
     "newMessage": "Yeni mesaj",
+    "newActivity": "Yeni etkinlik",
     "newDm": "Yeni DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Bir çıkartma gönderdi",
@@ -40,6 +41,7 @@
     "voiceNotification": "Bir sesli mesaj gönderdi",
     "fileNotification": "Bir dosya gönderdi",
     "locationNotification": "Bir konum paylaştı",
+    "liveLocationNotification": "Canlı konum paylaştı",
     "pollNotification": "Anket: {{question}}",
     "inviteNotification": "{{name}} seni davet etti",
     "friendRequestNotification": "{{name}} sana bir arkadaşlık isteği gönderdi",
@@ -318,7 +320,8 @@
       "file": "Dosya",
       "sticker": "Çıkartma",
       "poll": "Anket",
-      "call": "Arama"
+      "call": "Arama",
+      "liveLocation": "Canlı konum"
     }
   },
   "room": {
@@ -1347,6 +1350,15 @@
     "locationShared": "Bir konum paylaştı",
     "audioFile": "Ses dosyası",
     "openInOpenStreetMap": "OpenStreetMap'te görüntüle",
+    "liveLocation": {
+      "title": "Canlı konum",
+      "until": "Bitiş: {{time}}",
+      "updated": "Güncellendi: {{time}}",
+      "waiting": "İlk konum bekleniyor…",
+      "ended": "Canlı konum sona erdi",
+      "stop": "Paylaşımı durdur",
+      "stopFailed": "Konum paylaşımı durdurulamadı: {{error}}"
+    },
     "couldNotDecrypt": "Bu mesajın şifresi bu cihazda çözülemedi",
     "mediaLoadFailed": "Bu dosya yüklenemedi",
     "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
@@ -2720,6 +2732,10 @@
       "notificationSoundsNote": "Bir bildirim geldiğinde ses çal",
       "notificationBanners": "Bildirim afişleri",
       "notificationBannersNote": "Masaüstü bildirimlerini göster",
+      "closedPush": "Mudrix kapalıyken bana bildir",
+      "closedPushNote": "Mudrix, tarayıcınızın anlık bildirim hizmeti üzerinden açık sekme olmadan da size bildirim gönderebilir. İleti metni hiçbir zaman bu yolla gönderilmez.",
+      "closedPushBlocked": "Tarayıcınız Mudrix bildirimlerini engelliyor. Tarayıcının bu siteye ait ayarlarından izin verin.",
+      "closedPushFailed": "Bu açılamadı. Tarayıcınızın anlık iletilere izin verdiğini denetleyip yeniden deneyin.",
       "messagesLabel": "Mesajlar",
       "silentChannel": "Sessiz bildirimler",
       "dms": "Doğrudan mesajlar",
@@ -3244,6 +3260,7 @@
     "setupOverwritesConfirm": "Hesabında zaten bir şifreleme kurulumu var. Burada yeni bir kurtarma anahtarı ve çapraz imzalama kimliği oluşturmak mevcut olanın yerini alır ve diğer cihazların şifreli mesajlarına erişimini kaybedebilir. Mümkünse bunun yerine geri yükle veya doğrula. Yeni kuruluma devam edilsin mi?",
     "session": {
       "title": "Bu oturumu doğrula",
+      "dismissReminder": "Doğrulama hatırlatıcısını kapat",
       "body": "Şifreli mesajlarını okumak için kendin olduğunu onayla. O zamana kadar başkalarının uygulamaları mesaj anahtarlarını bu oturumla paylaşmaz.",
       "useOtherDevice": "Başka bir cihaz kullan",
       "useRecoveryKey": "Kurtarma anahtarını kullan",
@@ -3315,7 +3332,16 @@
     "thisRoom": "Bu odada ara",
     "searchingOlder": "Eski mesajlar aranıyor…",
     "roomsAndDms": "Odalar ve DM'ler",
-    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan."
+    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan.",
+    "reach": {
+      "since": "Şu tarihten bu yana tüm mesajlar arandı: {{date}}. Daha eskilerin hepsi bu cihazda değil.",
+      "unknown": "Bazı eski mesajlar bu cihazda olmadığı için aranmadı.",
+      "inRoom": "Daha geriye gitmek için bir odanın içinde ara.",
+      "older": "Daha eski mesajlarda ara",
+      "undecryptable_one": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "undecryptable_other": "{{count}} mesajın şifresi çözülemediği için aranmadı.",
+      "serverFailed": "Sunucu yanıt vermedi. Yalnızca bu cihazdaki mesajlar arandı."
+    }
   },
   "explore": {
     "title": "Keşfet",

@@ -38,7 +38,7 @@ App-side handling until then:
   (`canOpenCallPopoutWindow`).
 - Screen-share bar: the shell skips creation on native Wayland (one log line);
   stop sharing from the call window.
-- Share picker: the command fails on native Wayland and the web app falls back
-  to its in-page picker.
+- Share picker: on native Wayland, the command shows the main window and asks
+  the compositor to focus it. The web app then falls back to its in-page picker.
 - Escape hatch: `MUDRIX_WAYLAND=0` with `DISPLAY` present selects the X11
   backend, which supports all windows.

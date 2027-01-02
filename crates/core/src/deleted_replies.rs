@@ -120,6 +120,10 @@ impl DeletedReplies {
         Ok(found)
     }
 
+    pub(crate) fn has(&self, event_id: &EventId) -> bool {
+        self.found.contains(event_id)
+    }
+
     /// The entry as the room shows it: nothing when it is a deleted thread reply
     pub(crate) fn hide(&self, mut entry: TimelineEntry) -> TimelineEntry {
         if let TimelineEntry::Event {

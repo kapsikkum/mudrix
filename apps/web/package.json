@@ -32,6 +32,7 @@
     "hunspell-asm": "^4.0.2",
     "i18next": "^26.0.0",
     "jotai": "^2.19.1",
+    "katex": "^0.19.7",
     "livekit-client": "^2.26.3",
     "marked": "^18.1.2",
     "matrix-widget-api": "^1.20.0",

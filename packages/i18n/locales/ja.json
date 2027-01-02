@@ -31,6 +31,7 @@
     "hide": "非表示",
     "show": "表示",
     "newMessage": "新着メッセージ",
+    "newActivity": "新しいアクティビティ",
     "newDm": "新しいDM",
     "spoilerNotification": "[ネタバレ]",
     "stickerNotification": "ステッカーを送信しました",
@@ -40,6 +41,7 @@
     "voiceNotification": "ボイスメッセージを送信しました",
     "fileNotification": "ファイルを送信しました",
     "locationNotification": "位置情報を共有しました",
+    "liveLocationNotification": "現在地のライブ共有を開始しました",
     "pollNotification": "アンケート: {{question}}",
     "inviteNotification": "{{name}}さんから招待されました",
     "friendRequestNotification": "{{name}}さんから友達リクエストが届きました",
@@ -318,7 +320,8 @@
       "file": "ファイル",
       "sticker": "スタンプ",
       "poll": "投票",
-      "call": "通話"
+      "call": "通話",
+      "liveLocation": "現在地のライブ共有"
     }
   },
   "room": {
@@ -1347,6 +1350,15 @@
     "locationShared": "位置情報を共有しました",
     "audioFile": "音声ファイル",
     "openInOpenStreetMap": "OpenStreetMapで表示",
+    "liveLocation": {
+      "title": "現在地のライブ共有",
+      "until": "{{time}}まで共有中",
+      "updated": "更新: {{time}}",
+      "waiting": "最初の位置情報を待っています…",
+      "ended": "現在地のライブ共有は終了しました",
+      "stop": "共有を停止",
+      "stopFailed": "位置情報の共有を停止できませんでした: {{error}}"
+    },
     "couldNotDecrypt": "このデバイスではこのメッセージを復号できませんでした",
     "mediaLoadFailed": "このファイルを読み込めませんでした",
     "mediaDecryptFailed": "このファイルを復号できませんでした",
@@ -2720,6 +2732,10 @@
       "notificationSoundsNote": "通知が届いたときに音を鳴らします",
       "notificationBanners": "通知バナー",
       "notificationBannersNote": "デスクトップ通知を表示します",
+      "closedPush": "Mudrixを閉じているときも通知する",
+      "closedPushNote": "タブを開いていなくても、ブラウザーのプッシュサービスを通じて通知を受け取れます。メッセージの本文がこの経路で送られることはありません。",
+      "closedPushBlocked": "ブラウザーがMudrixの通知をブロックしています。ブラウザーのサイト設定で許可してください。",
+      "closedPushFailed": "オンにできませんでした。ブラウザーがプッシュメッセージを許可しているか確認して、もう一度お試しください。",
       "messagesLabel": "メッセージ",
       "silentChannel": "サイレント通知",
       "dms": "ダイレクトメッセージ",
@@ -3244,6 +3260,7 @@
     "setupOverwritesConfirm": "このアカウントには既に暗号化が設定されています。ここで新しいリカバリーキーとクロス署名IDを作成すると既存のものが置き換えられ、他のデバイスで暗号化されたメッセージを読めなくなる可能性があります。可能であれば、代わりに復元または認証してください。新しい設定を続けますか？",
     "session": {
       "title": "このセッションを認証",
+      "dismissReminder": "認証のリマインダーを閉じる",
       "body": "暗号化されたメッセージを読むには本人確認をしてください。それまで、他の人のアプリはこのセッションとメッセージの鍵を共有しません。",
       "useOtherDevice": "別のデバイスを使う",
       "useRecoveryKey": "リカバリーキーを使う",
@@ -3315,7 +3332,16 @@
     "thisRoom": "このルームを検索",
     "searchingOlder": "古いメッセージを検索しています…",
     "roomsAndDms": "ルームとDM",
-    "encryptedRoomsHint": "暗号化されたルームはサーバーで検索できません。代わりにルームの設定の検索を使ってください。"
+    "encryptedRoomsHint": "暗号化されたルームはサーバーで検索できません。代わりにルームの設定の検索を使ってください。",
+    "reach": {
+      "since": "{{date}} 以降のメッセージはすべて検索しました。それより古いメッセージの一部はこのデバイスにありません。",
+      "unknown": "古いメッセージの一部はこのデバイスにないため、検索していません。",
+      "inRoom": "さらに古いメッセージを探すには、ルーム内で検索してください。",
+      "older": "古いメッセージを検索",
+      "undecryptable_one": "{{count}} 件のメッセージは復号できないため、検索していません。",
+      "undecryptable_other": "{{count}} 件のメッセージは復号できないため、検索していません。",
+      "serverFailed": "サーバーから応答がありませんでした。このデバイスにあるメッセージのみを検索しました。"
+    }
   },
   "explore": {
     "title": "探索",

@@ -31,6 +31,7 @@
     "hide": "Verbergen",
     "show": "Tonen",
     "newMessage": "Nieuw bericht",
+    "newActivity": "Nieuwe activiteit",
     "newDm": "Nieuwe DM",
     "spoilerNotification": "[Spoiler]",
     "stickerNotification": "Heeft een sticker gestuurd",
@@ -40,6 +41,7 @@
     "voiceNotification": "Heeft een spraakbericht gestuurd",
     "fileNotification": "Heeft een bestand gestuurd",
     "locationNotification": "Heeft een locatie gedeeld",
+    "liveLocationNotification": "Heeft de live locatie gedeeld",
     "pollNotification": "Peiling: {{question}}",
     "inviteNotification": "{{name}} heeft je uitgenodigd",
     "friendRequestNotification": "{{name}} heeft je een vriendschapsverzoek gestuurd",
@@ -318,7 +320,8 @@
       "file": "Bestand",
       "sticker": "Sticker",
       "poll": "Peiling",
-      "call": "Oproep"
+      "call": "Oproep",
+      "liveLocation": "Live locatie"
     }
   },
   "room": {
@@ -1347,6 +1350,15 @@
     "locationShared": "Heeft een locatie gedeeld",
     "audioFile": "Audiobestand",
     "openInOpenStreetMap": "Bekijken in OpenStreetMap",
+    "liveLocation": {
+      "title": "Live locatie",
+      "until": "Live tot {{time}}",
+      "updated": "Bijgewerkt: {{time}}",
+      "waiting": "Wachten op de eerste locatie…",
+      "ended": "Live locatie beëindigd",
+      "stop": "Stoppen met delen",
+      "stopFailed": "Kan het delen van je locatie niet stoppen: {{error}}"
+    },
     "couldNotDecrypt": "Dit bericht kon op dit apparaat niet worden ontsleuteld",
     "mediaLoadFailed": "Kan dit bestand niet laden",
     "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
@@ -2720,6 +2732,10 @@
       "notificationSoundsNote": "Speel een geluid af wanneer er een melding binnenkomt",
       "notificationBanners": "Meldingsbanners",
       "notificationBannersNote": "Bureaubladmeldingen tonen",
+      "closedPush": "Mij een melding geven als Mudrix gesloten is",
+      "closedPushNote": "Mudrix kan je ook zonder open tabblad meldingen geven, via de pushdienst van je browser. De berichttekst wordt nooit op deze manier verstuurd.",
+      "closedPushBlocked": "Je browser blokkeert meldingen van Mudrix. Sta ze toe in de browserinstellingen voor deze site.",
+      "closedPushFailed": "Inschakelen is niet gelukt. Controleer of je browser pushberichten toestaat en probeer het opnieuw.",
       "messagesLabel": "Berichten",
       "silentChannel": "Stille meldingen",
       "dms": "Directe berichten",
@@ -3244,6 +3260,7 @@
     "setupOverwritesConfirm": "Je account heeft al versleuteling ingesteld. Als je hier een nieuwe herstelsleutel en cross-signing-identiteit aanmaakt, wordt de bestaande vervangen en kunnen je andere apparaten de toegang tot je versleutelde berichten verliezen. Herstel of verifieer liever als dat kan. Doorgaan met een nieuwe instelling?",
     "session": {
       "title": "Deze sessie verifiëren",
+      "dismissReminder": "Verificatieherinnering sluiten",
       "body": "Bevestig dat jij het bent om je versleutelde berichten te lezen. Tot die tijd delen de apps van anderen geen berichtsleutels met deze sessie.",
       "useOtherDevice": "Ander apparaat gebruiken",
       "useRecoveryKey": "Herstelsleutel gebruiken",
@@ -3315,7 +3332,16 @@
     "thisRoom": "Deze kamer doorzoeken",
     "searchingOlder": "Oudere berichten doorzoeken…",
     "roomsAndDms": "Kamers en DM's",
-    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer."
+    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer.",
+    "reach": {
+      "since": "Alle berichten sinds {{date}} zijn doorzocht. Oudere staan niet allemaal op dit apparaat.",
+      "unknown": "Sommige oudere berichten staan niet op dit apparaat en zijn dus niet doorzocht.",
+      "inRoom": "Zoek binnen een kamer om verder terug te gaan.",
+      "older": "Oudere berichten doorzoeken",
+      "undecryptable_one": "{{count}} bericht kan niet worden ontsleuteld en is dus niet doorzocht.",
+      "undecryptable_other": "{{count}} berichten kunnen niet worden ontsleuteld en zijn dus niet doorzocht.",
+      "serverFailed": "De server heeft niet geantwoord. Alleen berichten op dit apparaat zijn doorzocht."
+    }
   },
   "explore": {
     "title": "Verkennen",

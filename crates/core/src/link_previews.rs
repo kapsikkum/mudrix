@@ -125,20 +125,44 @@ impl ServerPreviews {
     }
 }
 
+/// In the EU, YouTube Music sends homeservers to a cookie page; the same video on YouTube doesn't
+fn previewable_url(url: &str) -> String {
+    let Ok(mut parsed) = Url::parse(url) else {
+        return url.to_owned();
+    };
+    if parsed.host_str() != Some("music.youtube.com")
+        || parsed.path() != "/watch"
+        || parsed.set_host(Some("www.youtube.com")).is_err()
+    {
+        return url.to_owned();
+    }
+    parsed.into()
+}
+
+/// YouTube's cookie page instead of the linked one. Only real pages have a site name.
+fn is_youtube_consent(url: &str, og: &Value) -> bool {
+    let on_youtube = Url::parse(url).is_ok_and(|u| {
+        u.host_str()
+            .is_some_and(|h| h == "youtu.be" || h == "youtube.com" || h.ends_with(".youtube.com"))
+    });
+    on_youtube
+        && text(og, "og:site_name").is_none()
+        && text(og, "og:title").is_some_and(|t| t.starts_with("Before you continue"))
+}
+
 async fn open_graph(client: &Client, server: &ServerPreviews, url: &str) -> Result<Option<Value>> {
     // The one choke point for asking the homeserver: never point it at a non-public-https address
     if !is_public_https_url(url) || !server.enabled(client).await {
         return Ok(None);
     }
     let response = client
-        .send(get_media_preview::v1::Request::new(url.to_owned()))
+        .send(get_media_preview::v1::Request::new(previewable_url(url)))
         .await?;
     let Some(data) = response.data else {
         return Ok(None);
     };
-    Ok(Some(
-        serde_json::from_str(data.get()).map_err(|e| Error::Sdk(e.to_string()))?,
-    ))
+    let og = serde_json::from_str(data.get()).map_err(|e| Error::Sdk(e.to_string()))?;
+    Ok(Some(og).filter(|og| !is_youtube_consent(url, og)))
 }
 
 fn text(value: &Value, key: &str) -> Option<String> {
@@ -369,6 +393,43 @@ mod tests {
             Some(json!({ "file": { "url": "mxc://server/enc" } }))
         );
         assert_eq!(previews[0].image_url, None);
+    }
+
+    #[test]
+    fn youtube_music_videos_are_previewed_from_youtube() {
+        assert_eq!(
+            previewable_url("https://music.youtube.com/watch?v=jNQXAC9IVRw&si=abc"),
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw&si=abc"
+        );
+        for url in [
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+            "https://m.youtube.com/watch?v=jNQXAC9IVRw",
+            "https://youtu.be/jNQXAC9IVRw",
+            "https://www.youtube.com/shorts/jNQXAC9IVRw",
+            "https://music.youtube.com/playlist?list=abc",
+            "https://music.youtube.com.example.org/watch?v=jNQXAC9IVRw",
+            "https://example.org",
+            "not a url",
+        ] {
+            assert_eq!(previewable_url(url), url);
+        }
+    }
+
+    #[test]
+    fn youtube_cookie_pages_are_no_preview() {
+        let consent = json!({
+            "og:title": "Before you continue",
+            "og:description": "Sign in\n\nA Google company",
+            "og:image": "mxc://server/logo",
+            "og:image:width": 118,
+        });
+        assert!(is_youtube_consent(
+            "https://music.youtube.com/playlist?list=abc",
+            &consent
+        ));
+        assert!(!is_youtube_consent("https://example.org", &consent));
+        let video = json!({ "og:title": "Before you continue", "og:site_name": "YouTube" });
+        assert!(!is_youtube_consent("https://youtu.be/jNQXAC9IVRw", &video));
     }
 
     #[test]

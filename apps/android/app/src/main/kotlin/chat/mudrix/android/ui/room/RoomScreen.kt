@@ -1360,10 +1360,10 @@ private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> 
 }
 
 @Composable
-private fun dayText(day: Instant): String = when {
+private fun dayText(day: Instant, weekday: Boolean = false): String = when {
     Formats.isToday(day) -> tr("timeline.dateToday")
     Formats.isYesterday(day) -> tr("timeline.dateYesterday")
-    else -> Formats.longDate(day)
+    else -> Formats.longDate(day, weekday)
 }
 
 /** The day of the messages at the top, shown while you scroll */
@@ -1412,7 +1412,7 @@ private fun FloatingDate(listState: LazyListState, reversedItems: List<TimelineI
             exit = fadeOut(),
         ) {
             Text(
-                shownDay?.let { dayText(it) }.orEmpty(),
+                shownDay?.let { dayText(it, weekday = true) }.orEmpty(),
                 Modifier.floatingGlass().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textPrimary,

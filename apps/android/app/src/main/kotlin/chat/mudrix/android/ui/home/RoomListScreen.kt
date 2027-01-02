@@ -1056,6 +1056,7 @@ fun RoomRow(
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     // Notification settings don't change it: a muted room's new messages still show
     val hasUnread = room.isUnread || mentionCount > 0
+    val unreadState = UnreadState(hasUnread, mentionCount)
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -1147,7 +1148,7 @@ fun RoomRow(
         if (inCall) RoomCallTimer(room.id)
         if (!voiceChannel && !room.isVoice) {
             room.lastActivity?.let { activity ->
-                RoomTime(Instant.ofEpochMilli(activity), nameplate = nameplate)
+                RoomTime(Instant.ofEpochMilli(activity), nameplate = nameplate, unread = unreadState)
             }
         }
         Spacer(Modifier.width(6.dp))
@@ -1155,7 +1156,7 @@ fun RoomRow(
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
             if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
         }
-        UnreadIndicator(UnreadState(hasUnread, mentionCount))
+        UnreadIndicator(unreadState)
     }
 }
 
@@ -1170,12 +1171,13 @@ private fun previewLabels() = RoomPreviewLabels(
     sticker = tr("room.preview.sticker"),
     poll = tr("timeline.poll.title"),
     call = tr("room.preview.call"),
+    liveLocation = tr("nav.preview.liveLocation"),
     newMessage = tr("common.newMessage"),
 )
 
 /** Shows today's clock time, "Yesterday", weekday, or short date; refreshes at midnight */
 @Composable
-private fun RoomTime(time: Instant, nameplate: Boolean) {
+private fun RoomTime(time: Instant, nameplate: Boolean, unread: UnreadState) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(lifecycle) {
@@ -1190,13 +1192,20 @@ private fun RoomTime(time: Instant, nameplate: Boolean) {
             }
         }
     }
+    val color = when {
+        // Nameplate art can be any brightness, so the white haloed time stays
+        nameplate -> Color.White
+        unread.mention -> theme.mentionTimeColor
+        unread.unread -> theme.unreadTimeColor
+        else -> theme.textMuted
+    }
     Text(
         Formats.recent(time, today),
         // The time sits on the art itself, whatever the theme
         style = wizardFont(WZ.FontSize.sm).copy(
             shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
         ),
-        color = if (nameplate) Color.White else theme.textMuted,
+        color = color,
         maxLines = 1,
     )
 }
